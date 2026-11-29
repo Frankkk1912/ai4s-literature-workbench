@@ -163,6 +163,26 @@ flagged, and ranked lower; they are not deleted. Use `--no-verify` to skip, or
 `relevance_score` (0–1, phrase / token-boundary matches only) is recorded
 alongside the existing additive `score` and used as a tie-break.
 
+Known titles or identifiers do not need `curl` or ad-hoc E-utilities. Look them
+up, then merge the JSON with other sources:
+
+```bash
+uv run literature-research/scripts/literature_search.py lookup-title   --title "Hwang 2014 example title" --output classic.json
+uv run literature-research/scripts/literature_search.py fetch-ids   --pmid 30692261,32376803 --doi 10.1234/jcr.2023.001 --output known.json
+uv run literature-research/scripts/literature_search.py show   --input literature_run/ranked_all.json --top 15 --fields evidence_id,pmid,year,journal,title
+```
+
+`ranked_all.json` records include `title`, `abstract`, `authors`, `journal`,
+`year`, `doi`, `pmid`, `url`, `issns`, `mesh_terms`, `article_types`, additive
+`score`, `score_reasons`, `relevance_score`, `identity`, and a stable evidence
+ID (`doi:…` when a DOI exists, otherwise `pmid:…`). `show` prints a compact
+table so you do not need to probe the JSON by hand.
+
+OpenAlex queries that still contain `*` or `?` after PubMed field tags are
+removed are sent as `search.exact`, which avoids HTTP 400 from the stemmed
+`search` parameter. `enrich-easyscholar --max-seconds N` stops starting new
+API calls after N seconds and writes a partial result; cache hits are kept.
+
 ## Default Workflow
 
 1. Clarify only ambiguity that changes the biological target or inclusion

@@ -552,6 +552,11 @@ def command_plan(args: argparse.Namespace) -> None:
     print(f"Success! Query plan written to: {args.output}")
 
 
+def openalex_uses_exact_search(query: str) -> bool:
+    """OpenAlex rejects * and ? on the stemmed `search` parameter (HTTP 400)."""
+    return bool(re.search(r"[*?]", query or ""))
+
+
 def openalex_query_from_pubmed(query: str) -> str:
     """Drop PubMed field tags so the remaining Boolean text is the OpenAlex search."""
     text = query or ""
@@ -675,31 +680,46 @@ def pubmed_url(endpoint: str, params: dict[str, Any]) -> str:
     return f"{NCBI_BASE}/{endpoint}?{urllib.parse.urlencode(params)}"
 
 
-def command_search_pubmed(args: argparse.Namespace) -> None:
-    query = resolve_pubmed_query(args)
-    api_key = get_pubmed_api_key(args)
-    interval = pubmed_interval(api_key)
+def parse_identifier_list(values: list[str] | str | None) -> list[str]:
+    if not values:
+        return []
+    if isinstance(values, str):
+        values = [values]
+    items: list[str] = []
+    for value in values:
+        for part in re.split(r"[\s,;]+", str(value or "").strip()):
+            if part and part not in items:
+                items.append(part)
+    return items
+
+
+def pubmed_esearch_ids(term: str, limit: int, api_key: str | None, sort: str = "relevance") -> tuple[list[str], int | None]:
     params: dict[str, Any] = {
         "db": "pubmed",
-        "term": query,
+        "term": term,
         "retmode": "json",
-        "retmax": args.limit,
-        "sort": "relevance",
+        "retmax": limit,
+        "sort": sort,
     }
     if api_key:
         params["api_key"] = api_key
     try:
-        search_data = json.loads(request_text(pubmed_url("esearch.fcgi", params), "pubmed", interval))
+        search_data = json.loads(request_text(pubmed_url("esearch.fcgi", params), "pubmed", pubmed_interval(api_key)))
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"PubMed returned invalid JSON: {exc}") from exc
     esearch = search_data.get("esearchresult", {})
-    ids = esearch.get("idlist", [])
+    ids = [str(item) for item in esearch.get("idlist", []) if item]
     hit_count: int | None
     try:
         hit_count = int(esearch["count"]) if esearch.get("count") is not None else None
     except (TypeError, ValueError):
         hit_count = None
+    return ids, hit_count
+
+
+def pubmed_efetch_records(ids: list[str], api_key: str | None) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
+    interval = pubmed_interval(api_key)
     for start in range(0, len(ids), 100):
         batch = ids[start : start + 100]
         if not batch:
@@ -714,17 +734,131 @@ def command_search_pubmed(args: argparse.Namespace) -> None:
             fetch_params["api_key"] = api_key
         xml_text = request_text(pubmed_url("efetch.fcgi", fetch_params), "pubmed", interval)
         records.extend(parse_pubmed_xml(xml_text))
-    output = {
+    return records
+
+
+def write_pubmed_records(path: str | Path, query: str, records: list[dict[str, Any]], limit: int, hit_count: int | None) -> None:
+    write_json(
+        path,
+        {
+            "source": "pubmed",
+            "query": query,
+            "retrieved_at": current_date(),
+            "limit": limit,
+            "count": len(records),
+            "hit_count": hit_count,
+            "records": records,
+        },
+    )
+    print(f"Success! PubMed records written to: {path}")
+
+
+def command_search_pubmed(args: argparse.Namespace) -> None:
+    query = resolve_pubmed_query(args)
+    api_key = get_pubmed_api_key(args)
+    ids, hit_count = pubmed_esearch_ids(query, int(args.limit), api_key)
+    records = pubmed_efetch_records(ids, api_key)
+    write_pubmed_records(args.output, query, records, int(args.limit), hit_count)
+
+
+def command_lookup_title(args: argparse.Namespace) -> None:
+    title = compact_space(getattr(args, "title", "") or getattr(args, "query", "") or "")
+    if not title:
+        raise ValueError("lookup-title requires --title")
+    query = f'"{title}"[Title]'
+    api_key = get_pubmed_api_key(args)
+    limit = int(getattr(args, "limit", 5) or 5)
+    ids, hit_count = pubmed_esearch_ids(query, limit, api_key)
+    records = pubmed_efetch_records(ids, api_key)
+    write_pubmed_records(args.output, query, records, limit, hit_count)
+
+
+def command_fetch_ids(args: argparse.Namespace) -> None:
+    pmids = []
+    for raw in parse_identifier_list(getattr(args, "pmid", None)):
+        match = re.search(r"\d+", raw)
+        if match and match.group(0) not in pmids:
+            pmids.append(match.group(0))
+    dois = []
+    for raw in parse_identifier_list(getattr(args, "doi", None)):
+        doi = canonical_doi(raw)
+        if doi and doi not in dois:
+            dois.append(doi)
+    if not pmids and not dois:
+        raise ValueError("fetch-ids requires --pmid and/or --doi")
+    api_key = get_pubmed_api_key(args)
+    unresolved: list[str] = []
+    if dois:
+        term = " OR ".join(f'"{doi}"[doi]' for doi in dois)
+        found, _ = pubmed_esearch_ids(term, max(len(dois) * 3, 10), api_key)
+        for pmid in found:
+            if pmid not in pmids:
+                pmids.append(pmid)
+        # Mark DOIs that did not resolve after fetch, once records are in hand.
+    records = pubmed_efetch_records(pmids, api_key)
+    found_dois = {record_doi(record) for record in records}
+    for doi in dois:
+        if doi.lower() not in found_dois:
+            unresolved.append(doi)
+    requested = list(pmids)
+    fetched_pmids = {record_pmid(record) for record in records}
+    for pmid in requested:
+        if pmid not in fetched_pmids:
+            unresolved.append(f"pmid:{pmid}")
+    payload = {
         "source": "pubmed",
-        "query": query,
+        "query": "fetch-ids",
         "retrieved_at": current_date(),
-        "limit": args.limit,
+        "limit": len(records),
         "count": len(records),
-        "hit_count": hit_count,
+        "hit_count": len(records),
+        "requested_pmids": [p for p in parse_identifier_list(getattr(args, "pmid", None))],
+        "requested_dois": dois,
+        "unresolved": unresolved,
         "records": records,
     }
-    write_json(args.output, output)
+    write_json(args.output, payload)
     print(f"Success! PubMed records written to: {args.output}")
+    if unresolved:
+        print(f"WARNING: unresolved identifiers: {', '.join(unresolved)}", file=sys.stderr)
+
+
+def command_show_records(args: argparse.Namespace) -> None:
+    data = load_json(args.input)
+    records = data.get("records")
+    if not isinstance(records, list):
+        raise ValueError(f"{args.input} has no records array")
+    fields = [item.strip() for item in str(args.fields).split(",") if item.strip()]
+    if not fields:
+        raise ValueError("--fields must list at least one column")
+    top_n = int(args.top)
+    rows = records[:top_n]
+    table: list[list[str]] = [fields]
+    for record in rows:
+        row: list[str] = []
+        for field in fields:
+            if field in {"id", "evidence_id", "stable_id"}:
+                value = easyscholar_stable_evidence_id(record)
+            else:
+                raw = record.get(field)
+                if isinstance(raw, list):
+                    value = "; ".join(str(item) for item in raw)
+                else:
+                    value = "" if raw is None else str(raw)
+            row.append(compact_space(value).replace("\t", " "))
+        table.append(row)
+    widths = [max(len(row[i]) for row in table) for i in range(len(fields))]
+    lines = []
+    for index, row in enumerate(table):
+        line = "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(row))
+        lines.append(line.rstrip())
+        if index == 0:
+            lines.append("  ".join("-" * widths[i] for i in range(len(fields))))
+    text = "\n".join(lines)
+    output = getattr(args, "output", None)
+    if output:
+        Path(output).write_text(text + "\n", encoding="utf-8")
+    print(text)
 
 
 def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
@@ -970,13 +1104,18 @@ def command_search_openalex(args: argparse.Namespace) -> None:
             file=sys.stderr,
         )
     year = compact_space(str(getattr(args, "publication_year", "") or ""))
+    if re.search(r"\[[^\[\]]*\]", query):
+        query = openalex_query_from_pubmed(query)
+        if not query:
+            raise ValueError("OpenAlex search requires a non-empty query after dropping PubMed field tags")
+    search_field = "search.exact" if openalex_uses_exact_search(query) else "search"
     per_page = min(int(args.limit), OPENALEX_PAGE_SIZE)
     records: list[dict[str, Any]] = []
     cursor = "*"
     hit_count: int | None = None
     while len(records) < args.limit:
         params: dict[str, Any] = {
-            "search": query,
+            search_field: query,
             "per-page": min(per_page, args.limit - len(records)),
             "sort": "relevance_score:desc",
             "cursor": cursor,
@@ -1019,6 +1158,7 @@ def command_search_openalex(args: argparse.Namespace) -> None:
         "count": len(records),
         "hit_count": hit_count,
         "api_key_configured": bool(api_key),
+        "search_field": search_field,
         "records": records,
     }
     write_json(args.output, output)
@@ -1766,11 +1906,20 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
     }
 
     fetched: dict[str, dict[str, Any] | None] = {}
+    deadline = None
+    max_seconds = getattr(args, "max_seconds", None)
+    if max_seconds is not None:
+        deadline = time.monotonic() + float(max_seconds)
+    stopped_early = False
     for norm, original in journal_map.items():
         if norm in cache_entries:
             fetched[norm] = cache_entries[norm]
             stats["cache_hits"] += 1
             continue
+        if deadline is not None and time.monotonic() >= deadline:
+            stopped_early = True
+            stats["stopped_early"] = "max-seconds"
+            break
 
         result = fetch_easyscholar_rank(original, api_key, min_interval=min_interval)
         stats["api_calls"] += 1
@@ -1817,7 +1966,7 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
 
     data["easyscholar_enrichment"] = {
         "enabled": True,
-        "status": "complete" if not stats["unmatched"] else "partial",
+        "status": "complete" if not stats["unmatched"] and not stats.get("stopped_early") else "partial",
         "api_key_configured": True,
         "cache": str(cache_path) if cache_path else str(DEFAULT_EASYSCHOLAR_CACHE),
         "min_interval": min_interval,
@@ -3051,6 +3200,7 @@ def command_review(args: argparse.Namespace) -> None:
                         limit=args.limit,
                         output=str(openalex_path),
                         publication_year=year_filter or None,
+                        openalex_api_key=getattr(args, "openalex_api_key", None),
                     )
                 )
                 source_files.append(str(openalex_path))
@@ -4137,6 +4287,40 @@ def build_parser() -> argparse.ArgumentParser:
     pubmed.add_argument("--api-key", help=argparse.SUPPRESS)
     pubmed.set_defaults(func=command_search_pubmed)
 
+    lookup = sub.add_parser(
+        "lookup-title",
+        help="look up a known title on PubMed; output uses the same schema as search-pubmed and can be merged",
+    )
+    lookup.add_argument("--title", required=True, help="paper title, searched as a PubMed Title query")
+    lookup.add_argument("--limit", type=positive_int, default=5, help="maximum records (default: 5)")
+    lookup.add_argument("--output", required=True)
+    lookup.add_argument("--api-key", help=argparse.SUPPRESS)
+    lookup.set_defaults(func=command_lookup_title)
+
+    fetch_ids = sub.add_parser(
+        "fetch-ids",
+        help="fetch PubMed records by PMID and/or DOI; output uses the same records schema as search-pubmed",
+    )
+    fetch_ids.add_argument("--pmid", action="append", help="PMID, comma-separated or repeated")
+    fetch_ids.add_argument("--doi", action="append", help="DOI, comma-separated or repeated")
+    fetch_ids.add_argument("--output", required=True)
+    fetch_ids.add_argument("--api-key", help=argparse.SUPPRESS)
+    fetch_ids.set_defaults(func=command_fetch_ids)
+
+    show = sub.add_parser(
+        "show",
+        help="print a compact table of records from a ranked or source JSON file",
+    )
+    show.add_argument("--input", required=True, help="ranked_all.json or a source records JSON")
+    show.add_argument("--top", type=positive_int, default=20, help="rows to print (default: 20)")
+    show.add_argument(
+        "--fields",
+        default="evidence_id,pmid,year,journal,title",
+        help="comma-separated fields (default: evidence_id,pmid,year,journal,title)",
+    )
+    show.add_argument("--output", help="optional file for the table; also printed to stdout")
+    show.set_defaults(func=command_show_records)
+
     openalex = sub.add_parser("search-openalex", help="search OpenAlex works; set OPENALEX_API_KEY for the authenticated pool")
     openalex.add_argument("--query", required=True, help="exact OpenAlex search string")
     openalex.add_argument("--limit", required=True, type=positive_int)
@@ -4252,6 +4436,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=1.0,
         help="seconds between easyscholar API calls (default: 1.0)",
+    )
+    enrich_easyscholar.add_argument(
+        "--max-seconds",
+        type=float,
+        help="stop starting new EasyScholar API calls after this many seconds and write a partial result; cache hits are kept",
     )
     enrich_easyscholar.add_argument("--csv")
     enrich_easyscholar.set_defaults(func=command_enrich_easyscholar)
