@@ -8,6 +8,18 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ## [Unreleased]
 
+### Added
+
+- Repeated `review` runs are incremental: the previous `ranked_all.json` in the
+  output directory (or `--baseline`) is compared by stable evidence ID.
+  Unchanged records keep citation and journal enrichment; added and updated
+  records are written to `ranked_changed.json` for a follow-up import.
+- `review` verifies DOI and PMID values against PubMed, the NCBI ID Converter,
+  and Crossref (disable with `--no-verify`). Mismatches stay in the results,
+  are flagged, and are ranked lower. `verify-identities` runs the same check
+  on an existing ranked file. Phrase-level `relevance_score` (0–1) is recorded
+  next to the existing additive score and used as a tie-break.
+
 ### Fixed
 
 - Import plans with mixed-case tags (for example `JCR:Q1` next to

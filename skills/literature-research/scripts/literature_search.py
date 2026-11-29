@@ -32,6 +32,7 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
 import workbench_tls
 
 sanitize_url = workbench_tls.sanitize_url
+import search_quality
 
 try:
     import msvcrt
@@ -2475,6 +2476,9 @@ def score_record(record: dict[str, Any], terms: list[str], citation_weight: str 
     result = dict(record)
     result["score"] = round(score, 2)
     result["score_reasons"] = reasons or ["no configured ranking term matched"]
+    # Phrase-level 0-1 relevance is recorded separately so the additive score
+    # above stays stable for existing callers and tests.
+    result.update(search_quality.relevance_breakdown(result, terms))
     return result
 
 
@@ -2495,6 +2499,7 @@ def write_csv(
     fields = [
         "rank",
         "score",
+        "relevance_score",
         "source",
         "year",
         "title",
@@ -2548,9 +2553,13 @@ def command_merge_rank(args: argparse.Namespace) -> None:
     citation_weight = getattr(args, "citation_weight", "none") or "none"
     deduped = deduplicate(all_records)
     ranked = [score_record(record, terms, citation_weight=citation_weight) for record in deduped]
-    ranked.sort(key=lambda item: item.get("score", 0), reverse=True)
-    for index, record in enumerate(ranked, start=1):
-        record["rank"] = index
+    baseline_records = None
+    baseline_path = getattr(args, "baseline", None)
+    if baseline_path:
+        baseline_payload = load_json(baseline_path)
+        baseline_records = baseline_payload.get("records", baseline_payload if isinstance(baseline_payload, list) else [])
+    ranked, delta = search_quality.apply_incremental(ranked, baseline_records)
+    ranked = search_quality.sort_ranked(ranked)
     output = {
         "created_at": current_date(),
         "query_plan": load_json(args.query_plan) if args.query_plan else None,
@@ -2562,6 +2571,8 @@ def command_merge_rank(args: argparse.Namespace) -> None:
         "top_n": args.top_n,
         "records": ranked[: args.top_n],
     }
+    if delta is not None:
+        output["incremental"] = {**delta, "baseline": str(baseline_path)}
     write_json(args.output, output)
     extra_csv: list[tuple[str, Any]] | None = None
     if any(r.get("citation") for r in output["records"]):
@@ -2735,9 +2746,43 @@ def command_render_report(args: argparse.Namespace) -> None:
             f"- After DOI/PMID deduplication: {data.get('deduplicated_count', 'NA')}",
             f"- Selected: {len(records)}",
             "",
+        ]
+    )
+    incremental = data.get("incremental") or {}
+    counts = incremental.get("counts") if isinstance(incremental, dict) else None
+    if counts:
+        lines.extend(
+            [
+                "## Incremental",
+                f"- Baseline: {incremental.get('baseline') or 'previous run'}",
+                f"- Added: {counts.get('added', 0)}",
+                f"- Updated: {counts.get('updated', 0)}",
+                f"- Unchanged: {counts.get('unchanged', 0)}",
+                f"- Dropped since baseline: {counts.get('dropped', 0)}",
+                "Changed records are also written to ranked_changed.json for a follow-up import.",
+                "",
+            ]
+        )
+    identity = data.get("identity_verification") or {}
+    identity_counts = identity.get("counts") if isinstance(identity, dict) else None
+    if identity_counts:
+        lines.extend(
+            [
+                "## Identity verification",
+                f"- Verified: {identity_counts.get('verified', 0)}",
+                f"- Partial: {identity_counts.get('partial', 0)}",
+                f"- Mismatch: {identity_counts.get('mismatch', 0)}",
+                f"- Not found: {identity_counts.get('not_found', 0)}",
+                f"- Unchecked: {identity_counts.get('unchecked', 0)}",
+                "DOI and PMID were checked against PubMed / NCBI ID Converter / Crossref. Mismatches are kept, flagged, and ranked lower.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
             "## Selected papers",
-            "| Rank | Title | Journal | Year | PMID | DOI | Priority |",
-            "| --- | --- | --- | --- | --- | --- | --- |",
+            "| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
     for record in records:
@@ -2749,11 +2794,132 @@ def command_render_report(args: argparse.Namespace) -> None:
             record_pmid(record),
             escape_md(canonical_doi(record.get("doi") or "")),
             str(priority_level(record, levels)),
+            str((record.get("identity") or {}).get("status") or ""),
         ]
         lines.append("| " + " | ".join(row) + " |")
     lines.extend(["", "## Limitations", LIMITATIONS_LINE, ""])
     Path(args.output).write_text("\n".join(lines), encoding="utf-8")
     print(f"Success! Search record written to: {args.output}")
+
+
+
+def load_baseline_records(args: argparse.Namespace, output_dir: Path) -> tuple[list[dict[str, Any]] | None, Path | None]:
+    """Load the previous ranked run, if any, before this review overwrites it."""
+    explicit = getattr(args, "baseline", None)
+    existing = output_dir / "ranked_all.json"
+    path = Path(explicit) if explicit else (existing if existing.exists() else None)
+    if path is None:
+        return None, None
+    try:
+        payload = load_json(path)
+    except Exception as exc:
+        print(f"WARNING: could not read baseline {path}: {exc}", file=sys.stderr)
+        return None, None
+    records = payload.get("records", payload if isinstance(payload, list) else [])
+    if not isinstance(records, list):
+        return None, None
+    if path.resolve() == existing.resolve() and existing.exists():
+        write_json(output_dir / "ranked_all.prev.json", payload)
+    return records, path
+
+
+def run_enrichment_on_changed(ranked_path: Path, enrich) -> None:
+    """Skip citation/journal enrichment for records unchanged since the baseline."""
+    data = load_json(ranked_path)
+    records = list(data.get("records") or [])
+    unchanged = [record for record in records if record.get("incremental") == search_quality.INCREMENTAL_UNCHANGED]
+    if not unchanged:
+        enrich()
+        return
+    changed = [record for record in records if record.get("incremental") != search_quality.INCREMENTAL_UNCHANGED]
+    if not changed:
+        return
+    data["records"] = changed
+    write_json(ranked_path, data)
+    enrich()
+    enriched = load_json(ranked_path).get("records") or []
+    by_id = {}
+    for record in enriched:
+        try:
+            by_id[search_quality.stable_evidence_id(record)] = record
+        except ValueError:
+            continue
+    merged: list[dict[str, Any]] = []
+    for record in records:
+        try:
+            evidence_id = search_quality.stable_evidence_id(record)
+        except ValueError:
+            merged.append(record)
+            continue
+        merged.append(by_id.get(evidence_id, record))
+    data = load_json(ranked_path)
+    data["records"] = merged
+    write_json(ranked_path, data)
+
+
+def write_incremental_artifacts(output_dir: Path, payload: dict[str, Any], delta: dict[str, Any] | None) -> None:
+    if not delta:
+        return
+    write_json(output_dir / "incremental_delta.json", delta)
+    changed = [
+        record
+        for record in payload.get("records") or []
+        if record.get("incremental") in {search_quality.INCREMENTAL_ADDED, search_quality.INCREMENTAL_UPDATED}
+    ]
+    changed_payload = dict(payload)
+    changed_payload["records"] = changed
+    changed_payload["incremental"] = delta
+    write_json(output_dir / "ranked_changed.json", changed_payload)
+
+
+def apply_identity_verification(records: list[dict[str, Any]], args: argparse.Namespace) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    if getattr(args, "no_verify", False):
+        return records, None
+    cache_path = getattr(args, "verify_cache", None)
+    cache: dict[str, Any] = {}
+    if cache_path and Path(cache_path).exists():
+        try:
+            loaded = load_json(cache_path)
+            if isinstance(loaded, dict):
+                cache = loaded
+        except Exception as exc:
+            print(f"WARNING: could not read verify cache {cache_path}: {exc}", file=sys.stderr)
+    try:
+        annotated, summary = search_quality.verify_records(
+            records,
+            request_text,
+            api_key=getattr(args, "api_key", None),
+            check_crossref=True,
+            cache=cache,
+        )
+    except Exception as exc:
+        print(f"WARNING: identity verification failed ({exc}); continuing without it.", file=sys.stderr)
+        return records, None
+    annotated = [search_quality.apply_identity_penalty(record) for record in annotated]
+    annotated = search_quality.sort_ranked(annotated)
+    if cache_path:
+        write_json(cache_path, cache)
+    return annotated, summary
+
+
+def command_verify_identities(args: argparse.Namespace) -> None:
+    payload = load_json(args.ranked_json)
+    records = list(payload.get("records") or [])
+    annotated, summary = apply_identity_verification(records, args)
+    payload["records"] = annotated
+    if summary is not None:
+        payload["identity_verification"] = summary
+    target = args.output or args.ranked_json
+    write_json(target, payload)
+    if summary is None:
+        print(f"Identity verification skipped; wrote {target}")
+        return
+    counts = summary.get("counts") or {}
+    print(
+        "Success! Identity verification: "
+        + ", ".join(f"{name}={counts.get(name, 0)}" for name in ("verified", "partial", "mismatch", "not_found", "unchecked"))
+        + f"; wrote {target}"
+    )
 
 
 def command_review(args: argparse.Namespace) -> None:
@@ -2828,6 +2994,8 @@ def command_review(args: argparse.Namespace) -> None:
         "filter_to_matches": bool(args.filter_journals),
     }
     write_json(search_plan_path, plan)
+
+    baseline_records, baseline_path = load_baseline_records(args, output_dir)
 
     with tempfile.TemporaryDirectory(prefix="academic-review-") as temporary:
         temporary_dir = Path(temporary)
@@ -2905,62 +3073,90 @@ def command_review(args: argparse.Namespace) -> None:
                 output=str(ranked_path),
                 csv=None,
                 citation_weight="none",
+                baseline=str(baseline_path) if baseline_path else None,
             )
         )
         ranked_data = load_json(ranked_path)
         for source in ranked_data.get("sources", []):
             source.pop("path", None)
             source["intermediate_retained"] = False
+        # Re-apply incremental against the in-memory baseline so a default
+        # "existing ranked_all.json" still works after it was copied aside.
+        if baseline_records is not None:
+            records, delta = search_quality.apply_incremental(ranked_data.get("records") or [], baseline_records)
+            ranked_data["records"] = search_quality.sort_ranked(records)
+            ranked_data["incremental"] = {**(delta or {}), "baseline": str(baseline_path)}
         write_json(ranked_path, ranked_data)
 
     if args.citation_provider:
-        command_enrich_citations(
-            argparse.Namespace(
-                ranked_json=str(ranked_path),
-                output=str(ranked_path),
-                provider=args.citation_provider,
-                s2_api_key=args.s2_api_key,
-                cache=args.citation_cache,
-                csv=None,
-            )
+        run_enrichment_on_changed(
+            ranked_path,
+            lambda: command_enrich_citations(
+                argparse.Namespace(
+                    ranked_json=str(ranked_path),
+                    output=str(ranked_path),
+                    provider=args.citation_provider,
+                    s2_api_key=args.s2_api_key,
+                    cache=args.citation_cache,
+                    csv=None,
+                )
+            ),
         )
 
     if journal_metrics:
-        command_enrich_journal_metrics(
-            argparse.Namespace(
-                ranked_json=str(ranked_path),
-                journal_metrics=journal_metrics,
-                cas_zones=args.cas_zones,
-                jcr_zones=args.jcr_zones,
-                if_min=args.if_min,
-                if_max=args.if_max,
-                filter_to_matches=args.filter_journals,
-                output=str(ranked_path),
-                csv=None,
-            )
+        run_enrichment_on_changed(
+            ranked_path,
+            lambda: command_enrich_journal_metrics(
+                argparse.Namespace(
+                    ranked_json=str(ranked_path),
+                    journal_metrics=journal_metrics,
+                    cas_zones=args.cas_zones,
+                    jcr_zones=args.jcr_zones,
+                    if_min=args.if_min,
+                    if_max=args.if_max,
+                    filter_to_matches=args.filter_journals,
+                    output=str(ranked_path),
+                    csv=None,
+                )
+            ),
         )
 
     if getattr(args, "easyscholar", False):
-        command_enrich_easyscholar(
-            argparse.Namespace(
-                ranked_json=str(ranked_path),
-                output=str(ranked_path),
-                easyscholar_api_key=args.easyscholar_api_key,
-                cache=args.easyscholar_cache,
-                min_interval=getattr(args, "easyscholar_min_interval", 1.0),
-                csv=None,
-            )
+        run_enrichment_on_changed(
+            ranked_path,
+            lambda: command_enrich_easyscholar(
+                argparse.Namespace(
+                    ranked_json=str(ranked_path),
+                    output=str(ranked_path),
+                    easyscholar_api_key=args.easyscholar_api_key,
+                    cache=args.easyscholar_cache,
+                    min_interval=getattr(args, "easyscholar_min_interval", 1.0),
+                    csv=None,
+                )
+            ),
         )
 
     final_data = load_json(ranked_path)
-    extra_csv: list[tuple[str, Any]] | None = None
-    if any(record.get("citation") for record in final_data.get("records", [])):
-        extra_csv = [
-            ("citation_count", lambda r: str((r.get("citation") or {}).get("citation_count", "") or "")),
-            ("influential_citation_count", lambda r: str((r.get("citation") or {}).get("influential_citation_count", "") or "")),
-            ("citation_provider", lambda r: (r.get("citation") or {}).get("provider", "")),
-        ]
-    write_csv(csv_path, final_data.get("records", []), extra_fields=extra_csv)
+    records, identity_summary = apply_identity_verification(final_data.get("records") or [], args)
+    final_data["records"] = records
+    if identity_summary is not None:
+        final_data["identity_verification"] = identity_summary
+    write_json(ranked_path, final_data)
+    write_incremental_artifacts(output_dir, final_data, final_data.get("incremental"))
+    extra_csv: list[tuple[str, Any]] | None = [
+        ("relevance_score", lambda r: str(r.get("relevance_score", "") or "")),
+        ("incremental", lambda r: str(r.get("incremental") or "")),
+        ("identity_status", lambda r: str((r.get("identity") or {}).get("status") or "")),
+    ]
+    if any(record.get("citation") for record in records):
+        extra_csv.extend(
+            [
+                ("citation_count", lambda r: str((r.get("citation") or {}).get("citation_count", "") or "")),
+                ("influential_citation_count", lambda r: str((r.get("citation") or {}).get("influential_citation_count", "") or "")),
+                ("citation_provider", lambda r: (r.get("citation") or {}).get("provider", "")),
+            ]
+        )
+    write_csv(csv_path, records, extra_fields=extra_csv)
     command_render_report(
         argparse.Namespace(
             ranked_json=str(ranked_path),
@@ -3753,6 +3949,19 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--limit", required=True, type=positive_int)
     review.add_argument("--top-n", required=True, type=positive_int)
     review.add_argument("--output", required=True, help="output directory for the four canonical artifacts")
+    review.add_argument(
+        "--baseline",
+        help="previous ranked_all.json for incremental comparison; defaults to the output directory's existing ranked_all.json when present",
+    )
+    review.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="skip live DOI/PMID verification against PubMed, NCBI ID Converter, and Crossref",
+    )
+    review.add_argument(
+        "--verify-cache",
+        help="optional JSON cache for identity lookups, reused across repeated reviews",
+    )
     review.add_argument("--api-key", help=argparse.SUPPRESS)
     review.add_argument("--arxiv", action="store_true", help="also retrieve arXiv records")
     review.add_argument(
@@ -3931,6 +4140,10 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("--output", required=True)
     merge.add_argument("--csv")
     merge.add_argument(
+        "--baseline",
+        help="previous ranked_all.json; annotate records as added/updated/unchanged and write an incremental summary",
+    )
+    merge.add_argument(
         "--citation-weight",
         choices=["none", "log", "bucket"],
         default="none",
@@ -4062,6 +4275,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="optional priority_recommendations.json; otherwise a sibling file is used when present",
     )
     report.set_defaults(func=command_render_report)
+
+    verify = sub.add_parser(
+        "verify-identities",
+        help="check DOI/PMID of ranked records against PubMed, NCBI ID Converter, and Crossref",
+    )
+    verify.add_argument("--ranked-json", required=True)
+    verify.add_argument("--output", help="defaults to overwriting --ranked-json")
+    verify.add_argument("--verify-cache", help="optional JSON cache for identity lookups")
+    verify.add_argument("--api-key", help=argparse.SUPPRESS)
+    verify.add_argument(
+        "--no-verify",
+        action="store_true",
+        help=argparse.SUPPRESS,  # accepted so apply_identity_verification can be tested as a skip
+    )
+    verify.set_defaults(func=command_verify_identities)
     return parser
 
 

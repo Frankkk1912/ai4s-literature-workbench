@@ -355,7 +355,7 @@ class TestRenderReport(unittest.TestCase):
             self.assertIn("# Literature search record", text)
             self.assertIn("## Question\nEXAMPLE-GENE in cardiovascular disease", text)
             self.assertIn("- Date: 2024-06-15", text)
-            self.assertIn("| Rank | Title | Journal | Year | PMID | DOI | Priority |", text)
+            self.assertIn("| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |", text)
             self.assertIn("12345678", text)
             self.assertIn("10.1234/jcr.2023.001", text)
             self.assertIn("| 1 |", text)
@@ -741,6 +741,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "no_verify": True,
                 "openalex_query": None,
             })()
             ls.command_review(args)
@@ -810,6 +811,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "no_verify": True,
                 "openalex_query": None,
             })()
             ls.command_review(args)
@@ -862,6 +864,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "no_verify": True,
                 "openalex_query": None,
             })()
             ls.command_review(args)
@@ -952,6 +955,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": True,
+                "no_verify": True,
                 "openalex_query": None,
             })()
             ls.command_review(args)
@@ -1917,6 +1921,7 @@ class TestOpenAlexRetrieval(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "no_verify": True,
                 "openalex_query": None,
             })())
             plan = ls.load_json(Path(output_dir) / "search_plan.json")
@@ -2053,6 +2058,140 @@ class TestPriorityAliases(unittest.TestCase):
             ls.write_json(priority, {"recommendations": {"10.1000/core": {"priority": 3}, "pmid:12345678": {"priority": 2}}})
             with self.assertRaisesRegex(ValueError, "conflicting priority aliases"):
                 ls.load_priority_levels(priority, [record])
+
+
+
+class TestIncrementalReview(unittest.TestCase):
+    def test_second_review_writes_delta_and_skips_unchanged_enrichment(self) -> None:
+        def pubmed_first(args: object) -> None:
+            ls.write_json(
+                args.output,
+                {
+                    "source": "pubmed",
+                    "count": 1,
+                    "records": [
+                        {"doi": "10.1/keep", "title": "Keep me", "year": 2020, "abstract": "same", "source": "pubmed"}
+                    ],
+                },
+            )
+
+        def pubmed_second(args: object) -> None:
+            ls.write_json(
+                args.output,
+                {
+                    "source": "pubmed",
+                    "count": 2,
+                    "records": [
+                        {"doi": "10.1/keep", "title": "Keep me", "year": 2020, "abstract": "same", "source": "pubmed"},
+                        {"doi": "10.1/new", "title": "Brand new paper", "year": 2024, "abstract": "novel", "source": "pubmed"},
+                    ],
+                },
+            )
+
+        citation_calls = {"n": 0}
+
+        def fake_citations(args: object) -> None:
+            citation_calls["n"] += 1
+            data = ls.load_json(args.ranked_json)
+            for record in data["records"]:
+                record["citation"] = {"provider": "crossref", "citation_count": 9}
+            ls.write_json(args.output, data)
+
+        def args_for(output_dir, pubmed_note=None):
+            return type("Args", (), {
+                "question": "keep vs new",
+                "pubmed_query": "keep",
+                "limit": 5,
+                "top_n": 5,
+                "output": output_dir,
+                "api_key": None,
+                "arxiv": False,
+                "wos_export": None,
+                "citation_provider": "crossref",
+                "s2_api_key": None,
+                "citation_cache": None,
+                "journal_metrics": None,
+                "no_journal_metrics": True,
+                "cas_zones": None,
+                "jcr_zones": None,
+                "if_min": None,
+                "if_max": None,
+                "filter_journals": False,
+                "easyscholar": False,
+                "easyscholar_api_key": None,
+                "easyscholar_cache": None,
+                "easyscholar_min_interval": 1.0,
+                "no_openalex": True,
+                "no_verify": True,
+                "openalex_query": None,
+                "baseline": None,
+            })()
+
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.object(ls, "command_search_pubmed", side_effect=pubmed_first), patch.object(
+                ls, "command_enrich_citations", side_effect=fake_citations
+            ):
+                ls.command_review(args_for(output_dir))
+            with patch.object(ls, "command_search_pubmed", side_effect=pubmed_second), patch.object(
+                ls, "command_enrich_citations", side_effect=fake_citations
+            ):
+                ls.command_review(args_for(output_dir))
+
+            data = ls.load_json(Path(output_dir) / "ranked_all.json")
+            incremental = data["incremental"]["counts"]
+            self.assertEqual(incremental["added"], 1)
+            self.assertEqual(incremental["unchanged"], 1)
+            statuses = {r["doi"]: r["incremental"] for r in data["records"]}
+            self.assertEqual(statuses["10.1/keep"], "unchanged")
+            self.assertEqual(statuses["10.1/new"], "added")
+            # Unchanged enrichment was copied forward; only the new record was sent to enrich on the second run.
+            self.assertEqual(citation_calls["n"], 2)
+            self.assertEqual(
+                next(r["citation"]["citation_count"] for r in data["records"] if r["doi"] == "10.1/keep"),
+                9,
+            )
+            changed = ls.load_json(Path(output_dir) / "ranked_changed.json")
+            self.assertEqual([r["doi"] for r in changed["records"]], ["10.1/new"])
+            report = Path(output_dir, "report.md").read_text(encoding="utf-8")
+            self.assertIn("## Incremental", report)
+            self.assertIn("Added: 1", report)
+
+
+class TestVerifyIdentitiesCommand(unittest.TestCase):
+    def test_command_flags_a_mismatched_title(self) -> None:
+        def request_text(url: str, rate_name: str, interval: float) -> str:
+            if "esummary" in url:
+                return json.dumps({
+                    "result": {
+                        "111": {
+                            "title": "A real paper about GPLD1",
+                            "pubdate": "2021",
+                            "articleids": [{"idtype": "doi", "value": "10.1/abc"}],
+                        }
+                    }
+                })
+            if "idconv" in url:
+                return json.dumps({"status": "ok", "records": [{"pmid": "111", "doi": "10.1/abc"}]})
+            if "crossref" in url:
+                return json.dumps({"message": {"title": ["A real paper about GPLD1"], "issued": {"date-parts": [[2021]]}}})
+            raise AssertionError(url)
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(ls, "request_text", side_effect=request_text):
+            ranked = Path(directory) / "ranked_all.json"
+            ls.write_json(ranked, {"records": [
+                {"doi": "10.1/abc", "pmid": "111", "title": "Completely fabricated oncology title", "year": 2021, "score": 12, "score_reasons": ["title matches"]}
+            ]})
+            ls.command_verify_identities(type("Args", (), {
+                "ranked_json": str(ranked),
+                "output": None,
+                "verify_cache": str(Path(directory) / "cache.json"),
+                "api_key": None,
+                "no_verify": False,
+            })())
+            data = ls.load_json(ranked)
+            self.assertEqual(data["records"][0]["identity"]["status"], "mismatch")
+            self.assertLess(data["records"][0]["score"], 12)
+            self.assertEqual(data["identity_verification"]["counts"]["mismatch"], 1)
 
 
 if __name__ == "__main__":
