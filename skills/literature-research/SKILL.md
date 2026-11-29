@@ -138,10 +138,12 @@ uv run literature-research/scripts/literature_search.py review `
 Inspect `search_plan.json` for the exact PubMed and OpenAlex queries, sources,
 limits, and filters. Inspect ranking reasons in `ranked_all.json`. Leave
 `report.md` as the script-written search record. A capped search is never
-comprehensive. OpenAlex needs no API key. If a contact email is already in
-`academic-research.json` (`email`), `OPENALEX_MAILTO`, or `CROSSREF_MAILTO`,
-the request uses OpenAlex's polite pool and the address is not written into
-the plan or the search record.
+comprehensive. `review` searches PubMed only unless a free OpenAlex API key is
+configured (`OPENALEX_API_KEY`, or `openalex_api_key` in the local config).
+The key is not written into the plan or the search record. `--no-openalex`
+skips OpenAlex even when a key is present. A contact email
+(`academic-research.json` `email`, `CROSSREF_MAILTO`) is still used only for
+Crossref's User-Agent, never as an OpenAlex credential.
 If OpenAlex answers HTTP 429 or fails, `review` prints a warning, keeps the
 PubMed results, and records the skip under `source_routing.degraded` in
 `search_plan.json`; tell the user the run is PubMed-only instead of re-running.
@@ -166,7 +168,8 @@ alongside the existing additive `score` and used as a tie-break.
 1. Clarify only ambiguity that changes the biological target or inclusion
    criteria. Otherwise proceed without a planning-only loop.
 2. Run `review` with explicit `--limit`, `--top-n`, and output directory.
-   PubMed and OpenAlex both run unless the user asks for `--no-openalex`.
+   PubMed always runs. OpenAlex runs only when `OPENALEX_API_KEY` is configured
+   and the user did not pass `--no-openalex`.
 3. Keep the four script-produced canonical artifacts, plus `incremental_delta.json` / `ranked_changed.json` when this is a repeated run. Journal metrics are matched by default
    from the bundled reviewed table; use `--journal-metrics` only for an audited
    override, or `--no-journal-metrics` to opt out.

@@ -2,12 +2,14 @@
 
 ## Access Mode
 
-- Use `literature_search.py search-openalex` or the default `review` command.
-- OpenAlex is a free public API. Do not add an API key.
-- When a contact email is already configured (`academic-research.json` field
-  `email`, `OPENALEX_MAILTO`, or `CROSSREF_MAILTO`), the request adds `mailto`
-  for the polite pool. The address is not written into `search_plan.json` or
-  `report.md`. Without an address, the same search still runs.
+- Use `literature_search.py search-openalex`, or `review` when
+  `OPENALEX_API_KEY` (or `openalex_api_key` in the local config) is set.
+- OpenAlex requires a free API key. Get one at https://openalex.org and set
+  `OPENALEX_API_KEY`. The key is not written into `search_plan.json` or
+  `report.md`.
+- `review` is PubMed-only unless that key is configured. `--no-openalex` skips
+  OpenAlex even when a key is present. A contact email is used only for
+  Crossref's User-Agent, not as an OpenAlex credential.
 
 ## Effective Pattern
 

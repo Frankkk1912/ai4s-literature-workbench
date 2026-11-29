@@ -64,7 +64,7 @@
 
 ### 🔎 文献检索与排序
 
-默认并行检索 PubMed 和 OpenAlex。OpenAlex 免费开放且无需密钥；若本机已配置联系邮箱，请求会自动走 OpenAlex polite pool。
+默认 `review` 只检索 PubMed。配置免费的 `OPENALEX_API_KEY`（在 https://openalex.org 申请）后才会并行检索 OpenAlex；密钥不会写入检索方案。
 
 去重优先按 DOI 合并，缺失 DOI 时按 PMID 合并。脚本会自动生成 `report.md` 作为检索日志，完整记录研究问题、日期、数据库、原始检索式、返回上限、命中/去重后篇数及入选文献列表；详细打分依据保存在 `ranked_all.json`。检索阶段只负责产出证据，正文撰写统一交由 `literature-writing` 完成。
 

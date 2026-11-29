@@ -7,6 +7,7 @@ export type { ScholarWork } from './openalex.js';
 export interface ScholarGraphOptions {
   fetcher: RateLimitedFetcher;
   mailto?: string;
+  apiKey?: string;
 }
 
 /** Orchestrates scholarly providers (OpenAlex primary, Crossref fallback). */
@@ -15,7 +16,7 @@ export class ScholarGraph {
   readonly crossref: CrossrefClient;
 
   constructor(opts: ScholarGraphOptions) {
-    this.openalex = new OpenAlexClient(opts.fetcher, opts.mailto);
+    this.openalex = new OpenAlexClient(opts.fetcher, opts.mailto, opts.apiKey);
     this.crossref = new CrossrefClient(opts.fetcher, opts.mailto);
   }
 

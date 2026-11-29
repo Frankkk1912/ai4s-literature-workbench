@@ -38,6 +38,10 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Changed
 
+- `review` is PubMed-only unless a free `OPENALEX_API_KEY` is configured. OpenAlex
+  requests send `api_key` instead of the retired polite-pool `mailto`.
+  `zotero_scholar` uses the same key when set. The key is not written into
+  search artifacts.
 - `plan-import --select-id` / `--selection-json` also accept a PMID, a bare DOI,
   or a doi.org URL, and an unknown ID error lists example IDs from the file.
 

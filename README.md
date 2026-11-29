@@ -64,7 +64,7 @@ Three specialized skills handle the pipeline: `literature-research` runs retriev
 
 ### 🔎 Retrieval & Ranking
 
-Default searches query PubMed and OpenAlex in parallel. OpenAlex is free and requires no API key; if a contact email is already configured locally, requests automatically use OpenAlex's polite pool without writing your address into the search plan.
+Default `review` searches PubMed only. OpenAlex is added when a free `OPENALEX_API_KEY` is configured (get one at https://openalex.org). The key is not written into the search plan.
 
 Deduplication merges records by DOI first, falling back to PMID. A script generates `report.md` as an immutable search log containing the research question, date, databases, exact query strings, caps, hit/dedup/selected counts, and the selected paper table. Detailed scoring breakdowns are stored in `ranked_all.json`. This stage strictly gathers and logs evidence—synthesis and prose drafting are deferred to `literature-writing`.
 

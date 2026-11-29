@@ -213,7 +213,7 @@ DATABASE_ROUTES: dict[str, dict[str, Any]] = {
             "ranked JSON/CSV after merge-rank with PubMed",
         ],
         "warnings": [
-            "Free public API. No key. mailto is added only when a contact email is already configured.",
+            "Requires a free OpenAlex API key (OPENALEX_API_KEY). Review enables OpenAlex only when that key is configured.",
             "Always pass --limit. Capped retrieval is not exhaustive.",
             "Deduplicate against PubMed by DOI and PMID before ranking.",
         ],
@@ -498,6 +498,7 @@ def command_config(args: argparse.Namespace) -> None:
         # first-run onboarding and default status output.
         ("s2_api_key", getattr(args, "set_s2_api_key", None)),
         ("easyscholar_secret_key", getattr(args, "set_easyscholar_key", None)),
+        ("openalex_api_key", getattr(args, "set_openalex_api_key", None)),
     ]
     any_key_set = False
     for config_key, value in set_keys:
@@ -521,6 +522,7 @@ def command_config(args: argparse.Namespace) -> None:
                 {
                     "pubmed_api_key": "",
                     "easyscholar_secret_key": "",
+                    "openalex_api_key": "",
                     "email": "",
                 },
             )
@@ -536,8 +538,10 @@ def command_config(args: argparse.Namespace) -> None:
         has_easyscholar = bool(
             config.get("easyscholar_secret_key") or os.environ.get("EASYSCHOLAR_SECRET_KEY")
         )
+        has_openalex = bool(config.get("openalex_api_key") or os.environ.get("OPENALEX_API_KEY"))
         print(f"Config path: {CONFIG_PATH}")
         print(f"PubMed API key configured: {'yes' if has_pubmed else 'no'}")
+        print(f"OpenAlex API key configured: {'yes' if has_openalex else 'no'}")
         print(f"easyscholar API key configured: {'yes' if has_easyscholar else 'no'}")
         print(f"Contact email configured: {'yes' if get_contact_email() else 'no'}")
 
@@ -589,6 +593,19 @@ def get_contact_email(args: argparse.Namespace | None = None) -> str | None:
         return configured
     fallback = compact_space(os.environ.get("CROSSREF_MAILTO") or "")
     return fallback or None
+
+
+def get_openalex_api_key(args: argparse.Namespace | None = None) -> str | None:
+    """Free OpenAlex API key. Never written into search artifacts."""
+    if args is not None:
+        explicit = compact_space(str(getattr(args, "openalex_api_key", None) or ""))
+        if explicit:
+            return explicit
+    env_key = compact_space(os.environ.get("OPENALEX_API_KEY") or "")
+    if env_key:
+        return env_key
+    configured = compact_space(str(load_config().get("openalex_api_key") or ""))
+    return configured or None
 
 
 def build_query_plan(query: str) -> dict[str, Any]:
@@ -937,15 +954,21 @@ def parse_openalex_work(work: dict[str, Any]) -> dict[str, Any]:
     return record
 
 
-def openalex_interval(mailto: str | None) -> float:
-    return 0.15 if mailto else 1.1
+def openalex_interval(api_key: str | None) -> float:
+    return 0.15 if api_key else 1.1
 
 
 def command_search_openalex(args: argparse.Namespace) -> None:
     query = compact_space(getattr(args, "query", "") or "")
     if not query:
         raise ValueError("OpenAlex search requires a non-empty query")
-    mailto = get_contact_email(args)
+    api_key = get_openalex_api_key(args)
+    if not api_key:
+        print(
+            "WARNING: OpenAlex is running without OPENALEX_API_KEY; requests use the slow anonymous pool. "
+            "Get a free key at https://openalex.org and set OPENALEX_API_KEY.",
+            file=sys.stderr,
+        )
     year = compact_space(str(getattr(args, "publication_year", "") or ""))
     per_page = min(int(args.limit), OPENALEX_PAGE_SIZE)
     records: list[dict[str, Any]] = []
@@ -960,11 +983,11 @@ def command_search_openalex(args: argparse.Namespace) -> None:
         }
         if year:
             params["filter"] = f"publication_year:{year}"
-        if mailto:
-            params["mailto"] = mailto
+        if api_key:
+            params["api_key"] = api_key
         url = f"{OPENALEX_BASE}?{urllib.parse.urlencode(params)}"
         try:
-            payload = json.loads(request_text(url, "openalex", openalex_interval(mailto)))
+            payload = json.loads(request_text(url, "openalex", openalex_interval(api_key)))
         except json.JSONDecodeError as exc:
             raise RuntimeError(f"OpenAlex returned invalid JSON: {exc}") from exc
         if not isinstance(payload, dict):
@@ -995,7 +1018,7 @@ def command_search_openalex(args: argparse.Namespace) -> None:
         "limit": args.limit,
         "count": len(records),
         "hit_count": hit_count,
-        "mailto": bool(mailto),
+        "api_key_configured": bool(api_key),
         "records": records,
     }
     write_json(args.output, output)
@@ -2948,7 +2971,8 @@ def command_review(args: argparse.Namespace) -> None:
     if args.pubmed_query:
         plan["pubmed_query"] = compact_space(args.pubmed_query)
         plan["screening_notes"].append("PubMed query was supplied explicitly to the review command.")
-    use_openalex = not getattr(args, "no_openalex", False)
+    openalex_key = get_openalex_api_key(args)
+    use_openalex = bool(openalex_key) and not getattr(args, "no_openalex", False)
     openalex_query = ""
     year_filter = ""
     if use_openalex:
@@ -2958,11 +2982,15 @@ def command_review(args: argparse.Namespace) -> None:
         year_filter = publication_year_filter(plan["pubmed_query"]) or ""
         plan["openalex_query"] = openalex_query
         plan["openalex_filters"] = {"publication_year": year_filter} if year_filter else {}
-        plan["openalex_mailto"] = bool(get_contact_email(args))
+        plan["openalex_api_key"] = True
     else:
         plan["openalex_query"] = ""
         plan["openalex_filters"] = {}
-        plan["openalex_mailto"] = False
+        plan["openalex_api_key"] = False
+        if not getattr(args, "no_openalex", False) and not openalex_key:
+            plan["screening_notes"].append(
+                "OpenAlex was skipped because OPENALEX_API_KEY is not configured; this review is PubMed-only."
+            )
     enabled_sources = ["pubmed"]
     if use_openalex:
         enabled_sources.append("openalex")
@@ -3032,8 +3060,7 @@ def command_review(args: argparse.Namespace) -> None:
                 kind = "rate limit (HTTP 429)" if isinstance(exc, RateLimitError) else "error"
                 warning = (
                     f"OpenAlex {kind}; continuing with PubMed results only. "
-                    "Re-run later, set a contact email (OPENALEX_MAILTO) for the polite pool, "
-                    "or pass --no-openalex to skip it."
+                    "Re-run later or pass --no-openalex to skip it."
                 )
                 print(f"WARNING: {warning} ({exc})", file=sys.stderr)
                 plan["source_routing"]["enabled"] = [s for s in plan["source_routing"]["enabled"] if s != "openalex"]
@@ -3509,7 +3536,7 @@ def command_workflow_plan(args: argparse.Namespace) -> None:
         steps.append(
             command_step(
                 "search_openalex",
-                "Retrieve OpenAlex works through the public API. mailto is attached at execution time when a contact email is configured and is not written into the plan.",
+                "Retrieve OpenAlex works. A free OPENALEX_API_KEY is required for review; the key is not written into the plan.",
                 openalex_argv,
                 reads=[query_plan],
                 writes=[openalex_json],
@@ -3938,6 +3965,7 @@ def build_parser() -> argparse.ArgumentParser:
     config.add_argument("--set-pubmed-api-key", help=argparse.SUPPRESS)
     config.add_argument("--set-s2-api-key", help=argparse.SUPPRESS)
     config.add_argument("--set-easyscholar-key", help=argparse.SUPPRESS)
+    config.add_argument("--set-openalex-api-key", help=argparse.SUPPRESS)
     config.set_defaults(func=command_config)
 
     review = sub.add_parser(
@@ -3967,8 +3995,9 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument(
         "--no-openalex",
         action="store_true",
-        help="skip the default OpenAlex search and retrieve PubMed only",
+        help="skip OpenAlex even if OPENALEX_API_KEY is configured (PubMed only)",
     )
+    review.add_argument("--openalex-api-key", help=argparse.SUPPRESS)
     review.add_argument(
         "--openalex-query",
         help="exact OpenAlex search string; default is the PubMed query with field tags removed",
@@ -4108,11 +4137,12 @@ def build_parser() -> argparse.ArgumentParser:
     pubmed.add_argument("--api-key", help=argparse.SUPPRESS)
     pubmed.set_defaults(func=command_search_pubmed)
 
-    openalex = sub.add_parser("search-openalex", help="search OpenAlex works; no API key")
+    openalex = sub.add_parser("search-openalex", help="search OpenAlex works; set OPENALEX_API_KEY for the authenticated pool")
     openalex.add_argument("--query", required=True, help="exact OpenAlex search string")
     openalex.add_argument("--limit", required=True, type=positive_int)
     openalex.add_argument("--publication-year", help="OpenAlex publication_year filter, such as 2022-2026")
     openalex.add_argument("--output", required=True)
+    openalex.add_argument("--openalex-api-key", help=argparse.SUPPRESS)
     openalex.set_defaults(func=command_search_openalex)
 
     arxiv = sub.add_parser("search-arxiv", help="search arXiv public API")

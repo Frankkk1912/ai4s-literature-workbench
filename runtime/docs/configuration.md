@@ -39,7 +39,8 @@ back to the previous `frank-ai4s` cache.
 | `ZOTEUS_EMBEDDINGS` | `local` | Semantic-search embeddings provider (later milestone). |
 | `ZOTEUS_SCHOLAR_PROVIDERS` | `openalex` | Comma list of scholarly-graph providers (later milestone). |
 | `ZOTEUS_DATA_DIR` | OS data dir | Index + caches location. |
-| `ZOTEUS_CONTACT_EMAIL` | — | Polite-pool contact for external scholarly APIs. |
+| `ZOTEUS_CONTACT_EMAIL` | — | Contact email for Crossref User-Agent and as a fallback OpenAlex `mailto` when no API key is set. |
+| `OPENALEX_API_KEY` | — | Free OpenAlex API key for `zotero_scholar`. Preferred over `mailto`. |
 | `ZOTEUS_ALLOW_DELETE` | `false` | Must be `true` to expose permanent delete (later milestone). |
 | `ZOTEUS_READ_ONLY` | `false` | Expose only non-mutating tools. Recommended for public/remote endpoints. |
 | `ZOTEUS_LOG_LEVEL` | `info` | `debug\|info\|warn\|error` (stderr only — stdout carries the JSON-RPC stream). |
