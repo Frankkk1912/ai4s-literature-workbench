@@ -94,7 +94,7 @@ async function connect() {
 }
 
 describe('Literature Zotero MCP server (in-process)', () => {
-  it('lists all forty-nine tools', async () => {
+  it('lists all fifty tools', async () => {
     const { client } = await connect();
     const { tools: listed } = await client.listTools();
     const names = listed.map((t) => t.name).sort();
@@ -131,6 +131,7 @@ describe('Literature Zotero MCP server (in-process)', () => {
       'zotero_index',
       'zotero_list_collections',
       'zotero_list_tags',
+      'zotero_lookup_identifiers',
       'zotero_manage_collections',
       'zotero_manage_tags',
       'zotero_saved_searches',

@@ -125,6 +125,7 @@ async function startJobsChannel(data, scope) {
     PathUtils: channelPathUtils,
     schedule: timer.schedule,
     cancel: timer.cancel,
+    version: data.version,
   });
   await WorkbenchPluginChannel.start();
   return WorkbenchPluginChannel;

@@ -49,6 +49,17 @@ output or JSON back into the conversation: summarize the rows that matter,
 and page with `start`/`limit` when `totalResults` exceeds one page. A simple
 lookup needs one search call and one sentence, not the full workflow.
 
+For exact presence checks ("is this paper already in the library?"), call the
+read-only `zotero_lookup_identifiers` with a batch of DOIs and/or PMIDs
+(bare `10.1038/...`, `doi:`-prefixed, or doi.org URLs; PMIDs bare or
+`pmid:`-prefixed, up to 50 per call). It reports per identifier whether the
+item exists, with the matching key, title, and itemType. Do not answer
+presence questions by firing repeated keyword `zotero_search_items` queries:
+keyword search can miss an exact ID and wastes calls. `plan-import` and the
+project-sync path already deduplicate against the library on their own, so
+this lookup is for reporting and confirmation before an import, not a gate
+you must pass first.
+
 The scripts below need the search helper too. If the `search` item is under
 Needs you, ask once in plain words, and after a yes call
 `install_search_helper` as the `literature-research` skill describes.

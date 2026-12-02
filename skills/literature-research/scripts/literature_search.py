@@ -1196,6 +1196,50 @@ def normalize_journal_name(value: str) -> str:
     return compact_space(text)
 
 
+def strip_journal_abbreviation(value: str) -> str:
+    """Drop a trailing " : ABBREVIATION" suffix (PubMed export style) from a journal title.
+
+    PubMed writes titles like "Cellular and molecular life sciences : CMLS".
+    The tail after the last colon (ASCII or fullwidth) is treated as an
+    abbreviation only when it is short, ASCII, and has no lowercase letters,
+    so ordinary subtitles after a colon survive untouched.
+    """
+    text = compact_space(value or "")
+    if not text:
+        return text
+    match = re.search(r"\s*[:\uff1a]\s*([^:\uff1a]+)$", text)
+    if match:
+        tail = compact_space(match.group(1))
+        if tail and len(tail) <= 30 and re.fullmatch(r"[A-Z0-9 &\-./]+", tail):
+            head = compact_space(text[: match.start()])
+            if head:
+                return head
+    return text
+
+
+def record_issns(record: dict[str, Any]) -> list[str]:
+    """Normalized ISSNs of an evidence record, deduplicated in order."""
+    issns: list[str] = []
+    for value in record.get("issns") or []:
+        issn = normalize_issn(str(value or ""))
+        if issn and issn not in issns:
+            issns.append(issn)
+    return issns
+
+
+def journal_issn_name_index(metrics: list[dict[str, Any]]) -> dict[str, str]:
+    """Map each normalized ISSN to the metrics file's official journal name."""
+    index: dict[str, str] = {}
+    for metric in metrics:
+        name = compact_space(metric.get("journal", ""))
+        if not name:
+            continue
+        for issn in metric.get("issns") or []:
+            if issn and issn not in index:
+                index[issn] = name
+    return index
+
+
 def load_easyscholar_cache(path: str | Path | None) -> dict[str, Any]:
     if path is not None:
         target = Path(path)
@@ -1886,19 +1930,67 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
     cache = load_easyscholar_cache(cache_path)
     cache_entries = cache.setdefault("entries", {})
 
-    # Collect unique journal names, mapping normalized key -> original name.
-    journal_map: dict[str, str] = {}
-    for record in journal_records:
-        journal = compact_space(record.get("journal", ""))
-        if not journal:
-            continue
-        norm = normalize_journal_name(journal)
-        if norm and norm not in journal_map:
-            journal_map[norm] = journal
+    # Optional ISSN -> official-name index from the journal metrics CSV. When a
+    # record has an ISSN, the official name is queried first; only when the
+    # ISSN is unknown does the name fallback run on the record's own title
+    # with its " : ABBREVIATION" suffix stripped (PubMed export style).
+    journal_metrics_path = getattr(args, "journal_metrics", None) or str(DEFAULT_JOURNAL_METRICS)
+    issn_index: dict[str, str] = {}
+    if journal_metrics_path and Path(journal_metrics_path).exists():
+        try:
+            issn_index = journal_issn_name_index(load_journal_metrics(journal_metrics_path))
+        except Exception as exc:
+            print(
+                f"Journal metrics load failed ({journal_metrics_path}): {exc}; matching by name only.",
+                file=sys.stderr,
+            )
+    if not issn_index:
+        journal_metrics_path = None
 
-    stats = {
+    def resolve_query_name(record: dict[str, Any]) -> tuple[str, str, str, list[str]]:
+        """Pick the EasyScholar query name for one record.
+
+        Returns (query_name, source, normalized cache key, legacy cache keys).
+        `source` is "issn" when the metrics file resolved the official name
+        from the record's ISSN, else "name". Legacy keys are the pre-suffix-
+        stripping cache keys so entries written by older runs still hit.
+        """
+        journal = compact_space(record.get("journal", ""))
+        query_name = ""
+        source = "name"
+        if issn_index:
+            for issn in record_issns(record):
+                official = issn_index.get(issn)
+                if official:
+                    query_name = official
+                    source = "issn"
+                    break
+        if not query_name:
+            query_name = strip_journal_abbreviation(journal)
+        norm = normalize_journal_name(query_name)
+        raw_norm = normalize_journal_name(journal)
+        legacy = [raw_norm] if raw_norm and raw_norm != norm else []
+        return query_name, source, norm, legacy
+
+    # Collect unique query names, mapping normalized key -> query details.
+    journal_map: dict[str, tuple[str, str, list[str]]] = {}
+    issn_resolved = 0
+    for record in journal_records:
+        if not compact_space(record.get("journal", "")):
+            continue
+        query_name, source, norm, legacy = resolve_query_name(record)
+        if not norm or not query_name:
+            continue
+        if source == "issn":
+            issn_resolved += 1
+        if norm not in journal_map:
+            journal_map[norm] = (query_name, source, legacy)
+
+    # Counts plus at most one string flag (`stopped_early`), so Any values.
+    stats: dict[str, Any] = {
         **base_stats,
         "unique_journals": len(journal_map),
+        "issn_name_resolved": issn_resolved,
         "cache_hits": 0,
         "api_calls": 0,
         "matched": 0,
@@ -1911,9 +2003,16 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
     if max_seconds is not None:
         deadline = time.monotonic() + float(max_seconds)
     stopped_early = False
-    for norm, original in journal_map.items():
-        if norm in cache_entries:
-            fetched[norm] = cache_entries[norm]
+    for norm, (query_name, _source, legacy_keys) in journal_map.items():
+        # Dual-key cache read: the cleaned/official key first, then the older
+        # keys that still contain the abbreviation suffix.
+        cached_entry = None
+        for key in (norm, *legacy_keys):
+            if key in cache_entries:
+                cached_entry = cache_entries[key]
+                break
+        if cached_entry is not None:
+            fetched[norm] = cached_entry
             stats["cache_hits"] += 1
             continue
         if deadline is not None and time.monotonic() >= deadline:
@@ -1921,7 +2020,7 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
             stats["stopped_early"] = "max-seconds"
             break
 
-        result = fetch_easyscholar_rank(original, api_key, min_interval=min_interval)
+        result = fetch_easyscholar_rank(query_name, api_key, min_interval=min_interval)
         stats["api_calls"] += 1
         fetched[norm] = result
         if result:
@@ -1934,7 +2033,7 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
         journal = compact_space(record.get("journal", ""))
         if not journal:
             continue
-        norm = normalize_journal_name(journal)
+        query_name, source, norm, _legacy = resolve_query_name(record)
         result = fetched.get(norm)
         if not result:
             unmatched.append(journal)
@@ -1950,10 +2049,11 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
             continue
 
         stats["matched"] += 1
-        match_method = "exact" if journal == result.get("publication_name", journal) else "query"
+        match_method = "exact" if query_name == result.get("publication_name", query_name) else "query"
         record["easyscholar"] = {
-            "query_name": journal,
-            "matched_name": result.get("publication_name", journal),
+            "query_name": query_name,
+            "query_source": source,
+            "matched_name": result.get("publication_name", query_name),
             "match_method": match_method,
             "official_rank": official_rank,
             "custom_rank": custom_rank,
@@ -1969,6 +2069,7 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
         "status": "complete" if not stats["unmatched"] and not stats.get("stopped_early") else "partial",
         "api_key_configured": True,
         "cache": str(cache_path) if cache_path else str(DEFAULT_EASYSCHOLAR_CACHE),
+        "journal_metrics_source": str(journal_metrics_path) if journal_metrics_path else None,
         "min_interval": min_interval,
         **stats,
     }
@@ -3682,6 +3783,7 @@ def append_merge_and_report_steps(
                 notes=[
                     "Run after merge-rank so ranked records are available for enrichment.",
                     "Resolve the easyscholar API key at execution time from EASYSCHOLAR_SECRET_KEY or local config; plans never contain secrets.",
+                    "Records with a known ISSN are queried by the bundled JCR CSV's official journal name first; others use the title with a trailing ' : ABBREVIATION' suffix stripped.",
                 ],
             )
         )
@@ -4047,7 +4149,8 @@ def command_pubmed_review_workflow(args: argparse.Namespace) -> None:
                 reads=[ranked_json],
                 writes=[ranked_json],
                 notes=[
-                    "Resolve the easyscholar API key at execution time from EASYSCHOLAR_SECRET_KEY or local config; plans never contain secrets."
+                    "Resolve the easyscholar API key at execution time from EASYSCHOLAR_SECRET_KEY or local config; plans never contain secrets.",
+                    "Records with a known ISSN are queried by the bundled JCR CSV's official journal name first; others use the title with a trailing ' : ABBREVIATION' suffix stripped.",
                 ],
             )
         )
@@ -4602,6 +4705,10 @@ def build_parser() -> argparse.ArgumentParser:
     enrich_easyscholar.add_argument(
         "--cache",
         help="path to easyscholar cache JSON (default: the ai4s-literature-workbench cache directory)",
+    )
+    enrich_easyscholar.add_argument(
+        "--journal-metrics",
+        help="optional journal metrics CSV (ISSN + official journal name); records with a known ISSN are queried by that official name first, default: the bundled JCR CSV when present",
     )
     enrich_easyscholar.add_argument(
         "--min-interval",

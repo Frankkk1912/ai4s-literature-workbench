@@ -42,6 +42,7 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'install_search_helper',
   'zotero_whoami',
   'zotero_search_items',
+  'zotero_lookup_identifiers',
   'zotero_get_item',
   'zotero_get_fulltext',
   'zotero_fulltext_context',

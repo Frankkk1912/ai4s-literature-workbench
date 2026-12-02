@@ -60,6 +60,8 @@ export interface PluginAck {
   error?: string;
   clusters?: PluginAckCluster[];
   items?: PluginAckItem[];
+  /** Present on ping acks: the running add-on's own manifest version. */
+  addon_version?: string;
 }
 export interface PluginClaim {
   schema_version: 1;
@@ -285,11 +287,18 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     const ack = await read(`${job.job_id}.ack.json`) as PluginAck | null;
     if (ack === null) return null;
     if (ack.job_id !== job.job_id || ack.plan_hash !== job.plan_hash) throw new Error('Ack job_id or plan_hash mismatch.');
-    if (Object.keys(ack).some((key) => !['job_id', 'plan_hash', 'status', 'finished_at', 'error', 'clusters', 'items'].includes(key))
+    if (Object.keys(ack).some((key) => !['job_id', 'plan_hash', 'status', 'finished_at', 'error', 'clusters', 'items', 'addon_version'].includes(key))
       || !['accepted', 'rejected', 'completed', 'failed'].includes(ack.status)
       || typeof ack.finished_at !== 'string' || !Number.isFinite(Date.parse(ack.finished_at))
       || (ack.error !== undefined && typeof ack.error !== 'string')
       || (['rejected', 'failed'].includes(ack.status) && !ack.error)) throw new Error('Invalid plugin ack.');
+    // Only a ping receipt may name the add-on's version, and only as a plain
+    // semver-like string; every other job type must not carry it.
+    const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.+-]+)?$/;
+    if (ack.addon_version !== undefined
+      && (job.job_type !== 'ping' || typeof ack.addon_version !== 'string' || !VERSION.test(ack.addon_version))) {
+      throw new Error('Invalid plugin ack.');
+    }
     if (ack.clusters !== undefined) {
       if (!Array.isArray(ack.clusters)) throw new Error('Invalid plugin ack.');
       for (const cluster of ack.clusters) validateClusterReceipt(cluster);
