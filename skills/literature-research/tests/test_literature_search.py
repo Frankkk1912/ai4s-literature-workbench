@@ -2566,3 +2566,140 @@ class TestSearchUsability(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStripJournalAbbreviation(unittest.TestCase):
+    def test_pubmed_suffix_stripped(self) -> None:
+        self.assertEqual(
+            ls.strip_journal_abbreviation("Cellular and molecular life sciences : CMLS"),
+            "Cellular and molecular life sciences",
+        )
+
+    def test_fullwidth_colon_variant(self) -> None:
+        self.assertEqual(
+            ls.strip_journal_abbreviation("Some Journal\uff1aCMLS"),
+            "Some Journal",
+        )
+
+    def test_uppercase_multiword_abbrev_stripped(self) -> None:
+        self.assertEqual(
+            ls.strip_journal_abbreviation("J Physiol : J PHYSIOL-LONDON"),
+            "J Physiol",
+        )
+
+    def test_tail_with_trailing_period_stripped(self) -> None:
+        self.assertEqual(ls.strip_journal_abbreviation("A Journal : AJ."), "A Journal")
+
+    def test_no_colon_untouched(self) -> None:
+        self.assertEqual(ls.strip_journal_abbreviation("Nature"), "Nature")
+
+    def test_lowercase_subtitle_survives(self) -> None:
+        title = "The Journal of nutrition: current developments"
+        self.assertEqual(ls.strip_journal_abbreviation(title), title)
+
+    def test_empty(self) -> None:
+        self.assertEqual(ls.strip_journal_abbreviation(""), "")
+        self.assertEqual(ls.strip_journal_abbreviation("   "), "")
+
+
+def easyscholar_rank_result(name: str) -> dict:
+    return {
+        "publication_name": name,
+        "official_rank": {"all": {"IF": "6.5"}},
+        "custom_rank": [],
+        "fetched_at": "2026-01-01T00:00:00+00:00",
+    }
+
+
+class TestEnrichEasyScholarJournalMatching(unittest.TestCase):
+    """Suffix stripping, ISSN priority, and cache-key compatibility."""
+
+    def run_enrich(self, records, fetch_by_name, journal_metrics="missing-metrics.csv", cache_seed=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            ranked = Path(tmp) / "ranked.json"
+            output = Path(tmp) / "out.json"
+            cache = Path(tmp) / "cache.json"
+            ranked.write_text(json.dumps({"records": records}), encoding="utf-8")
+            if cache_seed is not None:
+                cache.write_text(json.dumps({"version": 1, "entries": cache_seed}), encoding="utf-8")
+            args = argparse.Namespace(
+                ranked_json=str(ranked),
+                output=str(output),
+                csv=None,
+                selection_json=None,
+                easyscholar_api_key="test-key",
+                cache=str(cache),
+                journal_metrics=journal_metrics,
+                min_interval=0.0,
+                max_seconds=None,
+            )
+            captured: list[str] = []
+
+            def fake_fetch(publication_name, api_key, min_interval=1.0):
+                captured.append(publication_name)
+                return fetch_by_name.get(publication_name)
+
+            with patch.object(ls, "fetch_easyscholar_rank", side_effect=fake_fetch):
+                ls.command_enrich_easyscholar(args)
+            data = json.loads(output.read_text(encoding="utf-8"))
+            cache_data = json.loads(cache.read_text(encoding="utf-8"))
+            return data, captured, cache_data
+
+    def test_suffix_stripped_before_the_name_query(self) -> None:
+        record = {"journal": "Cellular and molecular life sciences : CMLS", "issns": []}
+        short_name = "Cellular and molecular life sciences"
+        data, captured, cache_data = self.run_enrich([record], {short_name: easyscholar_rank_result(short_name)})
+        self.assertEqual(captured, [short_name])
+        enriched = data["records"][0]["easyscholar"]
+        self.assertEqual(enriched["query_name"], short_name)
+        self.assertEqual(enriched["query_source"], "name")
+        self.assertEqual(enriched["match_method"], "exact")
+        self.assertEqual(enriched["cache_key"], "cellular and molecular life sciences")
+        self.assertIn("cellular and molecular life sciences", cache_data["entries"])
+        self.assertEqual(data["easyscholar_enrichment"]["issn_name_resolved"], 0)
+        self.assertEqual(data["easyscholar_enrichment"]["journal_metrics_source"], None)
+
+    def test_issn_takes_priority_over_a_mismatched_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            metrics = Path(tmp) / "metrics.csv"
+            metrics.write_text(
+                "Journal,Abbreviation,ISSN\nOFFICIAL JOURNAL NAME,OFF J,1420-682X\n",
+                encoding="utf-8",
+            )
+            record = {"journal": "Wrong name : WRNG", "issns": ["1420-682X"]}
+            data, captured, _cache = self.run_enrich(
+                [record],
+                {"OFFICIAL JOURNAL NAME": easyscholar_rank_result("OFFICIAL JOURNAL NAME")},
+                journal_metrics=str(metrics),
+            )
+        self.assertEqual(captured, ["OFFICIAL JOURNAL NAME"])
+        enriched = data["records"][0]["easyscholar"]
+        self.assertEqual(enriched["query_name"], "OFFICIAL JOURNAL NAME")
+        self.assertEqual(enriched["query_source"], "issn")
+        self.assertEqual(data["easyscholar_enrichment"]["issn_name_resolved"], 1)
+        self.assertEqual(data["easyscholar_enrichment"]["journal_metrics_source"], str(metrics))
+
+    def test_unknown_issn_falls_back_to_the_cleaned_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            metrics = Path(tmp) / "metrics.csv"
+            metrics.write_text("Journal,Abbreviation,ISSN\nOTHER JOURNAL,OJ,1111-2222\n", encoding="utf-8")
+            record = {"journal": "Unknown journal : UJ", "issns": ["0000-0000"]}
+            data, captured, _cache = self.run_enrich(
+                [record],
+                {"Unknown journal": easyscholar_rank_result("Unknown journal")},
+                journal_metrics=str(metrics),
+            )
+        self.assertEqual(captured, ["Unknown journal"])
+        self.assertEqual(data["records"][0]["easyscholar"]["query_source"], "name")
+        self.assertEqual(data["records"][0]["easyscholar"]["query_name"], "Unknown journal")
+
+    def test_legacy_cache_key_still_hits(self) -> None:
+        record = {"journal": "Cellular and molecular life sciences : CMLS", "issns": []}
+        legacy_key = "cellular and molecular life sciences cmls"
+        short_name = "Cellular and molecular life sciences"
+        seed = {legacy_key: easyscholar_rank_result(short_name)}
+        data, captured, _cache = self.run_enrich([record], {}, cache_seed=seed)
+        self.assertEqual(captured, [], "the legacy cache entry must prevent an API call")
+        self.assertEqual(data["easyscholar_enrichment"]["cache_hits"], 1)
+        self.assertEqual(data["easyscholar_enrichment"]["api_calls"], 0)
+        self.assertEqual(data["records"][0]["easyscholar"]["matched_name"], short_name)

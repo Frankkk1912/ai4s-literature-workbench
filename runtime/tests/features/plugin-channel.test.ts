@@ -41,6 +41,23 @@ describe('internal ping channel', () => {
     expect(await channel.listUnfinishedJobs()).toEqual([]);
   });
 
+  it('accepts the add-on version on ping acks only, and only as a clean semver', async () => {
+    const channel = await fixture();
+    const job = await channel.createPingJob();
+    await ack(channel, job, { addon_version: '0.3.0' });
+    expect((await channel.readAck(job))?.addon_version).toBe('0.3.0');
+    await ack(channel, job, { addon_version: '0.3.0-beta.1' });
+    expect((await channel.readAck(job))?.addon_version).toBe('0.3.0-beta.1');
+    await ack(channel, job, { addon_version: 'not a version' });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    await ack(channel, job, { addon_version: 3 });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    // Every non-ping job type must refuse the same field.
+    const findPdf = await channel.createFindPdfJob({ item_keys: ['ABCD1234'] });
+    await ack(channel, findPdf, { addon_version: '0.3.0' });
+    await expect(channel.readAck(findPdf)).rejects.toThrow('Invalid plugin ack');
+  });
+
   it('rejects mismatched hashes and malformed contracts', async () => {
     const channel = await fixture();
     const job = await channel.createPingJob();

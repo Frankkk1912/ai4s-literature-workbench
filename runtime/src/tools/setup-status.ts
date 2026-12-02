@@ -1,11 +1,34 @@
 import { z } from 'zod';
 import type { ToolDefinition } from '../registry/registry.js';
 import { ok } from '../registry/registry.js';
+import { createPluginChannel } from '../features/plugin-channel/index.js';
 import { CAPABILITY_IDS, buildSetupStatus, gatherFacts } from '../lib/setup-status.js';
 import { serverIdentity } from '../lib/server-identity.js';
 import { currentSearchHelperInstall, probeSearchHelper } from '../lib/search-helper.js';
 import { probeNetworkEndpoints } from '../lib/net-probe.js';
 import { tlsInsecureEnabled } from '../lib/tls.js';
+
+/** Short and safe for a status tool: the ping may wait on a dialog in Zotero. */
+const ADDON_PING_TIMEOUT_MS = 5000;
+
+/**
+ * Ask the desktop add-on itself whether it is loaded and which version it runs,
+ * over the same ping/ack jobs channel the write pipeline uses. Any terminal
+ * receipt (completed, or the user declined the connectivity dialog) proves the
+ * add-on is active and may carry its version. A timeout, a missing jobs
+ * directory, or no heartbeat means the caller keeps the config-file readout.
+ * The wait stays short so this status tool never blocks long.
+ */
+async function pingDesktopAddon(dataDir: string): Promise<{ version: string | null } | null> {
+  try {
+    const channel = createPluginChannel(dataDir);
+    const job = await channel.createPingJob();
+    const ack = await channel.waitForAck(job, ADDON_PING_TIMEOUT_MS);
+    return { version: typeof ack.addon_version === 'string' ? ack.addon_version : null };
+  } catch {
+    return null;
+  }
+}
 
 const setupStatus: ToolDefinition = {
   name: 'setup_status',
@@ -30,6 +53,9 @@ const setupStatus: ToolDefinition = {
   ) => {
     // Zotero may have been opened (or its setting switched on) since the tools started.
     await ctx.router.refreshLocal(true);
+    // Confirm the add-on is actually loaded (and report its version) before
+    // reading anything; a timeout falls back to the config-file readout below.
+    const pingedAddon = await pingDesktopAddon(ctx.config.dataDir);
     const helper = await probeSearchHelper();
     const installing = currentSearchHelperInstall();
     const facts = gatherFacts({
@@ -43,6 +69,12 @@ const setupStatus: ToolDefinition = {
       uvInstalling: installing && !installing.result ? installing.state : undefined,
       uvRun: helper.run,
     });
+    if (pingedAddon !== null) {
+      facts.addon = 'active';
+      // An older add-on answers without a version: empty string, not null, so
+      // the text can still say it is running.
+      facts.addonVersion = pingedAddon.version ?? '';
+    }
     // Read-only probes of the endpoints the workbench actually uses: light,
     // key-free, sequential, bounded. Skipped when the caller passes
     // probe_network: false; skipped results render no network section at all.

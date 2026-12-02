@@ -103,11 +103,13 @@ var LiteraturePluginChannel = (function () {
     }
   }
 
-  function create({ files, confirm, merge, findPdf, schedule, cancel, log, now = () => new Date().toISOString(), uuid = () => crypto.randomUUID() }) {
+  function create({ files, confirm, merge, findPdf, schedule, cancel, log, now = () => new Date().toISOString(), uuid = () => crypto.randomUUID(), version = null }) {
     let running = false;
     let timer = null;
     let scanning = null;
     const claims = new Set();
+    // Only a clean manifest version is ever echoed back on ping receipts.
+    const addonVersion = typeof version === "string" && /^\d+\.\d+\.\d+(-[0-9A-Za-z.+-]+)?$/.test(version.trim()) ? version.trim() : null;
     // Run one native-merge job through the executor. Any setup/validation throw
     // becomes a failed receipt that still records the clusters already merged
     // (the last accepted progress receipt), so a retry never re-merges them.
@@ -238,7 +240,8 @@ var LiteraturePluginChannel = (function () {
           }
           if (!running) break;
           await files.write(ackName, { job_id: id, plan_hash: job.plan_hash, status, finished_at: now(),
-            ...(error ? { error } : {}), ...(clusters ? { clusters } : {}), ...(items ? { items } : {}) });
+            ...(error ? { error } : {}), ...(clusters ? { clusters } : {}), ...(items ? { items } : {}),
+            ...(addonVersion && job.job_type === "ping" ? { addon_version: addonVersion } : {}) });
           if (needsClaim) {
             claims.delete(claimName);
             await files.remove(claimName);
@@ -301,7 +304,7 @@ var LiteraturePluginChannel = (function () {
     return Object.freeze({ start, stop, scan, submitMetricsBackfillJob, readMetricsBackfillResult, discardMetricsBackfillJob });
   }
 
-  function createDesktop({ Zotero, Services, Components, IOUtils, PathUtils, schedule, cancel }) {
+  function createDesktop({ Zotero, Services, Components, IOUtils, PathUtils, schedule, cancel, version }) {
     const env = (key) => Services.env.get(key);
     const home = Services.dirsvc.get("Home", Components.interfaces.nsIFile).path;
     // Match runtime defaultDataDir precedence (LITERATURE_ZOTERO_MCP_DATA_DIR first);
@@ -363,7 +366,7 @@ var LiteraturePluginChannel = (function () {
       },
       async remove(name) { await directory(); await IOUtils.remove(path(name), { ignoreAbsent: true }); },
     };
-    return create({ files, schedule, cancel,
+    return create({ files, schedule, cancel, version,
       confirm: (title, text) => Services.prompt.confirm(Zotero.getMainWindow(), title, text),
       uuid: () => jobIdFromGenerator(Services.uuid.generateUUID().toString()),
       log: (message) => Zotero.logError(message),

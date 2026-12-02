@@ -1,6 +1,7 @@
 import type { ToolDefinition } from '../registry/registry.js';
 import whoami from './whoami.js';
 import searchItems from './search-items.js';
+import lookupIdentifiers from './lookup-identifiers.js';
 import getItem from './get-item.js';
 import schemaTool from './schema.js';
 import createItems from './create-items.js';
@@ -57,6 +58,7 @@ export const tools: ToolDefinition[] = [
   // Read
   whoami,
   searchItems,
+  lookupIdentifiers,
   getItem,
   schemaTool,
   // Write (M3)

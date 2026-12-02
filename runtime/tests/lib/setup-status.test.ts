@@ -139,6 +139,21 @@ describe('setup status groups', () => {
     expect(item.detail.en).toMatch(/cannot confirm/i);
     expect(item.detail.zh).toContain('无法确认');
   });
+
+  it('names the running version when the add-on answered the ping', () => {
+    const items = evaluateSetup({ ...baseFacts(), addon: 'active', addonVersion: '0.3.0' });
+    const item = items.find((i) => i.id === 'partition_columns')!;
+    expect(item.group).toBe('works_now');
+    expect(item.detail.en).toBe('The add-on is loaded and running (version 0.3.0).');
+    expect(item.detail.zh).toContain('版本 0.3.0');
+  });
+
+  it('carries the ping-reported version in diagnostics and nowhere else', () => {
+    const status = buildSetupStatus({ ...baseFacts(), addon: 'active', addonVersion: '0.3.0' });
+    expect(status.diagnostics.addon).toBe('active');
+    expect((status.diagnostics as Record<string, unknown>).addon_version).toBe('0.3.0');
+    expect(status.needs_you.map((item) => item.id)).not.toContain('partition_columns');
+  });
 });
 
 describe('setup status text', () => {

@@ -79,6 +79,8 @@ export interface SetupFacts {
   pubmedKey: boolean;
   easyscholarKey: boolean;
   addon: AddonState;
+  /** The add-on's own version, reported by a ping over the jobs channel; null when only the config file was read. */
+  addonVersion?: string | null;
 }
 
 export interface SetupIdentity {
@@ -283,10 +285,20 @@ export function evaluateSetup(facts: SetupFacts, wanted: readonly CapabilityId[]
       id: 'partition_columns',
       group: 'works_now',
       title: addonTitle,
-      detail: text(
-        '在你的 Zotero 配置里找到了这个插件（我无法确认它已加载）。',
-        'The add-on was found in your Zotero profile (I cannot confirm it loaded).',
-      ),
+      // The ping fills addonVersion: a non-empty string names the version, an
+      // empty string means an older add-on answered without one, and null
+      // means only the config file was read.
+      detail: facts.addonVersion
+        ? text(
+            `Zotero 插件已加载并在运行（版本 ${facts.addonVersion}）。`,
+            `The add-on is loaded and running (version ${facts.addonVersion}).`,
+          )
+        : facts.addonVersion === ''
+        ? text('Zotero 插件已加载并在运行。', 'The add-on is loaded and running.')
+        : text(
+            '在你的 Zotero 配置里找到了这个插件（我无法确认它已加载）。',
+            'The add-on was found in your Zotero profile (I cannot confirm it loaded).',
+          ),
     });
   } else {
     const detail =
@@ -566,6 +578,7 @@ export function buildSetupStatus(
       pubmed_key_present: facts.pubmedKey,
       easyscholar_key_present: facts.easyscholarKey,
       addon: facts.addon,
+      addon_version: facts.addonVersion || null,
     },
   };
 }
@@ -620,5 +633,7 @@ export function gatherFacts(sources: FactSources): SetupFacts {
     pubmedKey: status.providers.pubmed.configured,
     easyscholarKey: status.providers.easyscholar.configured,
     addon: addonState(status.zotero_desktop_xpi),
+    // Only a ping over the jobs channel can fill this; the config file cannot.
+    addonVersion: null,
   };
 }

@@ -18,7 +18,7 @@ function ping(fields = {}) {
   job.plan_hash = createHash("sha256").update(JSON.stringify([job.schema_version, job.job_id, job.job_type, job.created_at, job.payload])).digest("hex");
   return job;
 }
-function fixture(agrees = true) {
+function fixture(agrees = true, options = {}) {
   const records = new Map();
   const prompts = [];
   let tick;
@@ -31,7 +31,7 @@ function fixture(agrees = true) {
     write: async (name, value) => { records.set(name, value); },
     remove: async (name) => { records.delete(name); },
   };
-  const channel = moduleContext().create({ files,
+  const channel = moduleContext().create({ files, version: options.version,
     confirm: async (title, text) => { prompts.push({ title, text }); return agrees; },
     schedule: (fn, ms) => { assert.equal(ms, 2000); tick = fn; return 17; },
     cancel: (id) => { assert.equal(id, 17); cancels += 1; },
@@ -68,6 +68,42 @@ for (const agrees of [true, false]) {
     assert.equal(f.records.has("presence.json"), false);
   });
 }
+
+for (const agrees of [true, false]) {
+  test(`ping receipts carry the add-on version${agrees ? "" : " even when declined"}`, async () => {
+    const f = fixture(agrees, { version: "0.3.0" });
+    const job = ping();
+    f.add(job);
+    await f.channel.start();
+    const receipt = f.records.get(`${job.job_id}.ack.json`);
+    assert.equal(receipt.addon_version, "0.3.0");
+    assert.equal(receipt.status, agrees ? "completed" : "rejected");
+    await f.channel.stop();
+  });
+}
+
+test("ping receipts omit the version when the manifest version is not clean", async () => {
+  for (const version of [null, undefined, "0.3", "not a version", " "]) {
+    const f = fixture(true, { version });
+    const job = ping();
+    f.add(job);
+    await f.channel.start();
+    const receipt = f.records.get(`${job.job_id}.ack.json`);
+    assert.equal("addon_version" in receipt, false, `version ${JSON.stringify(version)} must not be echoed`);
+    await f.channel.stop();
+  }
+});
+
+test("non-ping receipts never carry the add-on version", async () => {
+  const f = fixture(true, { version: "0.3.0" });
+  const job = { ...ping(), job_type: "native-merge", payload: { plan_path: "/tmp/plan.json", plan_hash: "sha256:" + "0".repeat(64), collection_key: "ABCD1234" } };
+  job.plan_hash = createHash("sha256").update(JSON.stringify([job.schema_version, job.job_id, job.job_type, job.created_at, job.payload])).digest("hex");
+  f.add(job);
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal("addon_version" in receipt, false);
+  await f.channel.stop();
+});
 
 test("rejects tampering and secret-bearing/non-ping payloads without showing a dialog", async () => {
   const f = fixture();

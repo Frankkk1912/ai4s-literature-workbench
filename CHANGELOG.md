@@ -10,6 +10,28 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- `setup_status` now confirms the Zotero Desktop add-on is actually loaded
+  instead of only finding it in the profile: it sends a ping over the v0.3
+  plugin jobs channel, reports "loaded and running" with the add-on's own
+  version, and falls back to the previous config-file readout when the ping
+  times out or the add-on is absent. Ping receipts may now carry the add-on's
+  manifest version (`addon_version`, ping jobs only, semver-validated), so
+  the status tool no longer has to say "cannot confirm it loaded".
+- EasyScholar journal matching now survives PubMed-style titles: a trailing
+  ` : ABBREVIATION` suffix (fullwidth colon included) is stripped before the
+  name query, and when a record has an ISSN that the bundled JCR CSV knows,
+  the CSV's official journal name is queried first, falling back to the
+  cleaned record title. Cache entries written by older runs still hit via a
+  legacy-key fallback; new entries are keyed by the cleaned/official name.
+  `enrich-easyscholar` gained an optional `--journal-metrics` override
+  (defaults to the bundled CSV when present).
+- New read-only workbench tool `zotero_lookup_identifiers`: a batch (up to
+  50) of DOIs (bare, `doi:`-prefixed, or doi.org URLs) and PMIDs (bare or
+  `pmid:`-prefixed) is checked against the default library with exact
+  normalized matching, reporting per identifier the saved item (key, title,
+  itemType) or not found. Use it for "is this paper already in my library?"
+  presence checks instead of repeated keyword `zotero_search_items` queries;
+  `plan-import` and project-sync still deduplicate on their own.
 - `recommend-priority` proposes which papers to read first: it reads
   `ranked_all.json`, applies a transparent, deterministic heuristic (high
   phrase-level `relevance_score` plus a strong additive `score` → Priority 3

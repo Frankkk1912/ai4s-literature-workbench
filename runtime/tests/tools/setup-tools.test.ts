@@ -24,6 +24,42 @@ vi.mock('../../src/lib/net-probe.js', () => ({
   PROBE_TARGETS: [],
 }));
 
+// Never ping a real Zotero desktop: the plugin jobs channel is mocked, and the
+// default state (no heartbeat, no jobs directory) makes every ping fail fast.
+const addonPing = vi.hoisted(() => ({
+  reachable: false as boolean,
+  version: null as string | null,
+  timeouts: 0 as number,
+}));
+vi.mock('../../src/features/plugin-channel/index.js', () => ({
+  createPluginChannel: () => ({
+    createPingJob: async () => {
+      if (!addonPing.reachable) throw new Error('Plugin jobs directory missing or unsafe.');
+      return {
+        schema_version: 1,
+        job_id: '0b1b2b3b-4c4c-4d4d-8e8e-9f9f0a0a1a1a',
+        job_type: 'ping',
+        created_at: new Date().toISOString(),
+        plan_hash: 'f'.repeat(64),
+        payload: {},
+      };
+    },
+    waitForAck: async () => {
+      if (addonPing.version === 'TIMEOUT') {
+        addonPing.timeouts += 1;
+        throw new Error('Plugin ack timed out: check Zotero and its pending confirmation dialog; job remains pending.');
+      }
+      return {
+        job_id: '0b1b2b3b-4c4c-4d4d-8e8e-9f9f0a0a1a1a',
+        plan_hash: 'f'.repeat(64),
+        status: 'completed',
+        finished_at: new Date().toISOString(),
+        ...(addonPing.version ? { addon_version: addonPing.version } : {}),
+      };
+    },
+  }),
+}));
+
 // Never look for a real uv on the test machine: CI runners may or may not have one.
 vi.mock('../../src/lib/search-helper.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/lib/search-helper.js')>()),
@@ -61,6 +97,9 @@ beforeEach(() => {
   for (const name of ['ZOTERO_API_KEY', 'PUBMED_API_KEY', 'EASYSCHOLAR_SECRET_KEY']) vi.stubEnv(name, '');
   launcher.opened = true;
   launcher.urls.length = 0;
+  addonPing.reachable = false;
+  addonPing.version = null;
+  addonPing.timeouts = 0;
 });
 
 afterEach(() => {
@@ -186,6 +225,59 @@ describe('setup_status tool', () => {
     expect(result.content[0]!.text).toContain('LITERATURE_TLS_INSECURE');
     expect(result.content[0]!.text).toContain('警告');
     vi.unstubAllEnvs();
+  });
+
+  it('reports the add-on as active with its version when the ping is answered', async () => {
+    addonPing.reachable = true;
+    addonPing.version = '0.3.0';
+    const result = await setupStatus.handler({}, ctx());
+    const body = result.structuredContent as {
+      works_now: Array<{ id: string; detail: { zh: string; en: string } }>;
+      diagnostics: { addon: string; addon_version: string | null };
+    };
+    const item = body.works_now.find((entry) => entry.id === 'partition_columns')!;
+    expect(item.detail.en).toBe('The add-on is loaded and running (version 0.3.0).');
+    expect(item.detail.zh).toContain('版本 0.3.0');
+    expect(body.diagnostics.addon).toBe('active');
+    expect(body.diagnostics.addon_version).toBe('0.3.0');
+    expect(result.content[0]!.text).toContain('版本 0.3.0');
+  });
+
+  it('answers active without a version when an older add-on replies to the ping', async () => {
+    addonPing.reachable = true;
+    addonPing.version = null;
+    const body = (await setupStatus.handler({}, ctx())).structuredContent as {
+      works_now: Array<{ id: string; detail: { en: string } }>;
+      diagnostics: { addon: string; addon_version: string | null };
+    };
+    const item = body.works_now.find((entry) => entry.id === 'partition_columns')!;
+    expect(item.detail.en).toMatch(/loaded and running/);
+    expect(body.diagnostics.addon).toBe('active');
+    expect(body.diagnostics.addon_version).toBeNull();
+  });
+
+  it('falls back to the config-file readout when the ping times out', async () => {
+    addonPing.reachable = true;
+    addonPing.version = 'TIMEOUT';
+    const result = await setupStatus.handler({}, ctx());
+    const body = result.structuredContent as {
+      diagnostics: { addon: string; addon_version: string | null };
+    };
+    // No Zotero on the stubbed machine and no answer from the add-on: the
+    // config-file readout stands, and no version is claimed.
+    expect(body.diagnostics.addon).toBe('no_zotero');
+    expect(body.diagnostics.addon_version).toBeNull();
+    expect(addonPing.timeouts).toBe(1);
+    expect(JSON.stringify(result)).not.toContain('loaded and running');
+  });
+
+  it('falls back to the config-file readout when the add-on is absent', async () => {
+    addonPing.reachable = false;
+    const result = await setupStatus.handler({}, ctx());
+    const body = result.structuredContent as { diagnostics: { addon: string; addon_version: string | null } };
+    expect(body.diagnostics.addon).toBe('no_zotero');
+    expect(body.diagnostics.addon_version).toBeNull();
+    expect(result.content[0]!.text).not.toContain('插件已加载并在运行');
   });
 
   it('never returns the key the running tools hold', async () => {
