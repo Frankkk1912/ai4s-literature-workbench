@@ -14,7 +14,7 @@ With `include_in_library` (default `true`), each result is flagged `inLibrary` b
 Library matching reads top-level items only (DOIs live on the parent, not on notes or PDF attachments) and reuses that DOI set until the library version changes. It does not page through every child item on each call. Pass `include_in_library: false` to skip the library read entirely.
 
 ## Providers
-- **OpenAlex** (primary) — open, no API key; uses the polite pool via `ZOTEUS_CONTACT_EMAIL`. Provides references, citations, related works, and metadata.
+- **OpenAlex** (primary) — uses `OPENALEX_API_KEY` when set; otherwise falls back to a `mailto` contact via `ZOTEUS_CONTACT_EMAIL`. Provides references, citations, related works, and metadata.
 - **Crossref** (fallback) — DOI metadata when OpenAlex has no record.
 
 Both are read-only external calls and degrade to a clear message on error.

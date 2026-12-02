@@ -19,6 +19,12 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
   are flagged, and are ranked lower. `verify-identities` runs the same check
   on an existing ranked file. Phrase-level `relevance_score` (0–1) is recorded
   next to the existing additive score and used as a tie-break.
+- `lookup-title` and `fetch-ids` retrieve known papers from PubMed into the
+  same records schema as `search-pubmed`, so classic papers can be merged
+  without hand-written E-utilities calls. `show` prints a compact table from a
+  ranked or source JSON file.
+- `enrich-easyscholar --max-seconds` stops starting new API calls after the
+  budget and writes a partial result, keeping cache hits.
 
 ### Fixed
 
@@ -38,6 +44,11 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Changed
 
+- `review` is PubMed-only unless a free `OPENALEX_API_KEY` is configured. OpenAlex
+  requests send `api_key` instead of the retired polite-pool `mailto`.
+  `zotero_scholar` uses the same key when set. The key is not written into
+  search artifacts. Queries that contain `*` or `?` use `search.exact` to avoid
+  HTTP 400 from the stemmed `search` parameter.
 - `plan-import --select-id` / `--selection-json` also accept a PMID, a bare DOI,
   or a doi.org URL, and an unknown ID error lists example IDs from the file.
 

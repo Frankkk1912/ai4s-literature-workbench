@@ -15,6 +15,7 @@ export interface ZoteusConfig {
   dataDir: string;
   fulltextExchangeRoot: string;
   contactEmail?: string;
+  openalexApiKey?: string;
   allowDelete: boolean;
   readOnly: boolean;
   toolProfile: 'full' | 'workbench';
@@ -79,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ZoteusConfig {
     ZOTEUS_DATA_DIR: z.string().optional(),
     LITERATURE_FULLTEXT_EXCHANGE_ROOT: z.string().min(1).optional(),
     ZOTEUS_CONTACT_EMAIL: z.string().email().optional(),
+    OPENALEX_API_KEY: optionalNonEmpty(),
     ZOTEUS_ALLOW_DELETE: bool(false),
     ZOTEUS_READ_ONLY: bool(false),
     LITERATURE_ZOTERO_MCP_TOOL_PROFILE: z.enum(['full', 'workbench']).default('full'),
@@ -158,6 +160,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ZoteusConfig {
     dataDir: parsed.ZOTEUS_DATA_DIR ?? defaultDataDir(env),
     fulltextExchangeRoot: parsed.LITERATURE_FULLTEXT_EXCHANGE_ROOT ?? defaultFulltextExchangeRoot(env),
     contactEmail: parsed.ZOTEUS_CONTACT_EMAIL,
+    openalexApiKey: parsed.OPENALEX_API_KEY,
     allowDelete: parsed.ZOTEUS_ALLOW_DELETE,
     readOnly: parsed.ZOTEUS_READ_ONLY,
     toolProfile: parsed.LITERATURE_ZOTERO_MCP_TOOL_PROFILE,

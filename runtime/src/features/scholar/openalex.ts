@@ -31,10 +31,14 @@ export class OpenAlexClient {
   constructor(
     private readonly fetcher: RateLimitedFetcher,
     private readonly mailto?: string,
+    private readonly apiKey?: string,
   ) {}
 
-  private mailtoParam(extra = ''): string {
-    const m = this.mailto ? `mailto=${encodeURIComponent(this.mailto)}` : '';
+  private authParam(extra = ''): string {
+    const parts: string[] = [];
+    if (this.apiKey) parts.push(`api_key=${encodeURIComponent(this.apiKey)}`);
+    else if (this.mailto) parts.push(`mailto=${encodeURIComponent(this.mailto)}`);
+    const m = parts.join('&');
     if (extra && m) return `?${extra}&${m}`;
     if (extra) return `?${extra}`;
     if (m) return `?${m}`;
@@ -67,7 +71,7 @@ export class OpenAlexClient {
     const path = /^10\./.test(doiOrId) || /doi\.org/i.test(doiOrId)
       ? `works/doi:${stripDoi(doiOrId)}`
       : `works/${bareId(doiOrId)}`;
-    return this.getJson(`${BASE}/${path}${this.mailtoParam()}`);
+    return this.getJson(`${BASE}/${path}${this.authParam()}`);
   }
 
   /** Resolve many OpenAlex ids to normalized works. */
@@ -76,7 +80,7 @@ export class OpenAlexClient {
     for (const group of chunk(ids.map(bareId), 50)) {
       if (!group.length) continue;
       const filter = `filter=openalex_id:${group.join('|')}&per-page=50`;
-      const json = await this.getJson(`${BASE}/works${this.mailtoParam(filter)}`);
+      const json = await this.getJson(`${BASE}/works${this.authParam(filter)}`);
       for (const w of json.results ?? []) out.push(this.normalize(w));
     }
     return out;
@@ -85,7 +89,7 @@ export class OpenAlexClient {
   /** Works that cite the given OpenAlex id. */
   async citedBy(openalexId: string, perPage = 25): Promise<ScholarWork[]> {
     const filter = `filter=cites:${bareId(openalexId)}&per-page=${Math.min(perPage, 200)}&sort=cited_by_count:desc`;
-    const json = await this.getJson(`${BASE}/works${this.mailtoParam(filter)}`);
+    const json = await this.getJson(`${BASE}/works${this.authParam(filter)}`);
     return (json.results ?? []).map((w: any) => this.normalize(w));
   }
 }

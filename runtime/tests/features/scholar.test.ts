@@ -42,6 +42,20 @@ describe('OpenAlexClient', () => {
     ]);
     expect(out[0].title).toBe('Deep Learning');
   });
+
+  it('prefers an OpenAlex API key over mailto', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(url).toContain('api_key=test-openalex-key');
+      expect(url).not.toContain('mailto=');
+      return new Response(JSON.stringify({ results: [work] }), { status: 200 });
+    });
+    const out = await new OpenAlexClient(
+      fetcher(fetchImpl),
+      'me@example.com',
+      'test-openalex-key',
+    ).worksByIds(['W1']);
+    expect(out[0].title).toBe('Deep Learning');
+  });
 });
 
 describe('ScholarGraph', () => {

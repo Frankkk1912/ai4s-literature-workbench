@@ -138,10 +138,12 @@ uv run literature-research/scripts/literature_search.py review `
 Inspect `search_plan.json` for the exact PubMed and OpenAlex queries, sources,
 limits, and filters. Inspect ranking reasons in `ranked_all.json`. Leave
 `report.md` as the script-written search record. A capped search is never
-comprehensive. OpenAlex needs no API key. If a contact email is already in
-`academic-research.json` (`email`), `OPENALEX_MAILTO`, or `CROSSREF_MAILTO`,
-the request uses OpenAlex's polite pool and the address is not written into
-the plan or the search record.
+comprehensive. `review` searches PubMed only unless a free OpenAlex API key is
+configured (`OPENALEX_API_KEY`, or `openalex_api_key` in the local config).
+The key is not written into the plan or the search record. `--no-openalex`
+skips OpenAlex even when a key is present. A contact email
+(`academic-research.json` `email`, `CROSSREF_MAILTO`) is still used only for
+Crossref's User-Agent, never as an OpenAlex credential.
 If OpenAlex answers HTTP 429 or fails, `review` prints a warning, keeps the
 PubMed results, and records the skip under `source_routing.degraded` in
 `search_plan.json`; tell the user the run is PubMed-only instead of re-running.
@@ -161,12 +163,33 @@ flagged, and ranked lower; they are not deleted. Use `--no-verify` to skip, or
 `relevance_score` (0–1, phrase / token-boundary matches only) is recorded
 alongside the existing additive `score` and used as a tie-break.
 
+Known titles or identifiers do not need `curl` or ad-hoc E-utilities. Look them
+up, then merge the JSON with other sources:
+
+```bash
+uv run literature-research/scripts/literature_search.py lookup-title   --title "Hwang 2014 example title" --output classic.json
+uv run literature-research/scripts/literature_search.py fetch-ids   --pmid 30692261,32376803 --doi 10.1234/jcr.2023.001 --output known.json
+uv run literature-research/scripts/literature_search.py show   --input literature_run/ranked_all.json --top 15 --fields evidence_id,pmid,year,journal,title
+```
+
+`ranked_all.json` records include `title`, `abstract`, `authors`, `journal`,
+`year`, `doi`, `pmid`, `url`, `issns`, `mesh_terms`, `article_types`, additive
+`score`, `score_reasons`, `relevance_score`, `identity`, and a stable evidence
+ID (`doi:…` when a DOI exists, otherwise `pmid:…`). `show` prints a compact
+table so you do not need to probe the JSON by hand.
+
+OpenAlex queries that still contain `*` or `?` after PubMed field tags are
+removed are sent as `search.exact`, which avoids HTTP 400 from the stemmed
+`search` parameter. `enrich-easyscholar --max-seconds N` stops starting new
+API calls after N seconds and writes a partial result; cache hits are kept.
+
 ## Default Workflow
 
 1. Clarify only ambiguity that changes the biological target or inclusion
    criteria. Otherwise proceed without a planning-only loop.
 2. Run `review` with explicit `--limit`, `--top-n`, and output directory.
-   PubMed and OpenAlex both run unless the user asks for `--no-openalex`.
+   PubMed always runs. OpenAlex runs only when `OPENALEX_API_KEY` is configured
+   and the user did not pass `--no-openalex`.
 3. Keep the four script-produced canonical artifacts, plus `incremental_delta.json` / `ranked_changed.json` when this is a repeated run. Journal metrics are matched by default
    from the bundled reviewed table; use `--journal-metrics` only for an audited
    override, or `--no-journal-metrics` to opt out.

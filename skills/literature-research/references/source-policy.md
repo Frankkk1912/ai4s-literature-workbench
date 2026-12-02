@@ -3,9 +3,9 @@
 ## Default Sources
 
 - PubMed through NCBI E-utilities.
-- OpenAlex works API. Free, no key. A configured contact email is sent as
-  `mailto` for the polite pool and is omitted from saved artifacts. The search
-  still runs when no email is configured.
+- OpenAlex works API, only when a free OpenAlex API key is configured
+  (`OPENALEX_API_KEY` or `openalex_api_key` in the local config). The key is
+  omitted from saved artifacts. Without a key, review is PubMed-only.
 - Versioned bundled `jcr_journals_2025.csv` for ISSN, JCR zone, and
   impact-factor matching. A user-provided reviewed CSV is an explicit override,
   not a prerequisite. The bundled table does not supply CAS zones.

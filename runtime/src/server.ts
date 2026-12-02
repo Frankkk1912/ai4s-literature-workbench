@@ -131,7 +131,7 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
     overrides.zoteroUserId !== undefined ? `search-index-${overrides.zoteroUserId}.json` : 'search-index.json',
   );
   await loadIndex(search, searchIndexPath).catch(() => false);
-  const scholar = new ScholarGraph({ fetcher, mailto: config.contactEmail });
+  const scholar = new ScholarGraph({ fetcher, mailto: config.contactEmail, apiKey: config.openalexApiKey });
 
   const ctx: ToolContext = {
     config,

@@ -707,7 +707,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "query": args.query,
                 "count": 0,
                 "hit_count": 3,
-                "mailto": False,
+                "api_key_configured": False,
                 "records": [],
             })
 
@@ -741,6 +741,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "openalex_api_key": "test-openalex-key",
                 "no_verify": True,
                 "openalex_query": None,
             })()
@@ -811,6 +812,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "openalex_api_key": "test-openalex-key",
                 "no_verify": True,
                 "openalex_query": None,
             })()
@@ -827,6 +829,51 @@ class TestWorkflowPlanning(unittest.TestCase):
             self.assertTrue(plan["openalex_query"])
             self.assertEqual(plan["conditional_enrichment"]["citation_provider"], "crossref")
             self.assertTrue(plan["journal_filters"]["filter_to_matches"])
+
+
+    def test_review_skips_openalex_without_api_key(self) -> None:
+        def pubmed(args: object) -> None:
+            ls.write_json(args.output, {"source": "pubmed", "count": 0, "records": []})
+
+        with tempfile.TemporaryDirectory() as output_dir, patch.object(
+            ls, "command_search_pubmed", side_effect=pubmed
+        ), patch.object(ls, "get_openalex_api_key", return_value=None), patch.object(
+            ls, "command_search_openalex"
+        ) as openalex:
+            args = type("Args", (), {
+                "question": "GPLD1",
+                "pubmed_query": None,
+                "limit": 5,
+                "top_n": 5,
+                "output": output_dir,
+                "api_key": None,
+                "arxiv": False,
+                "wos_export": None,
+                "citation_provider": None,
+                "s2_api_key": None,
+                "citation_cache": None,
+                "journal_metrics": None,
+                "no_journal_metrics": True,
+                "cas_zones": None,
+                "jcr_zones": None,
+                "if_min": None,
+                "if_max": None,
+                "filter_journals": False,
+                "easyscholar": False,
+                "easyscholar_api_key": None,
+                "easyscholar_cache": None,
+                "easyscholar_min_interval": 1.0,
+                "no_openalex": False,
+                "no_verify": True,
+                "openalex_query": None,
+                "openalex_api_key": None,
+            })()
+            ls.command_review(args)
+            openalex.assert_not_called()
+            plan = ls.load_json(Path(output_dir) / "search_plan.json")
+            self.assertEqual(plan["source_routing"]["enabled"], ["pubmed"])
+            self.assertFalse(plan["openalex_api_key"])
+            self.assertIn("OPENALEX_API_KEY", " ".join(plan["screening_notes"]))
 
     def test_review_falls_back_to_pubmed_when_openalex_is_rate_limited(self) -> None:
         def pubmed(args: object) -> None:
@@ -864,6 +911,7 @@ class TestWorkflowPlanning(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "openalex_api_key": "test-openalex-key",
                 "no_verify": True,
                 "openalex_query": None,
             })()
@@ -1693,10 +1741,12 @@ class TestSecretRedaction(unittest.TestCase):
         self.assertNotIn("api_key", sanitized)
 
     def test_sanitize_url_removes_mailto(self) -> None:
-        sanitized = ls.sanitize_url("https://api.openalex.org/works?search=gene&mailto=polite@example.org")
+        sanitized = ls.sanitize_url("https://api.openalex.org/works?search=gene&mailto=polite@example.org&api_key=SECRET")
         self.assertIn("search=gene", sanitized)
         self.assertNotIn("polite@example.org", sanitized)
         self.assertNotIn("mailto", sanitized)
+        self.assertNotIn("SECRET", sanitized)
+        self.assertNotIn("api_key=", sanitized)
 
     def test_default_help_hides_credential_arguments_and_hidden_provider(self) -> None:
         parser = ls.build_parser()
@@ -1725,7 +1775,7 @@ class TestOpenAlexRetrieval(unittest.TestCase):
         )
         self.assertEqual(ls.publication_year_filter(pubmed), "2020-2024")
 
-    def test_search_uses_fixture_and_mailto_without_storing_the_address(self) -> None:
+    def test_search_uses_fixture_and_api_key_without_storing_the_key(self) -> None:
         captured: dict[str, object] = {}
 
         def fake_request(url: str, rate_name: str, min_interval: float, retries: int = 3) -> str:
@@ -1736,27 +1786,27 @@ class TestOpenAlexRetrieval(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir, patch.object(
             ls.urllib.request, "urlopen", side_effect=AssertionError("live network")
-        ), patch.object(ls, "request_text", side_effect=fake_request), patch.object(
-            ls, "get_contact_email", return_value="polite@example.org"
-        ):
+        ), patch.object(ls, "request_text", side_effect=fake_request):
             output_path = Path(tmpdir) / "openalex.json"
             ls.command_search_openalex(type("Args", (), {
                 "query": '(EXAMPLE-GENE) AND ("heart failure")',
                 "limit": 25,
                 "publication_year": "2020-2024",
                 "output": str(output_path),
+                "openalex_api_key": "test-openalex-key",
             })())
             payload = ls.load_json(output_path)
         query = ls.urllib.parse.parse_qs(ls.urllib.parse.urlsplit(str(captured["url"])).query)
         self.assertEqual(query["search"], ['(EXAMPLE-GENE) AND ("heart failure")'])
         self.assertEqual(query["filter"], ["publication_year:2020-2024"])
-        self.assertEqual(query["mailto"], ["polite@example.org"])
+        self.assertEqual(query["api_key"], ["test-openalex-key"])
+        self.assertNotIn("mailto", query)
         self.assertEqual(captured["rate"], "openalex")
         self.assertLess(float(captured["interval"]), 1)
         self.assertEqual(payload["query"], '(EXAMPLE-GENE) AND ("heart failure")')
         self.assertEqual(payload["hit_count"], 2)
-        self.assertTrue(payload["mailto"])
-        self.assertNotIn("polite@example.org", json.dumps(payload))
+        self.assertTrue(payload["api_key_configured"])
+        self.assertNotIn("test-openalex-key", json.dumps(payload))
         first = payload["records"][0]
         self.assertEqual(first["source"], "openalex")
         self.assertEqual(first["id"], "W1001")
@@ -1776,18 +1826,20 @@ class TestOpenAlexRetrieval(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir, patch.object(
             ls, "request_text", side_effect=fake_request
-        ), patch.object(ls, "get_contact_email", return_value=None):
+        ), patch.object(ls, "get_openalex_api_key", return_value=None):
             output_path = Path(tmpdir) / "openalex.json"
             ls.command_search_openalex(type("Args", (), {
                 "query": "EXAMPLE-GENE",
                 "limit": 5,
                 "publication_year": None,
                 "output": str(output_path),
+                "openalex_api_key": None,
             })())
             payload = ls.load_json(output_path)
+        self.assertNotIn("api_key", captured["url"])
         self.assertNotIn("mailto", captured["url"])
         self.assertGreaterEqual(float(captured["interval"]), 1)
-        self.assertFalse(payload["mailto"])
+        self.assertFalse(payload["api_key_configured"])
         self.assertEqual(payload["filters"], {})
 
     def test_merge_dedupes_doi_and_pmid_and_keeps_journal_match(self) -> None:
@@ -1921,6 +1973,7 @@ class TestOpenAlexRetrieval(unittest.TestCase):
                 "easyscholar_cache": None,
                 "easyscholar_min_interval": 1.0,
                 "no_openalex": False,
+                "openalex_api_key": "test-openalex-key",
                 "no_verify": True,
                 "openalex_query": None,
             })())
@@ -1928,7 +1981,7 @@ class TestOpenAlexRetrieval(unittest.TestCase):
             report = Path(output_dir, "report.md").read_text(encoding="utf-8")
         self.assertEqual(plan["openalex_query"], '(EXAMPLE-GENE) AND ("heart failure")')
         self.assertEqual(plan["openalex_filters"], {"publication_year": "2020-2024"})
-        self.assertTrue(plan["openalex_mailto"])
+        self.assertTrue(plan["openalex_api_key"])
         self.assertNotIn("polite@example.org", json.dumps(plan))
         self.assertEqual(openalex.call_args.args[0].query, plan["openalex_query"])
         self.assertEqual(openalex.call_args.args[0].publication_year, "2020-2024")
@@ -2192,6 +2245,154 @@ class TestVerifyIdentitiesCommand(unittest.TestCase):
             self.assertEqual(data["records"][0]["identity"]["status"], "mismatch")
             self.assertLess(data["records"][0]["score"], 12)
             self.assertEqual(data["identity_verification"]["counts"]["mismatch"], 1)
+
+
+class TestOpenAlexWildcardQuery(unittest.TestCase):
+    def test_wildcard_uses_search_exact(self) -> None:
+        captured: dict[str, object] = {}
+
+        def fake_request(url: str, rate_name: str, min_interval: float, retries: int = 3) -> str:
+            captured["url"] = url
+            return (FIXTURES / "openalex_sample.json").read_text(encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(ls, "request_text", side_effect=fake_request):
+            output_path = Path(tmpdir) / "openalex.json"
+            ls.command_search_openalex(type("Args", (), {
+                "query": "protein*",
+                "limit": 5,
+                "publication_year": None,
+                "output": str(output_path),
+                "openalex_api_key": "test-openalex-key",
+            })())
+            payload = ls.load_json(output_path)
+        query = ls.urllib.parse.parse_qs(ls.urllib.parse.urlsplit(str(captured["url"])).query)
+        self.assertEqual(query["search.exact"], ["protein*"])
+        self.assertNotIn("search", query)
+        self.assertEqual(payload["search_field"], "search.exact")
+
+    def test_pubmed_field_tags_are_stripped_before_openalex_search(self) -> None:
+        captured: dict[str, str] = {}
+
+        def fake_request(url: str, rate_name: str, min_interval: float, retries: int = 3) -> str:
+            captured["url"] = url
+            return (FIXTURES / "openalex_sample.json").read_text(encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(ls, "request_text", side_effect=fake_request):
+            ls.command_search_openalex(type("Args", (), {
+                "query": "protein*[tiab] AND heart",
+                "limit": 5,
+                "publication_year": None,
+                "output": str(Path(tmpdir) / "openalex.json"),
+                "openalex_api_key": None,
+            })())
+        query = ls.urllib.parse.parse_qs(ls.urllib.parse.urlsplit(captured["url"]).query)
+        self.assertEqual(query["search.exact"], ["protein* AND heart"])
+        self.assertTrue(ls.openalex_uses_exact_search("protein* AND heart"))
+
+
+class TestSearchUsability(unittest.TestCase):
+    def test_lookup_title_uses_pubmed_title_query(self) -> None:
+        calls: list[str] = []
+
+        def fake_request(url: str, rate_name: str, min_interval: float, retries: int = 3) -> str:
+            calls.append(url)
+            if "esearch.fcgi" in url:
+                return json.dumps({"esearchresult": {"count": "1", "idlist": ["12345678"]}})
+            if "efetch.fcgi" in url:
+                return (FIXTURES / "pubmed_sample.xml").read_text(encoding="utf-8")
+            raise AssertionError(url)
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(ls, "request_text", side_effect=fake_request):
+            output_path = Path(tmpdir) / "title.json"
+            ls.command_lookup_title(type("Args", (), {
+                "title": "EXAMPLE-GENE regulates cardiac function in heart failure",
+                "limit": 5,
+                "output": str(output_path),
+                "api_key": None,
+            })())
+            payload = ls.load_json(output_path)
+        self.assertIn("%5BTitle%5D", calls[0])
+        self.assertEqual(payload["source"], "pubmed")
+        self.assertEqual(payload["records"][0]["pmid"], "12345678")
+
+    def test_fetch_ids_by_pmid_skips_esearch(self) -> None:
+        calls: list[str] = []
+
+        def fake_request(url: str, rate_name: str, min_interval: float, retries: int = 3) -> str:
+            calls.append(url)
+            if "efetch.fcgi" in url:
+                return (FIXTURES / "pubmed_sample.xml").read_text(encoding="utf-8")
+            raise AssertionError(f"unexpected {url}")
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(ls, "request_text", side_effect=fake_request):
+            output_path = Path(tmpdir) / "ids.json"
+            ls.command_fetch_ids(type("Args", (), {
+                "pmid": ["12345678,87654321"],
+                "doi": None,
+                "output": str(output_path),
+                "api_key": None,
+            })())
+            payload = ls.load_json(output_path)
+        self.assertTrue(all("efetch.fcgi" in url for url in calls))
+        self.assertEqual(payload["count"], 2)
+        self.assertEqual(payload["unresolved"], [])
+
+    def test_show_prints_selected_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_path = Path(tmpdir) / "table.txt"
+            ls.command_show_records(type("Args", (), {
+                "input": str(FIXTURES / "ranked_sample.json"),
+                "top": 2,
+                "fields": "year,title",
+                "output": str(output_path),
+            })())
+            text = output_path.read_text(encoding="utf-8")
+        self.assertIn("year", text.splitlines()[0])
+        self.assertIn("title", text.splitlines()[0])
+        self.assertGreaterEqual(len(text.splitlines()), 3)
+
+    def test_easyscholar_stops_after_max_seconds(self) -> None:
+        clock = {"now": 0.0}
+
+        def monotonic() -> float:
+            return clock["now"]
+
+        def fake_fetch(name: str, api_key: str, min_interval: float = 1.0) -> dict:
+            clock["now"] += 10
+            return {
+                "publication_name": name,
+                "official_rank": {"all": {"jcr": "Q1"}},
+                "custom_rank": [],
+                "fetched_at": "2026-01-01",
+            }
+
+        records = [
+            {"source": "pubmed", "id": "1", "title": "A", "journal": "Journal One", "year": 2020, "doi": "10.1/a", "issn": "", "score": 1, "score_reasons": []},
+            {"source": "pubmed", "id": "2", "title": "B", "journal": "Journal Two", "year": 2021, "doi": "10.1/b", "issn": "", "score": 1, "score_reasons": []},
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir, patch.object(ls.time, "monotonic", side_effect=monotonic), patch.object(
+            ls, "fetch_easyscholar_rank", side_effect=fake_fetch
+        ), patch.object(ls, "get_easyscholar_api_key", return_value="test-key"):
+            ranked = Path(tmpdir) / "ranked.json"
+            output = Path(tmpdir) / "out.json"
+            cache = Path(tmpdir) / "cache.json"
+            ls.write_json(ranked, {"records": records})
+            ls.command_enrich_easyscholar(type("Args", (), {
+                "ranked_json": str(ranked),
+                "output": str(output),
+                "selection_json": None,
+                "easyscholar_api_key": "test-key",
+                "cache": str(cache),
+                "min_interval": 0.0,
+                "max_seconds": 1,
+                "csv": None,
+            })())
+            payload = ls.load_json(output)
+        enrichment = payload["easyscholar_enrichment"]
+        self.assertEqual(enrichment["status"], "partial")
+        self.assertEqual(enrichment["stopped_early"], "max-seconds")
+        self.assertEqual(enrichment["api_calls"], 1)
+
 
 
 if __name__ == "__main__":
