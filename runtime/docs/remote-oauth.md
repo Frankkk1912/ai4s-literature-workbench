@@ -98,7 +98,7 @@ Then, inside Claude Code:
 
 Notes:
 
-- Names must be unique. Use a local build while this derivative remains private, for example: `claude mcp add literature-zotero-mcp -e ZOTERO_API_KEY=… -- node /path/to/literature-zotero-mcp/dist/index.js`.
+- Names must be unique. Use a local build while this derivative remains private, for example: `claude mcp add ai4s-literature-zotero -e ZOTERO_API_KEY=… -- node /path/to/ai4s-literature-workbench/runtime/dist/index.js`. If `claude mcp list` still has `literature-zotero-mcp` pointing at this workbench, remove that entry and add it again under `ai4s-literature-zotero`.
 - Add `-s user` to make the server available in every project (default scope is the current directory).
 - The callback is an ephemeral `http://localhost:<port>/callback` that Claude Code owns; Zoteus accepts loopback redirects port-agnostically, so no `--callback-port` is needed.
 - Manage with `claude mcp list` / `claude mcp get zoteus` / `claude mcp remove zoteus`.

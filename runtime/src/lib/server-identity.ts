@@ -1,7 +1,9 @@
-// The stable identity of this tool server, as every published bundle names it.
-// setup_status and zotero_whoami report it so a host (and the model inside it)
-// can always tell which server answered — the retired desktop extension from
-// this project used a different name, and the two must not be confused.
+// The stable identity of this tool server, as every published bundle names it
+// and as the MCP initialize handshake reports it (createServer passes
+// SERVER_NAME). setup_status and zotero_whoami report the same value so a host
+// (and the model inside it) can always tell which server answered — the retired
+// desktop extension from this project used a different name, and the two must
+// not be confused.
 // This module reads nothing but its arguments; it never touches the network,
 // never reads the host's configuration directories, and never returns a key.
 

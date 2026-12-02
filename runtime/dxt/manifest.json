@@ -1,6 +1,6 @@
 {
   "dxt_version": "0.1",
-  "name": "literature-zotero-mcp",
+  "name": "ai4s-literature-zotero",
   "display_name": "Literature Zotero MCP",
   "version": "0.3.0",
   "description": "A Zotero MCP for evidence workflows with auditable, read-only duplicate candidate detection.",

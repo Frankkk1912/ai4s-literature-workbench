@@ -7,7 +7,7 @@ import { WebApiClient } from './api/web-client.js';
 import { LocalApiClient } from './api/local-client.js';
 import { LocalWebClient } from './api/local-writer.js';
 import { probeCapabilities } from './router/capabilities.js';
-import { SERVER_VERSION } from './lib/server-identity.js';
+import { SERVER_NAME, SERVER_VERSION } from './lib/server-identity.js';
 import { LibraryRouter } from './router/library-router.js';
 import { SchemaService } from './schema/schema-service.js';
 import { join } from 'node:path';
@@ -162,7 +162,7 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
 /** Create a fresh McpServer bound to a (possibly per-user) ToolContext. */
 export function createServer(ctx: ToolContext): McpServer {
   const server = new McpServer(
-    { name: 'literature-zotero-mcp', version: SERVER_VERSION },
+    { name: SERVER_NAME, version: SERVER_VERSION },
     {
       capabilities: {
         tools: { listChanged: true },

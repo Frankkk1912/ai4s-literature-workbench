@@ -6,6 +6,8 @@ import { registerAllTools, type ToolContext } from '../../src/registry/registry.
 import { registerResources } from '../../src/resources/index.js';
 import { registerPrompts } from '../../src/prompts/index.js';
 import { tools } from '../../src/tools/index.js';
+import { createServer } from '../../src/server.js';
+import { SERVER_NAME, SERVER_VERSION } from '../../src/lib/server-identity.js';
 
 function fakeCtx(): ToolContext {
   const cloud = { userID: 19552201, username: 'oscardvs', access: { user: { write: true } } };
@@ -80,7 +82,7 @@ function fakeCtx(): ToolContext {
 
 async function connect() {
   const server = new McpServer(
-    { name: 'literature-zotero-mcp-test', version: '0.0.0' },
+    { name: 'ai4s-literature-zotero-test', version: '0.0.0' },
     { capabilities: { tools: {}, resources: {}, prompts: {} } },
   );
   const ctx = fakeCtx();
@@ -205,5 +207,19 @@ describe('Literature Zotero MCP server (in-process)', () => {
       arguments: { item_keys: 'ABCD', style: 'IEEE' },
     });
     expect(res.messages[0].content.text).toMatch(/IEEE/);
+  });
+});
+
+describe('MCP initialize handshake', () => {
+  it('announces ai4s-literature-zotero, the same name setup_status reports', async () => {
+    const server = createServer({
+      config: { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } },
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+    } as any);
+    const [clientT, serverT] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await Promise.all([server.connect(serverT), client.connect(clientT)]);
+    expect(client.getServerVersion()).toEqual({ name: SERVER_NAME, version: SERVER_VERSION });
+    expect(SERVER_NAME).toBe('ai4s-literature-zotero');
   });
 });

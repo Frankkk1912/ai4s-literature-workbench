@@ -19,6 +19,7 @@ All notable changes to Zoteus are documented here. The format is based on
   an ack timeout reuses the still-pending job instead of stacking a second one.
 
 ### Changed
+- The MCP initialize handshake name is `ai4s-literature-zotero` (`SERVER_NAME`), matching `setup_status` and `zotero_whoami`. It previously announced `literature-zotero-mcp`. Rename a hand-written host entry that still uses the old name for this server; the on-disk data directory stays `literature-zotero-mcp`. The npm package name is unchanged. Version stays 0.3.0.
 - `setup_status` no longer sends a ping job to confirm the Zotero Desktop
   add-on: it silently reads the heartbeat (`presence.json`) the add-on
   refreshes on every scan, which now may carry the add-on's clean manifest

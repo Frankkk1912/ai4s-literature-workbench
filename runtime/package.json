@@ -52,7 +52,7 @@
     "inspector": "npx @modelcontextprotocol/inspector npx tsx src/index.ts",
     "prepublishOnly": "npm run build"
   },
-  "mcpName": "io.github.frankkk1912/literature-zotero-mcp",
+  "mcpName": "io.github.frankkk1912/ai4s-literature-zotero",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "citeproc": "^2.4.63",

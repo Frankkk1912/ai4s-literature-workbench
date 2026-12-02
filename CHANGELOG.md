@@ -112,6 +112,15 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Changed
 
+- The Zotero MCP initialize handshake name is `ai4s-literature-zotero`, the
+  same name `setup_status`, `zotero_whoami`, the plugin manifests, and
+  `.mcp.json` already use. The process used to announce `literature-zotero-mcp`,
+  which is also the retired desktop extension's name. Host entries already
+  named `ai4s-literature-zotero` keep working after a restart. Rename a
+  hand-written entry that still uses `literature-zotero-mcp` for this
+  workbench; remove that name only when it is the retired extension. The npm
+  package name and the on-disk data directory stay `literature-zotero-mcp`.
+  Package, plugin, and add-on versions stay 0.3.0.
 - `review` is PubMed-only unless a free `OPENALEX_API_KEY` is configured. OpenAlex
   requests send `api_key` instead of the retired polite-pool `mailto`.
   `zotero_scholar` uses the same key when set. The key is not written into
