@@ -523,8 +523,17 @@ def load_priority_recommendations(
     path: str | None,
     *,
     project_slug: str,
-    evidence_ids: set[str],
+    indexed: dict[str, dict[str, Any]],
 ) -> tuple[dict[str, Any] | None, dict[str, dict[str, Any]]]:
+    """Load the report-stage sidecar, resolving alias keys onto stable IDs.
+
+    New sidecars must use canonical stable evidence IDs, but older hand-written
+    files may key recommendations by bare DOI, DOI URL, `pmid:` or bare PMID.
+    Those aliases resolve onto the DOI-first canonical ID (the same alias
+    layer `--selection` uses) so the tags do not silently fall back to
+    Priority 1. A key that matches no record, more than one record, or two
+    different levels for one record is an error.
+    """
     if not path:
         return None, {}
     raw_bytes = Path(path).read_bytes()
@@ -547,16 +556,32 @@ def load_priority_recommendations(
     values = raw.get("recommendations")
     if not isinstance(values, dict):
         raise ValueError("Priority recommendations must contain a recommendations object")
+    alias_index: dict[str, set[str]] = {}
+    for evidence_id, record in indexed.items():
+        for alias in selection_aliases(evidence_id, record):
+            for key in {alias, normalize_selection_value(alias)}:
+                alias_index.setdefault(key, set()).add(evidence_id)
     recommendations: dict[str, dict[str, Any]] = {}
-    for evidence_id, value in values.items():
-        evidence_id = str(evidence_id).strip()
-        if evidence_id not in evidence_ids:
-            raise ValueError(f"Priority recommendations contain unknown evidence ID: {evidence_id}")
+    for raw_key, value in values.items():
+        key = str(raw_key).strip()
+        if key in indexed:
+            evidence_id = key
+        else:
+            matches = alias_index.get(key) or alias_index.get(normalize_selection_value(key)) or set()
+            if len(matches) != 1:
+                if matches:
+                    raise ValueError(
+                        f"Priority recommendation matches more than one record; use the stable evidence ID: {key} -> {', '.join(sorted(matches))}"
+                    )
+                raise ValueError(f"Priority recommendations contain unknown evidence ID: {key}")
+            evidence_id = next(iter(matches))
         if not isinstance(value, dict) or value.get("priority") not in {2, 3}:
-            raise ValueError(f"Priority recommendation {evidence_id} must use priority 2 or 3")
+            raise ValueError(f"Priority recommendation {key} must use priority 2 or 3")
+        if evidence_id in recommendations and recommendations[evidence_id]["level"] != int(value["priority"]):
+            raise ValueError(f"Conflicting priority aliases for {evidence_id}")
         reasons = value.get("reason_codes")
         if not isinstance(reasons, list) or not reasons:
-            raise ValueError(f"Priority recommendation {evidence_id} needs reason_codes")
+            raise ValueError(f"Priority recommendation {key} needs reason_codes")
         normalized_reasons = []
         for reason in reasons:
             reason = str(reason).strip()
@@ -1628,7 +1653,7 @@ def command_plan_import(args: argparse.Namespace) -> None:
     priority_metadata, priority_by_id = load_priority_recommendations(
         getattr(args, "priority_recommendations", None),
         project_slug=project_slug,
-        evidence_ids=set(indexed),
+        indexed=indexed,
     )
     try:
         parsed_search_date = date.fromisoformat(args.search_date)

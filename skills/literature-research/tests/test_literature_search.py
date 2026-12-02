@@ -748,7 +748,7 @@ class TestWorkflowPlanning(unittest.TestCase):
             ls.command_review(args)
             self.assertEqual(
                 {path.name for path in Path(output_dir).iterdir()},
-                {"search_plan.json", "ranked_all.json", "ranked_all.csv", "report.md"},
+                {"search_plan.json", "ranked_all.json", "ranked_all.csv", "report.md", "priority_recommendations.json"},
             )
             plan = ls.load_json(Path(output_dir) / "search_plan.json")
             self.assertEqual(plan["pubmed_query"], "EXAMPLE-GENE AND cardiovascular")
@@ -2111,6 +2111,175 @@ class TestPriorityAliases(unittest.TestCase):
             ls.write_json(priority, {"recommendations": {"10.1000/core": {"priority": 3}, "pmid:12345678": {"priority": 2}}})
             with self.assertRaisesRegex(ValueError, "conflicting priority aliases"):
                 ls.load_priority_levels(priority, [record])
+
+
+class TestRecommendPriority(unittest.TestCase):
+    """The recommend-priority draft: canonical keys, a mix of 2/3, no all-1s."""
+
+    def _write_ranked(self, tmpdir: str) -> Path:
+        records = [
+            {
+                "rank": 1, "source": "pubmed", "id": "111", "pmid": "111", "doi": "10.1000/core",
+                "title": "EXAMPLE-GENE directly answers the question", "year": 2024,
+                "score": 12.0, "relevance_score": 0.9, "identity": {"status": "verified"},
+            },
+            {
+                "rank": 2, "source": "pubmed", "id": "222", "pmid": "222", "doi": "10.1000/mid",
+                "title": "EXAMPLE-GENE mechanism in heart failure", "year": 2023,
+                "score": 8.0, "relevance_score": 0.5, "article_types": ["Journal Article"],
+                "identity": {"status": "verified"},
+            },
+            {
+                "rank": 3, "source": "pubmed", "id": "333", "pmid": "333",
+                "title": "Cardiovascular background review", "year": 2022,
+                "score": 6.0, "relevance_score": 0.3, "article_types": ["Journal Article", "Review"],
+            },
+            {
+                "rank": 4, "source": "pubmed", "id": "444", "pmid": "444", "doi": "10.1000/mismatch",
+                "title": "Fabricated EXAMPLE-GENE paper", "year": 2021,
+                "score": 11.0, "relevance_score": 0.9, "identity": {"status": "mismatch"},
+            },
+            {
+                "rank": 5, "source": "pubmed", "id": "555", "pmid": "555", "doi": "10.1000/low",
+                "title": "Unrelated short note", "year": 2020,
+                "score": 1.0, "relevance_score": 0.0,
+            },
+        ]
+        ranked = Path(tmpdir) / "literature_run" / "ranked_all.json"
+        ranked.parent.mkdir(parents=True, exist_ok=True)
+        ls.write_json(ranked, {"records": records, "ranking_terms": ["EXAMPLE-GENE", "cardiovascular"]})
+        return ranked
+
+    def test_recommend_priority_writes_canonical_keys_and_mixed_levels(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ranked = self._write_ranked(tmpdir)
+            ls.command_recommend_priority(argparse.Namespace(
+                ranked_json=str(ranked),
+                scope=None,
+                review_depth="abstract",
+                max_priority_3=5,
+                max_priority_2=10,
+                output=None,
+            ))
+            sidecar = ls.load_json(ranked.parent / "priority_recommendations.json")
+        self.assertEqual(sidecar["schema_version"], "1.0")
+        self.assertEqual(sidecar["artifact_type"], "literature-priority-recommendations")
+        # Scope defaults to the slugified ranked-file directory name.
+        self.assertEqual(sidecar["scope"], "literature-run")
+        self.assertEqual(sidecar["review_depth"], "abstract")
+        self.assertEqual(sidecar["default_for_selected"], 1)
+        self.assertEqual(sidecar["recommendations"], {
+            # High relevance + strong score: top slice is Priority 3.
+            "doi:10.1000/core": {"priority": 3, "reason_codes": ["direct-question-match"]},
+            # relevance_score 0.5 is a 3 but below 0.75, so essential-for-question.
+            "doi:10.1000/mid": {"priority": 3, "reason_codes": ["essential-for-question"]},
+            # Identity mismatch is never promoted to Priority 3.
+            "doi:10.1000/mismatch": {"priority": 2, "reason_codes": ["important-evidence"]},
+            # No DOI: the canonical key stays PMID-first; review article code.
+            "pmid:333": {"priority": 2, "reason_codes": ["high-value-review"]},
+        })
+        # Unrelated record is not recommended at all; the set stays compact.
+        self.assertNotIn("doi:10.1000/low", sidecar["recommendations"])
+
+    def test_report_renders_the_draft_with_a_priority_mix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ranked = self._write_ranked(tmpdir)
+            sidecar_path = ranked.parent / "priority_recommendations.json"
+            ls.command_recommend_priority(argparse.Namespace(
+                ranked_json=str(ranked), scope="example-gene-cvd", review_depth="abstract",
+                max_priority_3=5, max_priority_2=10, output=str(sidecar_path),
+            ))
+            report_path = ranked.parent / "report.md"
+            ls.command_render_report(argparse.Namespace(
+                ranked_json=str(ranked), question="What does EXAMPLE-GENE do?",
+                top_n=10, output=str(report_path), priority_recommendations=None,
+            ))
+            text = report_path.read_text(encoding="utf-8")
+        self.assertIn("| 1 | EXAMPLE-GENE directly answers the question |  | 2024 | 111 | 10.1000/core | 3 | verified |", text)
+        self.assertIn("| 2 | EXAMPLE-GENE mechanism in heart failure |  | 2023 | 222 | 10.1000/mid | 3 | verified |", text)
+        self.assertIn("| 4 | Fabricated EXAMPLE-GENE paper |  | 2021 | 444 | 10.1000/mismatch | 2 | mismatch |", text)
+        self.assertIn("| 3 | Cardiovascular background review |  | 2022 | 333 |  | 2 |", text)
+        self.assertIn("| 5 | Unrelated short note |  | 2020 | 555 | 10.1000/low | 1 |", text)
+
+    def test_no_relevance_scores_falls_back_to_priority_2_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ranked = Path(tmpdir) / "ranked_all.json"
+            ls.write_json(ranked, {"records": [
+                {"rank": 1, "source": "pubmed", "id": "111", "pmid": "111", "doi": "10.1000/old",
+                 "title": "Old ranked record without relevance", "score": 10.0},
+                {"rank": 2, "source": "pubmed", "id": "222", "pmid": "222", "doi": "10.1000/weak",
+                 "title": "Weak record", "score": 2.0},
+            ]})
+            ls.command_recommend_priority(argparse.Namespace(
+                ranked_json=str(ranked), scope="legacy", review_depth="abstract",
+                max_priority_3=5, max_priority_2=10, output=None,
+            ))
+            sidecar = ls.load_json(ranked.parent / "priority_recommendations.json")
+        # Without relevance evidence the draft never claims a direct question match.
+        self.assertEqual(sidecar["recommendations"], {
+            "doi:10.1000/old": {"priority": 2, "reason_codes": ["important-evidence"]},
+        })
+
+    def test_review_writes_the_draft_sidecar_and_preserves_existing_edits(self) -> None:
+        def fake_pubmed(args: argparse.Namespace) -> None:
+            ls.write_json(args.output, {
+                "source": "pubmed",
+                "records": [
+                    {"doi": "10.1000/core", "title": "EXAMPLE-GENE cardiovascular answer", "year": 2024,
+                     "abstract": "EXAMPLE-GENE in cardiovascular disease.", "source": "pubmed"},
+                ],
+            })
+
+        def args_for(output_dir, **extra):
+            base = {
+                "question": "EXAMPLE-GENE cardiovascular",
+                "pubmed_query": "(EXAMPLE-GENE) AND (cardiovascular)",
+                "limit": 5, "top_n": 5, "output": output_dir,
+                "api_key": None, "arxiv": False, "wos_export": None,
+                "citation_provider": None, "s2_api_key": None, "citation_cache": None,
+                "journal_metrics": None, "no_journal_metrics": True,
+                "cas_zones": None, "jcr_zones": None, "if_min": None, "if_max": None,
+                "filter_journals": False, "easyscholar": False, "easyscholar_api_key": None,
+                "easyscholar_cache": None, "easyscholar_min_interval": 1.0,
+                "no_openalex": True, "no_verify": True, "openalex_query": None,
+                "baseline": None,
+            }
+            base.update(extra)
+            return type("Args", (), base)()
+
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.object(ls, "command_search_pubmed", side_effect=fake_pubmed):
+                ls.command_review(args_for(output_dir))
+            sidecar_path = Path(output_dir) / "priority_recommendations.json"
+            self.assertTrue(sidecar_path.exists())
+            sidecar = ls.load_json(sidecar_path)
+            self.assertEqual(sidecar["artifact_type"], "literature-priority-recommendations")
+            self.assertEqual(sidecar["scope"], Path(output_dir).name)
+            self.assertIn("doi:10.1000/core", sidecar["recommendations"])
+            self.assertEqual(sidecar["recommendations"]["doi:10.1000/core"]["priority"], 3)
+            report = Path(output_dir, "report.md").read_text(encoding="utf-8")
+            # The Priority column is not stuck at 1 on a fresh run.
+            self.assertIn("| 3 |", report)
+
+            # A hand-edited sidecar is preserved on a re-run.
+            sidecar["recommendations"]["doi:10.1000/core"] = {"priority": 2, "reason_codes": ["important-evidence"]}
+            ls.write_json(sidecar_path, sidecar)
+            with patch.object(ls, "command_search_pubmed", side_effect=fake_pubmed):
+                ls.command_review(args_for(output_dir))
+            self.assertEqual(
+                ls.load_json(sidecar_path)["recommendations"]["doi:10.1000/core"]["priority"], 2,
+            )
+            report = Path(output_dir, "report.md").read_text(encoding="utf-8")
+            self.assertIn("| 2 |", report)
+            self.assertNotIn("| 3 |", report)
+
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.object(ls, "command_search_pubmed", side_effect=fake_pubmed):
+                ls.command_review(args_for(output_dir, no_priority_recommendations=True))
+            self.assertFalse((Path(output_dir) / "priority_recommendations.json").exists())
+            report = Path(output_dir, "report.md").read_text(encoding="utf-8")
+            self.assertIn("| 1 |", report)
+            self.assertNotIn("| 3 |", report)
 
 
 

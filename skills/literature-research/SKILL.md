@@ -81,9 +81,13 @@ selected ranked evidence to `literature-manager` so the papers and one current
 search-record Note stay together in the same collection.
 
 After `review`, judge relevance to the search question and write one compact
-`priority_recommendations.json` sidecar. This is not a second per-paper audit:
-selected papers default to Priority 1, and the agent records only papers
-promoted to Priority 2 or 3 with terse reason codes. Then re-run `render-report`
+`priority_recommendations.json` sidecar. `review` already writes a deterministic
+draft of this file next to `ranked_all.json` (disable with
+`--no-priority-recommendations`; an existing hand-edited sidecar is never
+overwritten), and `recommend-priority` regenerates or rewrites the draft on
+demand. This is not a second per-paper audit: selected papers default to
+Priority 1, and the agent records only papers promoted to Priority 2 or 3 with
+terse reason codes. Edit the draft freely, then re-run `render-report`
 so the Priority column matches. Priority means personal reading/use priority
 for the named project, not evidence quality.
 
@@ -197,10 +201,14 @@ API calls after N seconds and writes a partial result; cache hits are kept.
    files, a second topical report, or ad hoc helper scripts by default.
 5. Review the selected records for relevance to the search question. Note the
    score reasons, database coverage, result cap, and abstract-level limit.
-6. Write `priority_recommendations.json` following
+6. Edit `priority_recommendations.json` following
    [priority-recommendations.md](references/priority-recommendations.md). Do not
-   start another LLM pass or write prose reasons per paper. Re-run
-   `render-report` so `report.md` shows Priority 2 and 3.
+   invent IDs or write the file from scratch: start from the draft that
+   `review` already wrote (or run `recommend-priority --ranked-json
+   literature_run/ranked_all.json --scope <project-slug>`), then promote,
+   demote, or delete entries. Do not start another LLM pass or write prose
+   reasons per paper. Re-run `render-report` so `report.md` shows Priority 2
+   and 3.
 7. If Agent Tags are enabled, write `semantic_tag_candidates.json` in the same
    pass. Use zero to four English tags per paper, or at most two without an
    abstract; never force dimensions or tag a narrow entity that is not a

@@ -373,6 +373,67 @@ class TestImportPlanning(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match project"):
                 zlm.command_plan_import(args)
 
+    def test_priority_sidecar_alias_keys_resolve_onto_doi_first_ids(self) -> None:
+        indexed = {
+            "doi:10.1000/example.1": {"doi": "10.1000/example.1", "pmid": "12345678", "title": "Core study", "source": "pubmed"},
+            "doi:10.1000/example.2": {"doi": "10.1000/example.2", "title": "Support study", "source": "pubmed"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            sidecar = tmp / "priority.json"
+            sidecar.write_text(json.dumps({
+                "schema_version": "1.0", "artifact_type": "literature-priority-recommendations",
+                "scope": "example-gene-cvd", "review_depth": "abstract", "default_for_selected": 1,
+                "recommendations": {
+                    # Bare DOI and DOI URL aliases must resolve instead of erroring.
+                    "10.1000/EXAMPLE.1": {"priority": 3, "reason_codes": ["direct-question-match"]},
+                    "https://doi.org/10.1000/example.2": {"priority": 2, "reason_codes": ["important-evidence"]},
+                },
+            }), encoding="utf-8")
+            metadata, by_id = zlm.load_priority_recommendations(
+                str(sidecar), project_slug="example-gene-cvd", indexed=indexed,
+            )
+        self.assertEqual(metadata["scope"], "example-gene-cvd")
+        self.assertEqual(by_id, {
+            "doi:10.1000/example.1": {"level": 3, "reason_codes": ["direct-question-match"]},
+            "doi:10.1000/example.2": {"level": 2, "reason_codes": ["important-evidence"]},
+        })
+
+    def test_priority_sidecar_pmid_alias_resolves_and_conflicts_error(self) -> None:
+        indexed = {
+            "doi:10.1000/example.1": {"doi": "10.1000/example.1", "pmid": "12345678", "title": "Core study", "source": "pubmed"},
+        }
+        base = {
+            "schema_version": "1.0", "artifact_type": "literature-priority-recommendations",
+            "scope": "example-gene-cvd", "review_depth": "abstract", "default_for_selected": 1,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            sidecar = tmp / "priority.json"
+            # A bare (or pmid:) alias of a DOI-first record resolves onto the canonical ID.
+            sidecar.write_text(json.dumps({**base, "recommendations": {
+                "12345678": {"priority": 2, "reason_codes": ["high-value-review"]},
+            }}), encoding="utf-8")
+            _metadata, by_id = zlm.load_priority_recommendations(
+                str(sidecar), project_slug="example-gene-cvd", indexed=indexed,
+            )
+            self.assertEqual(by_id, {
+                "doi:10.1000/example.1": {"level": 2, "reason_codes": ["high-value-review"]},
+            })
+            # Two aliases naming the same record with different levels are a conflict.
+            sidecar.write_text(json.dumps({**base, "recommendations": {
+                "doi:10.1000/example.1": {"priority": 3, "reason_codes": ["direct-question-match"]},
+                "pmid:12345678": {"priority": 2, "reason_codes": ["important-evidence"]},
+            }}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "[Cc]onflicting priority aliases"):
+                zlm.load_priority_recommendations(str(sidecar), project_slug="example-gene-cvd", indexed=indexed)
+            # Unknown keys still error instead of silently staying at Priority 1.
+            sidecar.write_text(json.dumps({**base, "recommendations": {
+                "10.1000/missing": {"priority": 3, "reason_codes": ["direct-question-match"]},
+            }}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unknown evidence ID"):
+                zlm.load_priority_recommendations(str(sidecar), project_slug="example-gene-cvd", indexed=indexed)
+
 
 class TestPlanHash(unittest.TestCase):
     def test_timestamp_version_and_order_do_not_change_hash(self) -> None:

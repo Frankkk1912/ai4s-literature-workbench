@@ -2851,6 +2851,150 @@ def priority_level(record: dict[str, Any], levels: dict[str, int]) -> int:
     return next(iter(matches), 1)
 
 
+# --- draft priority recommendations -----------------------------------------
+
+PRIORITY_3_RELEVANCE = 0.5
+PRIORITY_3_SCORE_RATIO = 0.5
+PRIORITY_2_RELEVANCE = 0.25
+PRIORITY_3_CAP = 5
+PRIORITY_2_CAP = 10
+PRIORITY_REVIEW_DEPTHS = ("metadata", "abstract", "mixed", "full-text")
+
+
+def project_scope_slug(value: str) -> str:
+    """Same slug normalization literature-manager uses for project names."""
+    return re.sub(r"[^a-z0-9]+", "-", str(value).strip().lower()).strip("-")
+
+
+def is_review_type(record: dict[str, Any]) -> bool:
+    types = " ".join(str(item) for item in (record.get("article_types") or []))
+    return "review" in types.lower()
+
+
+def recommend_priorities(
+    records: list[dict[str, Any]],
+    *,
+    max_priority_3: int = PRIORITY_3_CAP,
+    max_priority_2: int = PRIORITY_2_CAP,
+) -> dict[str, dict[str, Any]]:
+    """Propose a compact draft of Priority 2 and 3 reading recommendations.
+
+    Deterministic, transparent heuristic over the ranked records (already
+    sorted by additive score with relevance as tie-break):
+
+    - Priority 3 ("directly addresses the question"), capped at
+      ``max_priority_3``: records with phrase-level ``relevance_score`` >= 0.5
+      and an additive ``score`` >= half the best score in the run. A record
+      whose ``identity.status`` is ``mismatch`` is never promoted to 3.
+    - Priority 2 ("clearly relevant support"), capped at ``max_priority_2``:
+      remaining records with ``relevance_score`` >= 0.25 or an additive
+      ``score`` >= half the best score. Review-type articles get
+      ``high-value-review``; others get ``important-evidence``.
+    - When no record carries ``relevance_score`` (older ranked files), the
+      fallback stays at Priority 2: the additive score alone cannot claim a
+      direct question match.
+
+    Keys are canonical stable evidence IDs (DOI first, then PMID, then the
+    existing stable id). Records without a stable identifier or title are
+    skipped with a warning. This is a draft the user or agent edits; it does
+    not replace human judgment.
+    """
+    top_score = max((float(record.get("score") or 0.0) for record in records), default=0.0)
+    recommendations: dict[str, dict[str, Any]] = {}
+    count_3 = 0
+    count_2 = 0
+    for record in records:
+        try:
+            evidence_id = easyscholar_stable_evidence_id(record)
+        except ValueError as exc:
+            print(f"Warning: skipping record without a stable evidence ID: {exc}", file=sys.stderr)
+            continue
+        relevance = float(record.get("relevance_score") or 0.0)
+        score = float(record.get("score") or 0.0)
+        status = (record.get("identity") or {}).get("status")
+        strong_score = top_score > 0 and score >= PRIORITY_3_SCORE_RATIO * top_score
+        if (
+            count_3 < max_priority_3
+            and relevance >= PRIORITY_3_RELEVANCE
+            and strong_score
+            and status != "mismatch"
+        ):
+            reason = "direct-question-match" if relevance >= 0.75 else "essential-for-question"
+            recommendations[evidence_id] = {"priority": 3, "reason_codes": [reason]}
+            count_3 += 1
+        elif count_2 < max_priority_2 and (relevance >= PRIORITY_2_RELEVANCE or strong_score):
+            reason = "high-value-review" if is_review_type(record) else "important-evidence"
+            recommendations[evidence_id] = {"priority": 2, "reason_codes": [reason]}
+            count_2 += 1
+    return recommendations
+
+
+def write_priority_recommendations(
+    ranked_json: str | Path,
+    output: str | Path,
+    *,
+    scope: str,
+    review_depth: str,
+    max_priority_3: int = PRIORITY_3_CAP,
+    max_priority_2: int = PRIORITY_2_CAP,
+) -> dict[str, dict[str, Any]]:
+    """Write a valid priority_recommendations.json draft for ranked evidence."""
+    data = load_json(ranked_json)
+    records = data.get("records") if isinstance(data, dict) else None
+    if not isinstance(records, list):
+        raise ValueError(f"{ranked_json} must contain a records list")
+    recommendations = recommend_priorities(
+        records,
+        max_priority_3=max_priority_3,
+        max_priority_2=max_priority_2,
+    )
+    payload = {
+        "schema_version": "1.0",
+        "artifact_type": "literature-priority-recommendations",
+        "scope": scope,
+        "review_depth": review_depth,
+        "default_for_selected": 1,
+        "recommendations": recommendations,
+    }
+    write_json(output, payload)
+    return payload
+
+
+def command_recommend_priority(args: argparse.Namespace) -> None:
+    """Propose which papers to read first; the draft is meant to be edited."""
+    scope = str(getattr(args, "scope", "") or "").strip()
+    if not scope:
+        derived = project_scope_slug(Path(args.ranked_json).parent.name)
+        if not derived:
+            raise ValueError("--scope is required when the ranked file's directory name has no letters or numbers")
+        scope = derived
+    else:
+        scope = project_scope_slug(scope)
+        if not scope:
+            raise ValueError("--scope must contain at least one letter or number")
+    output = getattr(args, "output", None) or str(Path(args.ranked_json).parent / "priority_recommendations.json")
+    payload = write_priority_recommendations(
+        args.ranked_json,
+        output,
+        scope=scope,
+        review_depth=str(getattr(args, "review_depth", "abstract") or "abstract"),
+        max_priority_3=int(getattr(args, "max_priority_3", PRIORITY_3_CAP)),
+        max_priority_2=int(getattr(args, "max_priority_2", PRIORITY_2_CAP)),
+    )
+    recommendations = payload["recommendations"]
+    counts: dict[int, int] = {}
+    for value in recommendations.values():
+        counts[value["priority"]] = counts.get(value["priority"], 0) + 1
+    print(
+        f"Success! Draft priority recommendations written to: {output} "
+        f"(scope={scope}, priority 3: {counts.get(3, 0)}, priority 2: {counts.get(2, 0)})"
+    )
+    print(
+        "This is a deterministic draft from relevance_score and score, not a final judgment; "
+        "edit it freely, then re-run render-report so the Priority column matches."
+    )
+
+
 def inline_code(value: str) -> str:
     return "`" + str(value).replace("`", "'") + "`"
 
@@ -3320,6 +3464,29 @@ def command_review(args: argparse.Namespace) -> None:
         final_data["identity_verification"] = identity_summary
     write_json(ranked_path, final_data)
     write_incremental_artifacts(output_dir, final_data, final_data.get("incremental"))
+    priority_sidecar = output_dir / "priority_recommendations.json"
+    if getattr(args, "no_priority_recommendations", False):
+        print("Priority recommendations skipped (--no-priority-recommendations); report Priority column defaults to 1.")
+    elif priority_sidecar.exists():
+        print(
+            f"{priority_sidecar} already exists; kept as-is. "
+            "Delete it or run recommend-priority to regenerate the draft."
+        )
+    else:
+        scope = project_scope_slug(output_dir.name) or "literature-run"
+        payload = write_priority_recommendations(
+            ranked_path,
+            priority_sidecar,
+            scope=scope,
+            review_depth="abstract",
+        )
+        count_3 = sum(1 for value in payload["recommendations"].values() if value["priority"] == 3)
+        count_2 = sum(1 for value in payload["recommendations"].values() if value["priority"] == 2)
+        print(
+            f"Draft priority_recommendations.json written to: {priority_sidecar} "
+            f"(scope={scope}, priority 3: {count_3}, priority 2: {count_2}). "
+            "It is a deterministic draft: edit it, then re-run render-report so the Priority column matches."
+        )
     extra_csv: list[tuple[str, Any]] | None = [
         ("relevance_score", lambda r: str(r.get("relevance_score", "") or "")),
         ("incremental", lambda r: str(r.get("incremental") or "")),
@@ -3555,7 +3722,7 @@ def append_merge_and_report_steps(
     steps.append(
         agent_checkpoint(
             "relevance_review",
-            "Judge relevance to the search question. Write priority_recommendations.json for Priority 2 and 3 only, then re-run render-report. Do not edit report.md by hand. Synthesis belongs in literature-writing, or in a separate summary only when the user asks.",
+            "Judge relevance to the search question. Start from the draft written by recommend-priority (or the review sidecar), keep only Priority 2 and 3 overrides, edit freely, then re-run render-report. Do not edit report.md by hand. Synthesis belongs in literature-writing, or in a separate summary only when the user asks.",
             [report_md, ranked_json],
         )
     )
@@ -3958,7 +4125,7 @@ def command_pubmed_review_workflow(args: argparse.Namespace) -> None:
     steps.append(
         agent_checkpoint(
             "relevance_review",
-            "Judge relevance to the search question. Write priority_recommendations.json for Priority 2 and 3 only, then re-run render-report. Do not edit report.md by hand. Synthesis belongs in literature-writing, or in a separate summary only when the user asks.",
+            "Judge relevance to the search question. Start from the draft written by recommend-priority (or the review sidecar), keep only Priority 2 and 3 overrides, edit freely, then re-run render-report. Do not edit report.md by hand. Synthesis belongs in literature-writing, or in a separate summary only when the user asks.",
             [report_md, render_input_json],
         )
     )
@@ -4194,6 +4361,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=1.0,
         help="seconds between easyscholar API calls",
+    )
+    review.add_argument(
+        "--no-priority-recommendations",
+        action="store_true",
+        help="do not write the draft priority_recommendations.json sidecar during review",
     )
     review.set_defaults(func=command_review)
 
@@ -4494,6 +4666,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="optional priority_recommendations.json; otherwise a sibling file is used when present",
     )
     report.set_defaults(func=command_render_report)
+
+    recommend = sub.add_parser(
+        "recommend-priority",
+        help="write a draft priority_recommendations.json from a ranked_all.json file",
+    )
+    recommend.add_argument("--ranked-json", required=True)
+    recommend.add_argument(
+        "--scope",
+        help="project slug; defaults to the slugified parent directory name of the ranked file",
+    )
+    recommend.add_argument(
+        "--review-depth",
+        default="abstract",
+        choices=list(PRIORITY_REVIEW_DEPTHS),
+        help="review depth recorded in the sidecar (default: abstract)",
+    )
+    recommend.add_argument(
+        "--max-priority-3",
+        type=positive_int,
+        default=PRIORITY_3_CAP,
+        help=f"cap on Priority 3 recommendations (default: {PRIORITY_3_CAP})",
+    )
+    recommend.add_argument(
+        "--max-priority-2",
+        type=positive_int,
+        default=PRIORITY_2_CAP,
+        help=f"cap on Priority 2 recommendations (default: {PRIORITY_2_CAP})",
+    )
+    recommend.add_argument(
+        "--output",
+        help="output path (default: priority_recommendations.json next to the ranked file)",
+    )
+    recommend.set_defaults(func=command_recommend_priority)
 
     verify = sub.add_parser(
         "verify-identities",

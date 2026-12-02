@@ -5,6 +5,39 @@ During the relevance review of the selected records, write
 and do not write this judgment into `report.md`. After the file exists, re-run
 `render-report` so the search record's Priority column matches.
 
+## Generating a draft with `recommend-priority`
+
+Do not invent IDs or hand-write the file from scratch. Start from the
+deterministic draft and edit it:
+
+```bash
+uv run literature-research/scripts/literature_search.py recommend-priority \
+  --ranked-json literature_run/ranked_all.json \
+  --scope example-gene-cvd
+```
+
+`review` writes the same draft automatically (into the output directory,
+next to `ranked_all.json`) unless `--no-priority-recommendations` is passed;
+an existing hand-edited `priority_recommendations.json` is never overwritten —
+delete it or re-run `recommend-priority` to regenerate.
+
+The draft heuristic is transparent and intentionally compact:
+
+- Priority 3 (capped at 5): phrase-level `relevance_score` >= 0.5 and an
+  additive `score` >= half the best score in the run; a record whose
+  `identity.status` is `mismatch` is never promoted to 3.
+- Priority 2 (capped at 10): remaining records with `relevance_score` >= 0.25
+  or an additive `score` >= half the best score; review-type articles get
+  `high-value-review`, others `important-evidence`.
+- Without `relevance_score` (older ranked files) the draft stays at
+  Priority 2: the additive score alone cannot claim a direct question match.
+
+The caps can be changed with `--max-priority-3` / `--max-priority-2`, and
+`--review-depth` records the depth used (`metadata`, `abstract`, `mixed`,
+`full-text`; default `abstract`). This is a **draft**, not a final judgment:
+the user or agent is expected to edit it (promote, demote, or delete entries)
+before it is final. Re-run `render-report` after editing.
+
 Priority is a personal reading/use priority for one project, judged by
 relevance to the search question:
 
