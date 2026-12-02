@@ -170,7 +170,12 @@ var LiteraturePluginChannel = (function () {
       }
     }
     async function scanOnce() {
-      await files.write("presence.json", { schema_version: 1, updated_at: now() });
+      // The heartbeat is also the silent status probe read by the workbench
+      // runtime's setup_status: it never creates a job file and never asks for
+      // confirmation. Only a clean manifest version is ever written; dirty or
+      // missing versions are omitted, never echoed raw.
+      await files.write("presence.json", { schema_version: 1, updated_at: now(),
+        ...(addonVersion ? { addon_version: addonVersion } : {}) });
       for (const name of await files.list()) {
         if (!running) break;
         if (!name.endsWith(".job.json")) continue;

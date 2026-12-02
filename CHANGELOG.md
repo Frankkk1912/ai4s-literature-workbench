@@ -119,6 +119,15 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
   HTTP 400 from the stemmed `search` parameter.
 - `plan-import --select-id` / `--selection-json` also accept a PMID, a bare DOI,
   or a doi.org URL, and an unknown ID error lists example IDs from the file.
+- `setup_status` no longer sends a ping job to confirm the Zotero Desktop
+  add-on: it silently reads the heartbeat (`presence.json`) the add-on
+  refreshes on every scan, which now may carry the add-on's clean manifest
+  version (`addon_version`, semver-validated, omitted when dirty or missing).
+  A fresh heartbeat reports the add-on as loaded and running, with its version
+  when present; a missing or stale heartbeat falls back to the previous
+  config-file readout. No confirmation dialog appears in Zotero on the
+  `setup_status` path, and the 5-second ping wait is gone. The `ping` job
+  type stays as the explicit, confirmatory connectivity test.
 
 ## [0.3.0] - 2026-11-27
 

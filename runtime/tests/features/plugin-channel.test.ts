@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPluginChannel, channelPlanHash, type ChannelJob, type NativeMergePayload } from '../../src/features/plugin-channel/index.js';
+import { createPluginChannel, channelPlanHash, readAddonPresence, type ChannelJob, type NativeMergePayload } from '../../src/features/plugin-channel/index.js';
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true }))); });
@@ -148,6 +148,76 @@ describe('internal ping channel', () => {
     await mkdir(other);
     await symlink(other, channel.root, process.platform === 'win32' ? 'junction' : 'dir');
     await expect(channel.listUnfinishedJobs()).rejects.toThrow('missing or unsafe');
+  });
+});
+
+describe('silent presence probe', () => {
+  const dataDirOf = (channel: ReturnType<typeof createPluginChannel>) => channel.root.replace(/plugin-jobs$/, '');
+
+  it('reads a fresh heartbeat with its clean version, without creating any job file', async () => {
+    const channel = await fixture();
+    await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
+      schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.3.0',
+    }));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: '0.3.0' });
+    await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
+      schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.3.0-beta.1',
+    }));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: '0.3.0-beta.1' });
+    // The silent probe writes nothing: only the heartbeat file the fixture wrote is there.
+    expect((await readdir(channel.root)).sort()).toEqual(['presence.json']);
+  });
+
+  it('counts a fresh heartbeat without a version as an older add-on still running', async () => {
+    const channel = await fixture();
+    await writeFile(join(channel.root, 'presence.json'), JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString() }));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: null });
+  });
+
+  it('reports not active for a missing directory or file, without creating anything', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'plugin-channel-'));
+    roots.push(dataDir);
+    expect(await readAddonPresence(dataDir)).toEqual({ active: false, addonVersion: null });
+    expect(await readdir(dataDir)).toEqual([]);
+    const channel = await fixture();
+    await rm(join(channel.root, 'presence.json'));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
+  });
+
+  it('reports not active for a stale heartbeat, and never echoes its version', async () => {
+    const channel = await fixture();
+    await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
+      schema_version: 1, updated_at: new Date(Date.now() - 60000).toISOString(), addon_version: '0.3.0',
+    }));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
+    await writeFile(join(channel.root, 'presence.json'), JSON.stringify({ schema_version: 2, updated_at: new Date().toISOString() }));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
+  });
+
+  it('ignores a dirty version instead of echoing it, and never throws on malformed input', async () => {
+    const channel = await fixture();
+    for (const addon_version of ['not a version', '0.3', 3, null, { raw: '0.3.0' }]) {
+      await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
+        schema_version: 1, updated_at: new Date().toISOString(), addon_version,
+      }));
+      expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: null });
+    }
+    await writeFile(join(channel.root, 'presence.json'), '{not json');
+    await expect(readAddonPresence(dataDirOf(channel)).then((value) => JSON.stringify(value))).resolves.not.toThrow();
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
+  });
+
+  it('refuses an oversized or symlinked heartbeat as not active', async () => {
+    const channel = await fixture();
+    await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
+      schema_version: 1, updated_at: new Date().toISOString(), padding: 'x'.repeat(33000),
+    }));
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
+    const outside = join(roots[0]!, 'outside-presence.json');
+    await writeFile(outside, JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.3.0' }));
+    await rm(join(channel.root, 'presence.json'));
+    await symlink(outside, join(channel.root, 'presence.json'), 'file');
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
   });
 });
 

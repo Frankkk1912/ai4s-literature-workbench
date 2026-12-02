@@ -140,7 +140,7 @@ describe('setup status groups', () => {
     expect(item.detail.zh).toContain('无法确认');
   });
 
-  it('names the running version when the add-on answered the ping', () => {
+  it('names the running version when the add-on heartbeat reports one', () => {
     const items = evaluateSetup({ ...baseFacts(), addon: 'active', addonVersion: '0.3.0' });
     const item = items.find((i) => i.id === 'partition_columns')!;
     expect(item.group).toBe('works_now');
@@ -148,7 +148,7 @@ describe('setup status groups', () => {
     expect(item.detail.zh).toContain('版本 0.3.0');
   });
 
-  it('carries the ping-reported version in diagnostics and nowhere else', () => {
+  it('carries the heartbeat-reported version in diagnostics and nowhere else', () => {
     const status = buildSetupStatus({ ...baseFacts(), addon: 'active', addonVersion: '0.3.0' });
     expect(status.diagnostics.addon).toBe('active');
     expect((status.diagnostics as Record<string, unknown>).addon_version).toBe('0.3.0');
