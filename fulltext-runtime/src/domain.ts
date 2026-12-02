@@ -36,8 +36,10 @@ export interface FetchRequest {
   records: FetchRecord[];
 }
 
+export type CandidateProvider = 'pmc' | 'unpaywall' | 'arxiv' | 'biorxiv-medrxiv' | 'candidate-oa-url';
+
 export interface Candidate {
-  provider: 'pmc' | 'candidate-oa-url';
+  provider: CandidateProvider;
   url: string;
   accessMode: 'open_access_http' | 'publisher_open_access';
   documentVersion: DocumentVersion;
@@ -98,6 +100,10 @@ export interface FulltextAdapter {
   providerNames(): string[];
   resolveCandidates(record: FetchRecord): Promise<Candidate[]>;
   download(candidate: Candidate): Promise<DownloadedPdf>;
+  /** Human-readable rate-limit policy for capability reporting, when the adapter tracks one. */
+  rateLimitPolicy?(): Record<string, unknown>;
+  /** Rate-limit warnings collected since the last call (for job-level surfacing). */
+  drainRateLimitWarnings?(): string[];
 }
 
 export const TERMINAL_JOB_STATES = new Set<JobState>(['complete', 'partial', 'failed', 'canceled', 'stale']);

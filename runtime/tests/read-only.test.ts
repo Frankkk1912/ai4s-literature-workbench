@@ -54,7 +54,7 @@ describe('read-only mode tool set', () => {
 describe('workbench tool profile', () => {
   const config = { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } } as any;
 
-  it('exposes the three setup tools and only the twenty-one workflow-facing tools', () => {
+  it('exposes the three setup tools and only the twenty-two workflow-facing tools', () => {
     expect(selectActiveTools(config).map((tool) => tool.name)).toEqual([
       'setup_status',
       'open_setup',
@@ -64,6 +64,7 @@ describe('workbench tool profile', () => {
       'zotero_get_item',
       'zotero_get_fulltext',
       'zotero_fulltext_context',
+      'zotero_find_available_pdf',
       'zotero_list_collections',
       'zotero_find_duplicates',
       'zotero_apply_dedupe_plan',
@@ -97,6 +98,7 @@ describe('workbench tool profile', () => {
     expect(names).not.toContain('zotero_apply_import_plan');
     expect(names).not.toContain('zotero_apply_metrics_plan');
     expect(names).not.toContain('zotero_backfill_metrics');
+    expect(names).not.toContain('zotero_find_available_pdf');
     expect(names).not.toContain('zotero_apply_citation_plan');
     expect(names).not.toContain('zotero_apply_semantic_tags');
     expect(names).not.toContain('zotero_cleanup_auto_tags');
@@ -164,7 +166,7 @@ describe('listHiddenTools: what setup_status tells the user is hidden', () => {
     const hidden = listHiddenTools({ ...fullConfig, toolProfile: 'workbench', readOnly: true });
     const names = hidden.map((t) => t.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names.filter((n, i) => hidden[i]?.reason === 'workbench_profile')).toContain('zotero_create_items');
+    expect(names.filter((_, i) => hidden[i]?.reason === 'workbench_profile')).toContain('zotero_create_items');
     const readOnlyHidden = hidden.filter((t) => t.reason === 'read_only').map((t) => t.name);
     // Tools that are in the workbench profile but not read-only-safe.
     expect(readOnlyHidden).toContain('zotero_tag_manager');

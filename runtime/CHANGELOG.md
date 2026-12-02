@@ -6,6 +6,16 @@ All notable changes to Zoteus are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- `zotero_find_available_pdf`: runs Zotero Desktop's own Find Available PDF on
+  selected parent item keys through the plugin jobs channel. The add-on's new
+  `find-pdf` job type carries only up to 50 exact item keys (hash-pinned, like
+  ping and native-merge), shows one confirmation dialog, writes crash-safe
+  per-item receipts, and never re-attaches an item already reported found. A
+  missing desktop add-on or closed Zotero is a clean `skipped` result, not an
+  error, so the caller continues with the legal-OA Fulltext MCP. A retry after
+  an ack timeout reuses the still-pending job instead of stacking a second one.
+
 ## [1.0.2] — 2026-06-01
 
 ### Fixed
