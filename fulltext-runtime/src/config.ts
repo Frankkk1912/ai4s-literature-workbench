@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { defaultDataDir, defaultExchangeRoot } from './lib/paths.js';
+import { type RateLimitPolicy } from './lib/rate-limit.js';
 
 export interface FulltextConfig {
   dataDir: string;
   exchangeRoot: string;
   maxPdfBytes: number;
   httpTimeoutMs: number;
+  unpaywallEmail?: string;
+  rateLimit: Partial<RateLimitPolicy>;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): FulltextConfig {
@@ -14,11 +17,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): FulltextConfig
     LITERATURE_FULLTEXT_EXCHANGE_ROOT: z.string().min(1).optional(),
     LITERATURE_FULLTEXT_MAX_PDF_MB: z.coerce.number().int().min(1).max(100).default(50),
     LITERATURE_FULLTEXT_HTTP_TIMEOUT_SEC: z.coerce.number().int().min(5).max(120).default(30),
+    // Unpaywall's documented public API requires a contact email; without one
+    // the Unpaywall source is skipped and the other legal OA sources still run.
+    LITERATURE_FULLTEXT_UNPAYWALL_EMAIL: z.string().trim().email().optional(),
+    LITERATURE_FULLTEXT_HOST_MIN_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).optional(),
+    LITERATURE_FULLTEXT_HOST_HOURLY_CAP: z.coerce.number().int().min(1).max(10_000).optional(),
+    LITERATURE_FULLTEXT_HOST_DAILY_CAP: z.coerce.number().int().min(1).max(100_000).optional(),
+    LITERATURE_FULLTEXT_TOTAL_HOURLY_CAP: z.coerce.number().int().min(1).max(10_000).optional(),
+    LITERATURE_FULLTEXT_TOTAL_DAILY_CAP: z.coerce.number().int().min(1).max(100_000).optional(),
+    LITERATURE_FULLTEXT_BLOCKED_HOST_COOLDOWN_SEC: z.coerce.number().int().min(1).max(86_400).optional(),
   }).parse(env);
+  const rateLimit: Partial<RateLimitPolicy> = {};
+  if (parsed.LITERATURE_FULLTEXT_HOST_MIN_INTERVAL_MS !== undefined) rateLimit.minIntervalMs = parsed.LITERATURE_FULLTEXT_HOST_MIN_INTERVAL_MS;
+  if (parsed.LITERATURE_FULLTEXT_HOST_HOURLY_CAP !== undefined) rateLimit.hourlyCapPerHost = parsed.LITERATURE_FULLTEXT_HOST_HOURLY_CAP;
+  if (parsed.LITERATURE_FULLTEXT_HOST_DAILY_CAP !== undefined) rateLimit.dailyCapPerHost = parsed.LITERATURE_FULLTEXT_HOST_DAILY_CAP;
+  if (parsed.LITERATURE_FULLTEXT_TOTAL_HOURLY_CAP !== undefined) rateLimit.hourlyCapTotal = parsed.LITERATURE_FULLTEXT_TOTAL_HOURLY_CAP;
+  if (parsed.LITERATURE_FULLTEXT_TOTAL_DAILY_CAP !== undefined) rateLimit.dailyCapTotal = parsed.LITERATURE_FULLTEXT_TOTAL_DAILY_CAP;
+  if (parsed.LITERATURE_FULLTEXT_BLOCKED_HOST_COOLDOWN_SEC !== undefined) rateLimit.blockedHostCooldownMs = parsed.LITERATURE_FULLTEXT_BLOCKED_HOST_COOLDOWN_SEC * 1000;
   return {
     dataDir: parsed.LITERATURE_FULLTEXT_DATA_DIR ?? defaultDataDir(env),
     exchangeRoot: parsed.LITERATURE_FULLTEXT_EXCHANGE_ROOT ?? defaultExchangeRoot(env),
     maxPdfBytes: parsed.LITERATURE_FULLTEXT_MAX_PDF_MB * 1024 * 1024,
     httpTimeoutMs: parsed.LITERATURE_FULLTEXT_HTTP_TIMEOUT_SEC * 1000,
+    unpaywallEmail: parsed.LITERATURE_FULLTEXT_UNPAYWALL_EMAIL,
+    // Empty overrides mean the adapter's HostRateLimiter defaults apply.
+    rateLimit,
   };
 }

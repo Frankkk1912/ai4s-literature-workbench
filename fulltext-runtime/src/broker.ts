@@ -61,6 +61,7 @@ export class FulltextBroker {
       institutional_browser_available: false,
       max_records_per_job: 50,
       pdf_validation: 'pdfjs-parse-plus-doi-and-title-match',
+      ...(this.adapter.rateLimitPolicy ? { rate_limit: this.adapter.rateLimitPolicy() } : {}),
     };
   }
 
@@ -133,6 +134,11 @@ export class FulltextBroker {
   private async run(id: string): Promise<void> {
     try {
       let job = await this.transition(id, 'resolving_open_access', 'Resolving legal OA candidates.');
+      const rateLimitWarnings: string[] = [];
+      const drainWarnings = (): void => {
+        const collected = this.adapter.drainRateLimitWarnings?.() ?? [];
+        for (const warning of collected) if (!rateLimitWarnings.includes(warning)) rateLimitWarnings.push(warning);
+      };
       for (const record of job.request.records) {
         if ((await this.requireJob(id)).state === 'canceled') return;
         job = await this.setRecord(id, record.evidenceId, 'resolving');
@@ -141,6 +147,7 @@ export class FulltextBroker {
           continue;
         }
         const candidates = await this.adapter.resolveCandidates(record);
+        drainWarnings();
         if (!candidates.length) {
           job = await this.setRecord(id, record.evidenceId, 'unavailable', 'NO_OPEN_ACCESS_COPY', 'No legal OA candidate was found.');
           continue;
@@ -177,7 +184,9 @@ export class FulltextBroker {
             break;
           } catch (error) {
             lastError = asFulltextError(error);
-            if (lastError.code === 'RATE_LIMITED') break;
+            // One host's 403/429 never stops the other candidates: the adapter
+            // pauses only the offending host, so keep trying the rest.
+            if (lastError.code === 'RATE_LIMITED') drainWarnings();
           }
         }
         if (!accepted) {
@@ -188,22 +197,30 @@ export class FulltextBroker {
         }
       }
       if ((await this.requireJob(id)).state === 'canceled') return;
+      drainWarnings();
       const verified = (await this.requireJob(id)).records.flatMap((record) => record.verified ? [record.verified] : []);
       if (!verified.length) {
-        await this.finish(id, 'failed', 'No selected record produced a verified OA main-article PDF.');
+        await this.finish(id, 'failed', this.withRateLimitWarnings('No selected record produced a verified OA main-article PDF.', rateLimitWarnings));
         return;
       }
       await this.transition(id, 'building_handoff', 'Building immutable fulltext handoff.');
       const handoff = this.makeHandoff(await this.requireJob(id), verified);
       await this.store.writeHandoff(handoff);
       const finalState: JobState = verified.length === (await this.requireJob(id)).records.length ? 'complete' : 'partial';
-      await this.finish(id, finalState, `Verified ${verified.length} OA main-article PDF(s).`, handoff.handoff_id, handoff.handoff_hash);
+      await this.finish(id, finalState, this.withRateLimitWarnings(`Verified ${verified.length} OA main-article PDF(s).`, rateLimitWarnings), handoff.handoff_id, handoff.handoff_hash);
     } catch (error) {
       const fulltextError = asFulltextError(error);
       const job = await this.store.loadJob(id);
       if (!job || job.state === 'canceled') return;
       await this.finish(id, 'failed', fulltextError.message);
     }
+  }
+
+  /** Appends collected rate-limit warnings to the final job message so they surface in status output. */
+  private withRateLimitWarnings(message: string, warnings: string[]): string {
+    if (!warnings.length) return message;
+    const joined = [...new Set(warnings)].join(' ');
+    return `${message} Rate-limit warnings: ${joined}`;
   }
 
   private makeHandoff(job: JobRecord, verified: VerifiedRecord[]): Record<string, unknown> & { handoff_id: string; handoff_hash: string } {

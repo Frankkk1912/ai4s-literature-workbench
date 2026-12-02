@@ -20,6 +20,7 @@ import fulltext from './fulltext.js';
 import getFulltext from './get-fulltext.js';
 import fulltextContext from './fulltext-context.js';
 import applyFulltextHandoff from './apply-fulltext-handoff.js';
+import findAvailablePdf from './find-available-pdf.js';
 import sync from './sync.js';
 import attachment from './attachment.js';
 import importTool from './import.js';
@@ -73,6 +74,7 @@ export const tools: ToolDefinition[] = [
   fulltext,
   getFulltext,
   fulltextContext,
+  findAvailablePdf,
   sync,
   attachment,
   // Citation pipeline (M5)

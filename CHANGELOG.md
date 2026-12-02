@@ -21,6 +21,33 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
   hand-edited sidecar is preserved), so a fresh run no longer leaves the
   report's Priority column stuck at 1. The draft is meant to be edited, not
   treated as a final judgment.
+- Open-access fulltext attach, wired end to end. The Zotero Desktop add-on
+  gains a tightly-schema'd `find-pdf` plugin job that runs Zotero's own
+  Find Available PDF (`Zotero.Attachments.addAvailableFile`, the user's
+  configured resolvers, institutional proxy, and subscriptions) for selected
+  item keys, behind one confirmation dialog, with per-item receipts and safe
+  resume after an interruption. The new `zotero_find_available_pdf` MCP tool
+  submits it through the jobs channel; when Zotero or the add-on is not
+  running the tool reports a clean skip and the fulltext task continues with
+  the legal-OA Fulltext MCP instead of failing.
+- The Fulltext MCP resolves more legal open-access sources per record:
+  Unpaywall `oa_locations` (only when a contact email is configured via
+  `LITERATURE_FULLTEXT_UNPAYWALL_EMAIL`; the source is skipped otherwise),
+  arXiv (from `arxiv_id`, a `10.48550/arXiv.*` DOI, or an `arxiv:` repository
+  id), and bioRxiv/medRxiv (a `biorxiv:`/`medrxiv:` repository id directly,
+  or the public api.biorxiv.org details endpoint for a bare `10.1101` DOI),
+  alongside the existing Europe PMC and caller-supplied candidate URLs.
+- Outbound fulltext requests are now rate limited: requests to one host are
+  serialized and spaced, per-host and workbench-wide hourly/daily caps
+  protect the workstation's network address, and any host answering
+  HTTP 403/429 is paused for a cooldown window while other hosts keep
+  working — one publisher's block no longer disables the whole job.
+  Rate-limit warnings surface in `fulltext_job_status`, and
+  `fulltext_capabilities` lists the providers and the rate-limit policy.
+- The `literature-manager` skill documents the fulltext attach sequence
+  (Find Available PDF through the add-on first, then `fulltext_fetch_submit`,
+  `fulltext_job_status`, and `zotero_apply_fulltext_handoff`), including the
+  never-suggest-resolvers rule.
 - Repeated `review` runs are incremental: the previous `ranked_all.json` in the
   output directory (or `--baseline`) is compared by stable evidence ID.
   Unchanged records keep citation and journal enrichment; added and updated
