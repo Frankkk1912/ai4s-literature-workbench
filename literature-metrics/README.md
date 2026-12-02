@@ -175,7 +175,13 @@ The internal runtime helper `createPluginChannel(dataDir)` in
 `listUnfinishedJobs()`, `readAck(job)`, and `waitForAck(job, timeoutMs)`; the
 MCP side calls these from `zotero_apply_dedupe_plan` `mode: "apply"`. The plugin
 creates an owner-private jobs directory and refreshes `presence.json` on every
-scan. Before showing the confirmation dialog it writes a
+scan. That heartbeat is also the silent status probe: it may carry the add-on's
+clean manifest version (`addon_version`, same semver rule as ping receipts,
+omitted when the manifest version is dirty or missing), and the runtime's
+`readAddonPresence(dataDir)` reads it without creating a job, without waiting,
+and without any dialog in Zotero — `setup_status` reports the add-on as loaded
+and running from a fresh heartbeat alone, and falls back to its config-file
+readout when the heartbeat is missing or stale. Before showing the confirmation dialog it writes a
 `<job_id>.claim.json` marker and removes it together with the acknowledgement:
 the modal dialog blocks Zotero's event loop, so the heartbeat pauses, and a
 claimed job keeps `waitForAck` waiting instead of failing on a stale heartbeat.

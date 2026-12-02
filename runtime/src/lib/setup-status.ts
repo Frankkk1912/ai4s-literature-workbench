@@ -79,7 +79,7 @@ export interface SetupFacts {
   pubmedKey: boolean;
   easyscholarKey: boolean;
   addon: AddonState;
-  /** The add-on's own version, reported by a ping over the jobs channel; null when only the config file was read. */
+  /** The add-on's own version, read silently from its heartbeat (presence) file; null when only the config file was read. */
   addonVersion?: string | null;
 }
 
@@ -285,9 +285,9 @@ export function evaluateSetup(facts: SetupFacts, wanted: readonly CapabilityId[]
       id: 'partition_columns',
       group: 'works_now',
       title: addonTitle,
-      // The ping fills addonVersion: a non-empty string names the version, an
-      // empty string means an older add-on answered without one, and null
-      // means only the config file was read.
+      // The silent presence probe fills addonVersion: a non-empty string names
+      // the version, an empty string means an older add-on's heartbeat carries
+      // none, and null means only the config file was read.
       detail: facts.addonVersion
         ? text(
             `Zotero 插件已加载并在运行（版本 ${facts.addonVersion}）。`,
@@ -633,7 +633,7 @@ export function gatherFacts(sources: FactSources): SetupFacts {
     pubmedKey: status.providers.pubmed.configured,
     easyscholarKey: status.providers.easyscholar.configured,
     addon: addonState(status.zotero_desktop_xpi),
-    // Only a ping over the jobs channel can fill this; the config file cannot.
+    // Only the add-on's heartbeat (presence) can fill this; the config file cannot.
     addonVersion: null,
   };
 }

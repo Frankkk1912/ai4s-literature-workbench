@@ -73,6 +73,11 @@ const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
 const HASH = /^[a-f0-9]{64}$/;
 const ZOTERO_KEY = /^[A-Z0-9]{8}$/;
 const PLAN_HASH = /^sha256:[0-9a-f]{64}$/;
+/** Same clean semver rule as ping acks: dirty or missing versions are ignored, never echoed. */
+const ADDON_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.+-]+)?$/;
+/** The heartbeat window the plugin's 2s scan keeps fresh, with clock-skew allowance. */
+const PRESENCE_MIN_AGE_MS = -2000;
+const PRESENCE_MAX_AGE_MS = 10000;
 /** Find Available PDF jobs name up to 50 exact parent keys and nothing else. */
 const MAX_FIND_PDF_KEYS = 50;
 const unavailable = 'Desktop plugin unavailable: open Zotero with Literature Metrics enabled and the same dataDir.';
@@ -166,6 +171,51 @@ function validateNativeMergePayload(dataDir: string, payload: NativeMergePayload
   return plansRoot;
 }
 
+/**
+ * The add-on's heartbeat file: proof it is loaded and running, plus its version.
+ * `addonVersion` is null when the heartbeat carries no clean version (an older
+ * add-on writes none, a dirty one is ignored) — the add-on still counts as active.
+ */
+export interface AddonPresence {
+  /** True when the heartbeat is fresh: the add-on is loaded and running. */
+  active: boolean;
+  /** The running add-on's clean manifest version, or null when absent, dirty, or omitted. */
+  addonVersion: string | null;
+}
+
+/** Validate a presence heartbeat; never throws, never echoes a dirty version. */
+function parsePresence(presence: unknown): AddonPresence {
+  const value = presence as { schema_version?: unknown; updated_at?: unknown; addon_version?: unknown } | null;
+  if (!value || typeof value !== 'object' || value.schema_version !== 1
+    || typeof value.updated_at !== 'string') return { active: false, addonVersion: null };
+  const age = Date.now() - Date.parse(value.updated_at);
+  const active = Number.isFinite(age) && age >= PRESENCE_MIN_AGE_MS && age <= PRESENCE_MAX_AGE_MS;
+  return {
+    active,
+    addonVersion: active && typeof value.addon_version === 'string' && ADDON_VERSION.test(value.addon_version)
+      ? value.addon_version
+      : null,
+  };
+}
+
+/**
+ * Silent add-on probe for status tools: read the heartbeat file the add-on
+ * writes at the start of every scan. No job file, no confirmation dialog in
+ * Zotero, no wait. A missing directory or file, a stale heartbeat, an
+ * oversized or symlinked file, or unparsable JSON all simply mean "not
+ * active" — this helper never throws, so callers fall back quietly.
+ */
+export async function readAddonPresence(dataDir = defaultDataDir()): Promise<AddonPresence> {
+  const path = join(resolve(dataDir), 'plugin-jobs', 'presence.json');
+  try {
+    const info = await lstat(path);
+    if (!info.isFile() || info.size > MAX_CHANNEL_FILE_BYTES) return { active: false, addonVersion: null };
+    return parsePresence(JSON.parse(await readFile(path, 'utf8')));
+  } catch {
+    return { active: false, addonVersion: null };
+  }
+}
+
 /** Internal plumbing only: no item access and no MCP tool registration. */
 export function createPluginChannel(dataDir = defaultDataDir()) {
   const root = join(resolve(dataDir), 'plugin-jobs');
@@ -187,9 +237,7 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     }
   }
   async function freshPresence(): Promise<boolean> {
-    const presence = await read('presence.json') as { schema_version?: number; updated_at?: string } | null;
-    const age = Date.now() - Date.parse(presence?.updated_at ?? '');
-    return presence?.schema_version === 1 && Number.isFinite(age) && age >= -2000 && age <= 10000;
+    return parsePresence(await read('presence.json')).active;
   }
   async function requireDesktop(): Promise<void> {
     if (!await freshPresence()) throw new Error(unavailable);

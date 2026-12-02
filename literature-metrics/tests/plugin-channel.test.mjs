@@ -94,6 +94,34 @@ test("ping receipts omit the version when the manifest version is not clean", as
   }
 });
 
+for (const version of ["0.3.0", "0.3.0-beta.1"]) {
+  test(`heartbeat presence carries the clean add-on version ${version} without any dialog`, async () => {
+    const f = fixture(true, { version });
+    await f.channel.start();
+    const presence = f.records.get("presence.json");
+    assert.equal(presence.schema_version, 1);
+    assert.ok(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(presence.updated_at));
+    assert.equal(presence.addon_version, version);
+    // The heartbeat is the silent status probe: writing it never asks for confirmation.
+    assert.equal(f.prompts.length, 0);
+    await f.tick();
+    assert.equal(f.records.get("presence.json").addon_version, version, "every scan refreshes it");
+    await f.channel.stop();
+    assert.equal(f.records.has("presence.json"), false, "stop withdraws the heartbeat");
+  });
+}
+
+test("heartbeat presence omits a dirty or missing manifest version, never echoing it raw", async () => {
+  for (const version of [null, undefined, "0.3", "not a version", " "]) {
+    const f = fixture(true, { version });
+    await f.channel.start();
+    const presence = f.records.get("presence.json");
+    assert.equal(presence.schema_version, 1);
+    assert.equal("addon_version" in presence, false, `version ${JSON.stringify(version)} must not be echoed`);
+    await f.channel.stop();
+  }
+});
+
 test("non-ping receipts never carry the add-on version", async () => {
   const f = fixture(true, { version: "0.3.0" });
   const job = { ...ping(), job_type: "native-merge", payload: { plan_path: "/tmp/plan.json", plan_hash: "sha256:" + "0".repeat(64), collection_key: "ABCD1234" } };
