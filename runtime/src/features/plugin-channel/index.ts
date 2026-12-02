@@ -24,13 +24,32 @@ export interface NativeMergeJob {
   plan_hash: string;
   payload: NativeMergePayload;
 }
-export type ChannelJob = PingJob | NativeMergeJob;
+export interface FindPdfPayload {
+  /** Exact Zotero parent item keys the desktop add-on should run Find Available PDF on. */
+  item_keys: string[];
+}
+export interface FindPdfJob {
+  schema_version: 1;
+  job_id: string;
+  job_type: 'find-pdf';
+  created_at: string;
+  plan_hash: string;
+  payload: FindPdfPayload;
+}
+export type ChannelJob = PingJob | NativeMergeJob | FindPdfJob;
 export interface PluginAckCluster {
   cluster_id: string;
   status: 'success' | 'failed' | 'skipped';
   master_key?: string;
   merged_keys?: string[];
   added_to_collection?: boolean;
+  error?: string;
+}
+/** One per-item Find Available PDF result the plugin may report in a receipt. */
+export interface PluginAckItem {
+  item_key: string;
+  status: 'found' | 'not_found' | 'skipped' | 'failed';
+  attachment_key?: string;
   error?: string;
 }
 export interface PluginAck {
@@ -40,6 +59,7 @@ export interface PluginAck {
   finished_at: string;
   error?: string;
   clusters?: PluginAckCluster[];
+  items?: PluginAckItem[];
 }
 export interface PluginClaim {
   schema_version: 1;
@@ -51,6 +71,8 @@ const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
 const HASH = /^[a-f0-9]{64}$/;
 const ZOTERO_KEY = /^[A-Z0-9]{8}$/;
 const PLAN_HASH = /^sha256:[0-9a-f]{64}$/;
+/** Find Available PDF jobs name up to 50 exact parent keys and nothing else. */
+const MAX_FIND_PDF_KEYS = 50;
 const unavailable = 'Desktop plugin unavailable: open Zotero with Literature Metrics enabled and the same dataDir.';
 const terminal = (ack: PluginAck | null) => ack !== null && ack.status !== 'accepted';
 /** Channel files stay small: a receipt may carry per-cluster merge results, nothing more. */
@@ -73,16 +95,41 @@ function validateClusterReceipt(entry: unknown): void {
   }
 }
 
+/** A per-item Find Available PDF result the plugin may report in a receipt. */
+function validateItemReceipt(entry: unknown): void {
+  const value = entry as Partial<PluginAckItem> | null;
+  if (!value || typeof value !== 'object'
+    || Object.keys(value).some((key) => !['attachment_key', 'error', 'item_key', 'status'].includes(key))
+    || typeof value.item_key !== 'string' || !ZOTERO_KEY.test(value.item_key)
+    || !['found', 'not_found', 'skipped', 'failed'].includes(value.status ?? '')
+    || (value.attachment_key !== undefined && !ZOTERO_KEY.test(String(value.attachment_key)))
+    || (value.status === 'found' && value.attachment_key === undefined)
+    || (value.status === 'failed' && (typeof value.error !== 'string' || !value.error))
+    || (value.error !== undefined && typeof value.error !== 'string')) {
+    throw new Error('Invalid plugin ack.');
+  }
+}
+
 /** SHA-256 of the fixed-order, ASCII-only channel contract; not an authorization token. */
-export function channelPlanHash(job: Omit<PingJob | NativeMergeJob, 'plan_hash'>): string {
+export function channelPlanHash(job: Omit<PingJob | NativeMergeJob | FindPdfJob, 'plan_hash'>): string {
   return createHash('sha256').update(JSON.stringify([
     job.schema_version, job.job_id, job.job_type, job.created_at, job.payload,
   ])).digest('hex');
 }
+function validateFindPdfPayload(payload: unknown): void {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+    || Object.keys(payload).join(',') !== 'item_keys'
+    || !Array.isArray((payload as FindPdfPayload).item_keys)
+    || (payload as FindPdfPayload).item_keys.length < 1
+    || (payload as FindPdfPayload).item_keys.length > MAX_FIND_PDF_KEYS
+    || (payload as FindPdfPayload).item_keys.some((key) => typeof key !== 'string' || !ZOTERO_KEY.test(key))) {
+    throw new Error('Invalid find-pdf job payload.');
+  }
+}
 function validateJob(job: ChannelJob): void {
   if (!job || Object.keys(job).sort().join(',') !== 'created_at,job_id,job_type,payload,plan_hash,schema_version'
     || job.schema_version !== 1 || !ID.test(job.job_id)
-    || (job.job_type !== 'ping' && job.job_type !== 'native-merge')
+    || (job.job_type !== 'ping' && job.job_type !== 'native-merge' && job.job_type !== 'find-pdf')
     || typeof job.created_at !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(job.created_at)
     || !Number.isFinite(Date.parse(job.created_at)) || !job.payload || Array.isArray(job.payload)
     || typeof job.payload !== 'object' || !HASH.test(job.plan_hash) || channelPlanHash(job) !== job.plan_hash) {
@@ -90,6 +137,10 @@ function validateJob(job: ChannelJob): void {
   }
   if (job.job_type === 'ping') {
     if (Object.keys(job.payload).length !== 0) throw new Error('Invalid channel job or plan_hash mismatch.');
+    return;
+  }
+  if (job.job_type === 'find-pdf') {
+    validateFindPdfPayload(job.payload);
     return;
   }
   const payload = job.payload;
@@ -172,6 +223,15 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     await writeJob(job);
     return job;
   }
+  async function createFindPdfJob(payload: FindPdfPayload): Promise<FindPdfJob> {
+    await requireDesktop();
+    validateFindPdfPayload(payload);
+    const plan = { schema_version: 1 as const, job_id: randomUUID(), job_type: 'find-pdf' as const,
+      created_at: new Date().toISOString(), payload };
+    const job = { ...plan, plan_hash: channelPlanHash(plan) };
+    await writeJob(job);
+    return job;
+  }
   /**
    * Find an unfinished native-merge job with exactly this payload, if one exists.
    * Re-running apply then waits on the pending job instead of stacking a second
@@ -198,12 +258,34 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     }
     return match;
   }
+  /** Same reuse discipline as native-merge: an ack timeout leaves the job pending, and a retry waits on it instead of stacking a second one. */
+  async function findFindPdfJob(payload: FindPdfPayload): Promise<FindPdfJob | null> {
+    validateFindPdfPayload(payload);
+    await directory();
+    let match: FindPdfJob | null = null;
+    for (const name of await readdir(root)) {
+      if (!name.endsWith('.job.json')) continue;
+      const id = name.slice(0, -9);
+      if (!ID.test(id)) continue;
+      try {
+        const job = await read(name) as FindPdfJob;
+        validateJob(job);
+        if (job.job_id !== id || job.job_type !== 'find-pdf') continue;
+        const current = job.payload;
+        if (current.item_keys.length !== payload.item_keys.length
+          || current.item_keys.some((key, index) => key !== payload.item_keys[index])) continue;
+        if (terminal(await readAck(job))) continue;
+        if (match === null || Date.parse(job.created_at) > Date.parse(match.created_at)) match = job;
+      } catch { continue; }
+    }
+    return match;
+  }
   async function readAck(job: ChannelJob): Promise<PluginAck | null> {
     validateJob(job);
     const ack = await read(`${job.job_id}.ack.json`) as PluginAck | null;
     if (ack === null) return null;
     if (ack.job_id !== job.job_id || ack.plan_hash !== job.plan_hash) throw new Error('Ack job_id or plan_hash mismatch.');
-    if (Object.keys(ack).some((key) => !['job_id', 'plan_hash', 'status', 'finished_at', 'error', 'clusters'].includes(key))
+    if (Object.keys(ack).some((key) => !['job_id', 'plan_hash', 'status', 'finished_at', 'error', 'clusters', 'items'].includes(key))
       || !['accepted', 'rejected', 'completed', 'failed'].includes(ack.status)
       || typeof ack.finished_at !== 'string' || !Number.isFinite(Date.parse(ack.finished_at))
       || (ack.error !== undefined && typeof ack.error !== 'string')
@@ -211,6 +293,10 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     if (ack.clusters !== undefined) {
       if (!Array.isArray(ack.clusters)) throw new Error('Invalid plugin ack.');
       for (const cluster of ack.clusters) validateClusterReceipt(cluster);
+    }
+    if (ack.items !== undefined) {
+      if (!Array.isArray(ack.items)) throw new Error('Invalid plugin ack.');
+      for (const item of ack.items) validateItemReceipt(item);
     }
     return ack;
   }
@@ -229,8 +315,19 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     return pending;
   }
   async function waitForAck(job: ChannelJob, timeoutMs = 30000): Promise<PluginAck> {
+    return awaitTerminal(job, timeoutMs, 120000);
+  }
+  /**
+   * Find Available PDF runs real downloads for up to 50 items inside Zotero's
+   * own resolver stack, so its receipt can legitimately take many minutes;
+   * the wait budget is correspondingly larger than ping/native-merge.
+   */
+  async function waitForFindPdfAck(job: FindPdfJob, timeoutMs = 600000): Promise<PluginAck> {
+    return awaitTerminal(job, timeoutMs, 1800000);
+  }
+  async function awaitTerminal(job: ChannelJob, timeoutMs: number, maxMs: number): Promise<PluginAck> {
     validateJob(job);
-    if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error('Ack timeout must be 1–120000 ms.');
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > maxMs) throw new Error(`Ack timeout must be 1–${maxMs} ms.`);
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const ack = await readAck(job);
@@ -242,5 +339,5 @@ export function createPluginChannel(dataDir = defaultDataDir()) {
     }
     throw new Error('Plugin ack timed out: check Zotero and its pending confirmation dialog; job remains pending.');
   }
-  return { root, createPingJob, createNativeMergeJob, findNativeMergeJob, readAck, listUnfinishedJobs, waitForAck };
+  return { root, createPingJob, createNativeMergeJob, findNativeMergeJob, createFindPdfJob, findFindPdfJob, readAck, listUnfinishedJobs, waitForAck, waitForFindPdfAck };
 }

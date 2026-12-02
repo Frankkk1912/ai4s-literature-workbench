@@ -62,17 +62,26 @@ var LiteraturePluginChannel = (function () {
     ]));
   }
 
-  // MCP-to-plugin jobs use a tight allowlist: ping stays empty, and native-merge
-  // only names a plan file, its hash, and the batch collection key. Plugin-authored
+  // MCP-to-plugin jobs use a tight allowlist: ping stays empty, native-merge
+  // only names a plan file, its hash, and the batch collection key, and
+  // find-pdf only names up to 50 exact item keys. Plugin-authored
   // metrics-backfill requests are not in this allowlist; the ping loop skips them.
+  function validFindPdfPayload(payload) {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+    if (Object.keys(payload).sort().join(",") !== "item_keys") return false;
+    return Array.isArray(payload.item_keys) && payload.item_keys.length > 0 && payload.item_keys.length <= 50
+      && payload.item_keys.every((key) => ZOTERO_KEY.test(key));
+  }
+
   function valid(job, id) {
     if (!job || Object.keys(job).sort().join(",") !== "created_at,job_id,job_type,payload,plan_hash,schema_version"
       || job.schema_version !== 1 || job.job_id !== id
-      || (job.job_type !== "ping" && job.job_type !== "native-merge")
+      || (job.job_type !== "ping" && job.job_type !== "native-merge" && job.job_type !== "find-pdf")
       || typeof job.created_at !== "string" || !CREATED_AT.test(job.created_at)
       || !Number.isFinite(Date.parse(job.created_at)) || !job.payload || typeof job.payload !== "object"
       || Array.isArray(job.payload) || !HASH.test(job.plan_hash) || planHash(job) !== job.plan_hash) return false;
     if (job.job_type === "ping") return Object.keys(job.payload).length === 0;
+    if (job.job_type === "find-pdf") return validFindPdfPayload(job.payload);
     const payload = job.payload;
     return Object.keys(payload).sort().join(",") === "collection_key,plan_hash,plan_path"
       && typeof payload.plan_path === "string" && payload.plan_path.length > 0 && payload.plan_path.length <= 512
@@ -94,7 +103,7 @@ var LiteraturePluginChannel = (function () {
     }
   }
 
-  function create({ files, confirm, merge, schedule, cancel, log, now = () => new Date().toISOString(), uuid = () => crypto.randomUUID() }) {
+  function create({ files, confirm, merge, findPdf, schedule, cancel, log, now = () => new Date().toISOString(), uuid = () => crypto.randomUUID() }) {
     let running = false;
     let timer = null;
     let scanning = null;
@@ -125,6 +134,39 @@ var LiteraturePluginChannel = (function () {
         return { status: "failed", error: (error && error.message) || String(error), clusters };
       }
     }
+    // Run one find-pdf job through the executor. Any setup/validation throw
+    // becomes a failed receipt that still records the items already found,
+    // so a retry after an interruption never re-attaches a completed item.
+    async function runFindPdf(job, id, ackName, existing) {
+      if (!findPdf) return { status: "rejected", error: "Find Available PDF is not available in this channel build.", items: [] };
+      try {
+        const done = new Set();
+        const preserved = [];
+        if (existing && existing.status === "accepted" && Array.isArray(existing.items)) {
+          for (const entry of existing.items) {
+            if (entry && entry.status === "found" && ZOTERO_KEY.test(String(entry.item_key))) {
+              done.add(entry.item_key);
+              preserved.push(entry);
+            }
+          }
+        }
+        const remaining = job.payload.item_keys.filter((key) => !done.has(key));
+        const items = remaining.length
+          ? await findPdf.execute(remaining, {
+            onProgress: async (progress) => {
+              if (!running) return;
+              await files.write(ackName, { job_id: id, plan_hash: job.plan_hash, status: "accepted", finished_at: now(), items: [...preserved, ...progress] });
+            },
+          })
+          : [];
+        return { status: "completed", error: undefined, items: [...preserved, ...items] };
+      }
+      catch (error) {
+        const kept = await files.read(ackName).catch(() => null);
+        const items = kept && kept.status === "accepted" && Array.isArray(kept.items) ? kept.items : [];
+        return { status: "failed", error: (error && error.message) || String(error), items };
+      }
+    }
     async function scanOnce() {
       await files.write("presence.json", { schema_version: 1, updated_at: now() });
       for (const name of await files.list()) {
@@ -149,6 +191,7 @@ var LiteraturePluginChannel = (function () {
           let status = "rejected";
           let error = "Invalid channel job or plan_hash mismatch.";
           let clusters = null;
+          let items = null;
           const claimName = `${id}.claim.json`;
           const needsClaim = valid(job, id);
           if (needsClaim) {
@@ -157,23 +200,45 @@ var LiteraturePluginChannel = (function () {
             // user decides, instead of failing on a stale presence file.
             claims.add(claimName);
             await files.write(claimName, { schema_version: 1, job_id: id, plan_hash: job.plan_hash, claimed_at: now() });
-            if (job.job_type === "ping") {
-              const agreed = await confirm("Workbench connectivity test", "This is a connectivity test and will not change items. Allow this ping?");
-              if (!running) break;
-              status = agreed ? "completed" : "rejected";
-              error = agreed ? undefined : "User declined connectivity test.";
+          if (job.job_type === "ping") {
+            const agreed = await confirm("Workbench connectivity test", "This is a connectivity test and will not change items. Allow this ping?");
+            if (!running) break;
+            status = agreed ? "completed" : "rejected";
+            error = agreed ? undefined : "User declined connectivity test.";
+          }
+          else if (job.job_type === "find-pdf") {
+            if (!findPdf) {
+              status = "rejected";
+              error = "Find Available PDF is not available in this channel build.";
             }
             else {
-              const result = await runNativeMerge(job, id, ackName, existing);
+              const agreed = await confirm(findPdf.CONFIRM_TITLE || "Zotero Find Available PDF (workbench)",
+                findPdf.confirmText(job.payload.item_keys));
               if (!running) break;
-              status = result.status;
-              error = result.error;
-              clusters = result.clusters && result.clusters.length ? result.clusters : null;
+              if (!agreed) {
+                status = "rejected";
+                error = "User declined the Find Available PDF lookup.";
+              }
+              else {
+                const result = await runFindPdf(job, id, ackName, existing);
+                if (!running) break;
+                status = result.status;
+                error = result.error;
+                items = result.items && result.items.length ? result.items : null;
+              }
             }
+          }
+          else {
+            const result = await runNativeMerge(job, id, ackName, existing);
+            if (!running) break;
+            status = result.status;
+            error = result.error;
+            clusters = result.clusters && result.clusters.length ? result.clusters : null;
+          }
           }
           if (!running) break;
           await files.write(ackName, { job_id: id, plan_hash: job.plan_hash, status, finished_at: now(),
-            ...(error ? { error } : {}), ...(clusters ? { clusters } : {}) });
+            ...(error ? { error } : {}), ...(clusters ? { clusters } : {}), ...(items ? { items } : {}) });
           if (needsClaim) {
             claims.delete(claimName);
             await files.remove(claimName);
@@ -307,6 +372,12 @@ var LiteraturePluginChannel = (function () {
       merge: (typeof LiteratureNativeMerge !== "undefined" && LiteratureNativeMerge
         && typeof LiteratureNativeMerge.createDesktop === "function")
         ? LiteratureNativeMerge.createDesktop({ Zotero, log: (message) => Zotero.logError(message) })
+        : null,
+      // Same-scope binding when find-pdf.js loaded successfully; otherwise
+      // find-pdf jobs are rejected and ping / native-merge / metrics-backfill still run.
+      findPdf: (typeof LiteratureFindPdf !== "undefined" && LiteratureFindPdf
+        && typeof LiteratureFindPdf.createDesktop === "function")
+        ? LiteratureFindPdf.createDesktop({ Zotero, log: (message) => Zotero.logError(message) })
         : null,
     });
   }

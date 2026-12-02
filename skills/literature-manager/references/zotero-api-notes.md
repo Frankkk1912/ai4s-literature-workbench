@@ -38,6 +38,24 @@ responses, and raises `RateLimitError` after repeated 429 responses. The local
 API does not currently apply rate limiting, so the script disables the artificial
 delay when `--local` is used.
 
+## Fulltext Channel and Rate Limits
+
+`zotero_find_available_pdf` reaches Zotero Desktop through the same plugin
+jobs channel as native-merge: a tightly-schema'd `find-pdf` job names up to 50
+exact item keys, Zotero shows one confirmation dialog, and the receipt carries
+per-item results (found with the new attachment key, not_found, skipped, or
+failed). A retry after an ack timeout reuses the still-pending job instead of
+stacking a second one. When Zotero or the add-on is not running the tool
+reports a clean skip, so the fulltext task continues with the Fulltext MCP.
+
+Fulltext MCP outbound requests are rate limited: requests to one host are
+serialized and spaced, per-host and workbench-wide hourly/daily caps protect
+this workstation's network address (publisher blocks are per IP, not per
+host), and any host answering HTTP 403/429 is paused for a cooldown window
+while the other hosts keep working. Warnings surface in the
+`fulltext_job_status` message; report them instead of retrying the paused
+host.
+
 ## Write Safety
 
 - Write requests require write-capable credentials for the target library.

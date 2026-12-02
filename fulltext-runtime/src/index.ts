@@ -13,7 +13,12 @@ async function main(): Promise<void> {
   // any outbound fetch (Europe PMC and OA downloads). Verification stays on
   // unless LITERATURE_TLS_INSECURE is explicitly set (warned loudly).
   applyTlsTrust();
-  const adapter = new OaAdapter({ timeoutMs: config.httpTimeoutMs, maxBytes: config.maxPdfBytes });
+  const adapter = new OaAdapter({
+    timeoutMs: config.httpTimeoutMs,
+    maxBytes: config.maxPdfBytes,
+    unpaywallEmail: config.unpaywallEmail,
+    rateLimit: config.rateLimit,
+  });
   const broker = new FulltextBroker(new FulltextStore(config.dataDir, config.exchangeRoot), adapter);
   await broker.init();
   const server = createServer(broker);

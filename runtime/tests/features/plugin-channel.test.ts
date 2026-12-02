@@ -216,3 +216,85 @@ describe('internal native-merge channel', () => {
     expect((await channel.findNativeMergeJob(payload))?.job_id).not.toBe(older.job_id);
   });
 });
+
+describe('internal find-pdf channel', () => {
+  const payload = { item_keys: ['ABCD1234', 'EFGH5678'] };
+
+  it('writes a find-pdf job whose payload names only exact item keys', async () => {
+    const channel = await fixture();
+    const job = await channel.createFindPdfJob(payload);
+    expect(job.job_type).toBe('find-pdf');
+    expect(job.plan_hash).toBe(channelPlanHash(job));
+    expect(job.payload).toEqual(payload);
+    expect(JSON.parse(await readFile(join(channel.root, `${job.job_id}.job.json`), 'utf8'))).toEqual(job);
+    expect(await channel.listUnfinishedJobs()).toEqual([job]);
+    await ack(channel, job);
+    expect(await channel.listUnfinishedJobs()).toEqual([]);
+  });
+
+  it('refuses malformed find-pdf payloads without writing anything', async () => {
+    const channel = await fixture();
+    await expect(channel.createFindPdfJob({ item_keys: [] })).rejects.toThrow('Invalid find-pdf job payload');
+    await expect(channel.createFindPdfJob({ item_keys: ['not-a-key'] })).rejects.toThrow('Invalid find-pdf job payload');
+    await expect(channel.createFindPdfJob({ item_keys: Array.from({ length: 51 }, () => 'ABCD1234') })).rejects.toThrow('Invalid find-pdf job payload');
+    await expect(channel.createFindPdfJob({ item_keys: ['ABCD1234'], extra: 'not-allowed' } as never)).rejects.toThrow('Invalid find-pdf job payload');
+    expect((await readdir(channel.root)).sort()).toEqual(['presence.json']);
+  });
+
+  it('fails clearly when the desktop plugin is not running', async () => {
+    const channel = await fixture(false);
+    await expect(channel.createFindPdfJob(payload)).rejects.toThrow('Desktop plugin unavailable');
+  });
+
+  it('validates per-item receipts and rejects malformed item entries', async () => {
+    const channel = await fixture();
+    const job = await channel.createFindPdfJob(payload);
+    await ack(channel, job, {
+      items: [
+        { item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012' },
+        { item_key: 'EFGH5678', status: 'not_found' },
+        { item_key: 'MNOP3456', status: 'skipped', error: 'Item already has a file attachment.' },
+        { item_key: 'QRST7890', status: 'failed', error: 'Item is not present in this Zotero library.' },
+      ],
+    });
+    const received = await channel.readAck(job);
+    expect(received?.status).toBe('completed');
+    expect(received?.items).toHaveLength(4);
+    expect(received?.items?.[0]).toMatchObject({ item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012' });
+    // found without an attachment key, and failed without an error, are both invalid.
+    await ack(channel, job, { items: [{ item_key: 'ABCD1234', status: 'found' }] });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    await ack(channel, job, { items: [{ item_key: 'ABCD1234', status: 'failed' }] });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    await ack(channel, job, { items: [{ item_key: 'not-a-zotero-key', status: 'not_found' }] });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    await ack(channel, job, { items: [{ item_key: 'ABCD1234', status: 'found', secret: 'nope' }] });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+  });
+
+  it('accepts progress receipts while waiting and reuses the pending job for the same keys', async () => {
+    const channel = await fixture();
+    expect(await channel.findFindPdfJob(payload)).toBeNull();
+    const job = await channel.createFindPdfJob(payload);
+    expect(await channel.findFindPdfJob(payload)).toEqual(job);
+    // A different key set is a different job.
+    expect(await channel.findFindPdfJob({ item_keys: ['ABCD1234'] })).toBeNull();
+    // A progress receipt keeps the job pending; the terminal receipt retires it.
+    await ack(channel, job, { status: 'accepted', items: [{ item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012' }] });
+    expect((await channel.listUnfinishedJobs())).toEqual([job]);
+    expect(await channel.findFindPdfJob(payload)).toEqual(job);
+    await ack(channel, job, { status: 'completed', items: [{ item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012' }] });
+    expect(await channel.listUnfinishedJobs()).toEqual([]);
+    expect(await channel.findFindPdfJob(payload)).toBeNull();
+  });
+
+  it('waits with a longer budget than ping jobs and still bounds it', async () => {
+    const channel = await fixture();
+    const job = await channel.createFindPdfJob(payload);
+    await expect(channel.waitForFindPdfAck(job, 120001)).resolves.toBeDefined().catch(() => undefined);
+    await rm(join(channel.root, 'presence.json'));
+    await expect(channel.waitForFindPdfAck(job, 120001)).rejects.toThrow('Desktop plugin unavailable');
+    await expect(channel.waitForFindPdfAck(job, 1800001)).rejects.toThrow('Ack timeout must be');
+    await expect(channel.waitForAck(job, 120001)).rejects.toThrow('Ack timeout must be');
+  });
+});

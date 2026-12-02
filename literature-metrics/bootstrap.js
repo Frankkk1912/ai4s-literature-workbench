@@ -96,6 +96,15 @@ async function startJobsChannel(data, scope) {
   catch (error) {
     reportStartupProblem("Workbench native-merge:", error);
   }
+  // find-pdf.js (Zotero's own Find Available PDF executor) follows the same
+  // isolation rule: without it, find-pdf jobs are rejected at runtime while
+  // ping, native-merge, and metrics-backfill keep working.
+  try {
+    Services.scriptloader.loadSubScript(data.rootURI + "src/find-pdf.js", scope);
+  }
+  catch (error) {
+    reportStartupProblem("Workbench find-pdf:", error);
+  }
   Services.scriptloader.loadSubScript(data.rootURI + "src/plugin-channel.js", scope);
   // In Zotero 7+ bootstrap scopes IOUtils and PathUtils are already globals;
   // fall back to a guarded ES module import only when they are missing.

@@ -2,12 +2,12 @@
 name: literature-manager
 description: >-
   Sync literature evidence into one Zotero collection: exact DOI/PMID/title-year
-  updates, optional RIS, reviewable import plans, and dedupe. Apply an approved
-  plan through Zotero and keep a receipt. Add compact Agent Tags with source-tag
-  cleanup, clean duplicate or unused tags, or an explicitly requested
-  one-sentence AI Summary from the title and abstract. Use for Zotero import,
-  collection organization, semantic tags, tag cleanup, summaries, or duplicate
-  audits.
+  updates, optional RIS, reviewable import plans, and dedupe. Apply approved
+  plans through Zotero with receipts. Add compact Agent Tags, clean duplicate or
+  unused tags, or requested one-sentence AI Summaries. Attach legal OA full
+  texts via Find Available PDF and the Fulltext MCP handoff. Use for Zotero
+  import, organization, semantic tags, tag cleanup, summaries, dedupe audits,
+  or fulltext attach.
 ---
 
 # Zotero Literature Manager
@@ -222,6 +222,37 @@ then approve the exact `plan_hash` before calling `mode: apply`. The MCP writes
 the year-specific payload into `Extra` and synchronizes only current
 `JCR:*`/`CAS:*` tags; it preserves all other tags and user Extra text.
 
+## Open-Access Fulltext Attach
+
+When selected items already exist in Zotero (typically after import or project
+sync) and Frank wants their full texts, attach PDFs in this order:
+
+1. Call `zotero_find_available_pdf` with the selected item keys. It runs
+   Zotero Desktop's own Find Available PDF (Zotero's resolver stack, Frank's
+   configured resolvers, institutional proxy, and subscriptions) through the
+   plugin jobs channel; Zotero shows one confirmation dialog. If Zotero or the
+   add-on is not running, the tool reports `skipped` cleanly — continue with
+   step 2 instead of failing the task.
+2. Call `zotero_fulltext_context` with the keys that still have no PDF to
+   confirm exact parents, DOIs, and existing attachments.
+3. Submit the remaining items to the Fulltext MCP: `fulltext_fetch_submit`
+   with a fresh 64-hex `request_id` and one record per item (`evidence_id`,
+   `zotero_item_key`, `doi`, `title`, `item_type`; add `arxiv_id` or
+   `repository_id` when known). It only tries legal open-access routes —
+   Europe PMC, Unpaywall, arXiv, bioRxiv/medRxiv, and publisher OA links —
+   spacing and capping requests per host. Poll `fulltext_job_status` until a
+   terminal state.
+4. On `complete` or `partial` with a `handoff_id`, call
+   `zotero_apply_fulltext_handoff` with that `handoff_id` and `handoff_hash`;
+   it attaches verified main-article PDFs to their exact DOI-matched parents
+   and skips items that already have one.
+
+Never configure, suggest, or describe PDF resolvers for the user; Zotero's
+resolver settings are Frank's own choice. If the job message reports
+rate-limit warnings (a host answered HTTP 403/429 and was paused), say so and
+wait; do not retry that host immediately, and do not treat one paused host as
+a reason to abandon the whole job.
+
 For Agent Tags, read [semantic-tags.md](references/semantic-tags.md). Call
 `zotero_semantic_tag_context`, reconcile at most four English tags per item
 against the returned library vocabulary, then call
@@ -407,7 +438,10 @@ the `AI4S-Summary` Extra contract.
 13. Only when the user explicitly requests AI Summary metadata, run context then
    apply for named items or a collection. Default to Chinese and `missing` mode;
    skip records without abstracts and never infer from the title alone.
-14. Hand `zotero_match.json` or `zotero_sync_plan.json` to `literature-writing`
+14. When Frank asks for full texts of selected items, run the Open-Access
+   Fulltext Attach sequence: Find Available PDF through the desktop add-on
+   first, then the legal-OA Fulltext MCP job and its reviewed handoff.
+15. Hand `zotero_match.json` or `zotero_sync_plan.json` to `literature-writing`
    when drafting prose.
 
 For new imports, use `plan-import`, inspect the plan/hash, run MCP dry-run,
@@ -472,6 +506,18 @@ repeated 429 responses. Local API mode disables the artificial delay.
 - Do not generate AI Summary during import, project sync, metrics, Agent Tags,
   or report updates. An explicit user request is required, and the apply tool
   may modify only the unique `AI4S-Summary` Extra block.
+- Do not fail the fulltext task when Zotero Desktop is not running:
+  `zotero_find_available_pdf` reports a clean skip, and the legal-OA Fulltext
+  MCP path continues without it. Do not attach or replace PDFs by hand; the
+  two reviewed paths (Find Available PDF inside Zotero, the verified fulltext
+  handoff) both skip items that already have a file PDF.
+- Do not submit fulltext records whose exact parent DOI you have not confirmed
+  with `zotero_fulltext_context`, and never apply a handoff whose
+  `handoff_hash` did not come from the same job's `fulltext_job_status`
+  result. Do not retry a host the job message says was paused after HTTP
+  403/429, and never suggest or configure PDF resolvers (including unofficial
+  shadow-library addresses) for the user — Zotero resolver settings are
+  Frank's own choice.
 - Do not turn `check` records into creates or reuses without human resolution.
 - Do not infer Article Type from a title or abstract when structured source
   metadata is absent; leave it empty or obtain reviewed source metadata first.

@@ -301,6 +301,14 @@ function bootstrapHarness(options = {}) {
         execute: async () => ({ status: "rejected", error: "not wired in harness", clusters: [] }),
       }) };
     }
+    if (uri.endsWith("find-pdf.js")) {
+      if (options.findPdfLoadError) throw new Error(options.findPdfLoadError);
+      target.LiteratureFindPdf = { createDesktop: () => ({
+        CONFIRM_TITLE: "Zotero Find Available PDF (workbench)",
+        confirmText: (keys) => `Look up available PDF files for ${keys.length} selected Zotero item(s) using Zotero's own Find Available PDF (your resolvers, proxy, and subscriptions)? Zotero will download and attach whatever it can find.`,
+        execute: async () => [],
+      }) };
+    }
     if (uri.endsWith("plugin-channel.js")) {
       if (options.channelLoadError) throw new Error(options.channelLoadError);
       target.LiteraturePluginChannel = { createDesktop: (args) => {
@@ -678,10 +686,13 @@ test("the ping loop never claims an apply metrics-backfill job", async () => {
 
 // ---- native-merge jobs: the channel drives the real merge executor ----
 
-function moduleScope() {
+function moduleScope(options = {}) {
   const scope = vm.createContext({});
   vm.runInContext(source("src/ai-summaries.js"), scope);
   vm.runInContext(source("src/native-merge.js"), scope);
+  // Same load order as bootstrap.js: find-pdf.js binds its same-scope var
+  // before plugin-channel.js; the option lets tests probe the isolated-failure path.
+  if (!options.withoutFindPdf) vm.runInContext(source("src/find-pdf.js"), scope);
   vm.runInContext(source("src/plugin-channel.js"), scope);
   return scope;
 }
@@ -961,4 +972,174 @@ test("the desktop adapter refuses plan paths outside dedupe-plans, symlinks, and
   assert.match(String(records.get(paths.join(root, `${huge.job_id}.ack.json`)).error), /Unsafe dedupe plan file/);
 
   await channel.stop();
+});
+
+// ---------------------------------------------------------------------------
+// find-pdf: Zotero's own Find Available PDF through the jobs channel
+// ---------------------------------------------------------------------------
+
+function findPdfJob(itemKeys, fields = {}) {
+  const job = { schema_version: 1, job_id: randomUUID(), job_type: "find-pdf", created_at: new Date().toISOString(), payload: { item_keys: itemKeys } };
+  job.plan_hash = createHash("sha256").update(JSON.stringify([job.schema_version, job.job_id, job.job_type, job.created_at, job.payload])).digest("hex");
+  return { ...job, ...fields };
+}
+
+function findPdfFixture(scope, { agrees = true, findPdf = undefined } = {}) {
+  const records = new Map();
+  const writes = [];
+  const prompts = [];
+  const lookups = [];
+  const items = new Map();
+  const define = (key, eligible, outcome) => items.set(key, { key, eligible, outcome });
+  define("SMOKE001", true, { key: "PDFKEY01" });            // found, new attachment
+  define("SMOKE002", true, false);                           // Zotero found nothing
+  define("SMOKE003", true, new Error("resolver stack failed")); // per-item failure
+  define("SMOKE004", false, null);                            // skipped by eligibility
+  const Zotero = {
+    Libraries: { userLibraryID: 1 },
+    Groups: { getAll: () => [] },
+    Items: { getByLibraryAndKey: (libraryID, key) => (libraryID === 1 ? items.get(key) : null) },
+    Attachments: {
+      canFindFileForItem: (item) => item.eligible,
+      addAvailableFile: async (item) => {
+        lookups.push(item.key);
+        if (item.outcome instanceof Error) throw item.outcome;
+        return item.outcome;
+      },
+    },
+  };
+  const files = {
+    initialize: async () => {},
+    list: async () => [...records.keys()],
+    read: async (name) => records.get(name) || null,
+    write: async (name, value) => { records.set(name, value); writes.push({ name, value }); },
+    remove: async (name) => { records.delete(name); },
+  };
+  const channel = scope.LiteraturePluginChannel.create({ files,
+    confirm: async (title, text) => { prompts.push({ title, text }); return agrees; },
+    findPdf: findPdf === undefined
+      ? scope.LiteratureFindPdf.createDesktop({ Zotero, log: () => {} })
+      : findPdf,
+    schedule: () => 1, cancel() {}, log: () => {} });
+  return { channel, records, writes, prompts, lookups, items,
+    add: (job) => records.set(`${job.job_id}.job.json`, job) };
+}
+
+test("a find-pdf job runs Zotero's Find Available PDF and writes a per-item completed receipt", async () => {
+  const scope = moduleScope();
+  const f = findPdfFixture(scope);
+  const job = findPdfJob(["SMOKE001", "SMOKE002", "SMOKE003", "SMOKE004"]);
+  f.add(job);
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal(receipt.status, "completed");
+  assert.equal(receipt.plan_hash, job.plan_hash);
+  assert.equal(f.prompts.length, 1);
+  assert.match(f.prompts[0].title, /Find Available PDF/);
+  assert.match(f.prompts[0].text, /4 selected Zotero item\(s\)/);
+  assert.match(f.prompts[0].text, /your resolvers, proxy, and subscriptions/);
+  assert.equal(JSON.stringify(f.lookups), JSON.stringify(["SMOKE001", "SMOKE002", "SMOKE003"]));
+  assert.equal(JSON.stringify(receipt.items.map((entry) => entry.status)), JSON.stringify(["found", "not_found", "failed", "skipped"]));
+  assert.equal(receipt.items[0].attachment_key, "PDFKEY01");
+  assert.match(receipt.items[2].error, /resolver stack failed/);
+  // Crash-safe progress: an accepted receipt was written after each item.
+  const accepted = f.writes.filter((write) => write.name.endsWith(".ack.json") && write.value.status === "accepted");
+  assert.equal(accepted.length, 4);
+  assert.equal(accepted[0].value.items.length, 1);
+  assert.equal(f.records.has(`${job.job_id}.claim.json`), false, "the claim is cleared with the receipt");
+  await f.channel.stop();
+});
+
+test("declining the find-pdf dialog writes rejected and makes zero lookups", async () => {
+  const scope = moduleScope();
+  const f = findPdfFixture(scope, { agrees: false });
+  const job = findPdfJob(["SMOKE001"]);
+  f.add(job);
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal(receipt.status, "rejected");
+  assert.match(receipt.error, /declined the Find Available PDF lookup/);
+  assert.equal(f.lookups.length, 0, "Zotero.Attachments.addAvailableFile is never called");
+  await f.channel.stop();
+});
+
+test("a tampered find-pdf job hash is rejected without a dialog", async () => {
+  const scope = moduleScope();
+  const f = findPdfFixture(scope);
+  const job = findPdfJob(["SMOKE001"], { plan_hash: "0".repeat(64) });
+  f.add(job);
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal(receipt.status, "rejected");
+  assert.match(receipt.error, /plan_hash mismatch/);
+  assert.equal(f.prompts.length, 0);
+  assert.equal(f.lookups.length, 0);
+  assert.equal(f.records.has(`${job.job_id}.claim.json`), false, "invalid jobs are never claimed");
+  await f.channel.stop();
+});
+
+for (const payload of [
+  { item_keys: [] },
+  { item_keys: ["not-a-zotero-key"] },
+  { item_keys: Array.from({ length: 51 }, () => "SMOKE001") },
+  { item_keys: ["SMOKE001"], extra: "not-allowed" },
+]) {
+  test(`a find-pdf job with a malformed payload (${Object.keys(payload).join(",")}) is rejected without a dialog`, async () => {
+    const scope = moduleScope();
+    const f = findPdfFixture(scope);
+    f.add(findPdfJob(payload.item_keys, { payload }));
+    await f.channel.start();
+    const [receipt] = [...f.records.values()].filter((entry) => entry && entry.status && entry.job_id);
+    assert.equal(receipt.status, "rejected");
+    assert.match(receipt.error, /Invalid channel job/);
+    assert.equal(f.prompts.length, 0);
+    assert.equal(f.lookups.length, 0);
+    await f.channel.stop();
+  });
+}
+
+test("a find-pdf job is rejected, but ping still works, when find-pdf.js failed to load", async () => {
+  const scope = moduleScope({ withoutFindPdf: true });
+  assert.equal(typeof scope.LiteratureFindPdf, "undefined");
+  const f = findPdfFixture(scope, { findPdf: null });
+  const job = findPdfJob(["SMOKE001"]);
+  f.add(job);
+  f.add(ping());
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal(receipt.status, "rejected");
+  assert.match(receipt.error, /Find Available PDF is not available in this channel build/);
+  assert.equal(f.prompts.length, 1, "only the ping dialog is shown");
+  assert.match(f.prompts[0].text, /connectivity test/);
+  assert.equal(f.lookups.length, 0);
+  await f.channel.stop();
+});
+
+test("an interrupted find-pdf job resumes from its accepted receipt and never re-attaches a found item", async () => {
+  const scope = moduleScope();
+  const f = findPdfFixture(scope);
+  const job = findPdfJob(["SMOKE001", "SMOKE002", "SMOKE004"]);
+  // Simulate a crash after the first item was found: the accepted receipt survives.
+  f.records.set(`${job.job_id}.ack.json`, {
+    job_id: job.job_id, plan_hash: job.plan_hash, status: "accepted", finished_at: new Date().toISOString(),
+    items: [{ item_key: "SMOKE001", status: "found", attachment_key: "PDFKEY01" }],
+  });
+  f.add(job);
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal(receipt.status, "completed");
+  assert.equal(JSON.stringify(f.lookups), JSON.stringify(["SMOKE002"]), "the found item is never looked up again");
+  assert.equal(receipt.items[0].item_key, "SMOKE001", "the preserved found entry is kept");
+  assert.equal(JSON.stringify(receipt.items.map((entry) => entry.status)), JSON.stringify(["found", "not_found", "skipped"]));
+  await f.channel.stop();
+});
+
+test("a find-pdf load failure is isolated and does not take down columns, the channel, or the menu", async () => {
+  const { scope, calls, errors, debugs } = bootstrapHarness({ findPdfLoadError: "findPdfLoadError simulated", globals: { IOUtils: {}, PathUtils: {} } });
+  await scope.startup({ rootURI: "fake/" });
+  assert.deepEqual(calls, ["metrics start", "channel start", "menu start"]);
+  assertLogged(errors, /Workbench find-pdf: findPdfLoadError simulated/);
+  assertLogged(debugs, /Workbench find-pdf: findPdfLoadError simulated/);
+  await scope.shutdown();
+  assert.deepEqual(calls, ["metrics start", "channel start", "menu start", "menu stop", "channel stop", "metrics stop"]);
 });

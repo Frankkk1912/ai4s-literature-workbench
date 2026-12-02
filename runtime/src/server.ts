@@ -45,6 +45,7 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'zotero_get_item',
   'zotero_get_fulltext',
   'zotero_fulltext_context',
+  'zotero_find_available_pdf',
   'zotero_list_collections',
   'zotero_apply_fulltext_handoff',
   'zotero_apply_import_plan',

@@ -43,6 +43,7 @@ const expected = [
   'zotero_apply_semantic_tags',
   'zotero_backfill_metrics',
   'zotero_cleanup_auto_tags',
+  'zotero_find_available_pdf',
   'zotero_find_duplicates',
   'zotero_fulltext_context',
   'zotero_get_fulltext',
