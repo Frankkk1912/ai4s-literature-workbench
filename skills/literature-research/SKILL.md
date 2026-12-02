@@ -146,13 +146,28 @@ If OpenAlex answers HTTP 429 or fails, `review` prints a warning, keeps the
 PubMed results, and records the skip under `source_routing.degraded` in
 `search_plan.json`; tell the user the run is PubMed-only instead of re-running.
 
+Re-running `review` in the same `--output` directory (or passing `--baseline
+ranked_all.json`) compares the new results with the previous run. Unchanged
+papers keep their citation and journal enrichment and are not sent back to
+those APIs; `incremental_delta.json` and `ranked_changed.json` list only added
+or updated records — use `ranked_changed.json` as `--evidence` for a follow-up
+import. `report.md` includes an Incremental section.
+
+By default `review` also checks every DOI and PMID against PubMed, the NCBI
+ID Converter, and Crossref. The result is stored on each record as `identity`
+(verified / partial / mismatch / not_found / unchecked). Mismatches are kept,
+flagged, and ranked lower; they are not deleted. Use `--no-verify` to skip, or
+`verify-identities --ranked-json ranked_all.json` to run the check later.
+`relevance_score` (0–1, phrase / token-boundary matches only) is recorded
+alongside the existing additive `score` and used as a tie-break.
+
 ## Default Workflow
 
 1. Clarify only ambiguity that changes the biological target or inclusion
    criteria. Otherwise proceed without a planning-only loop.
 2. Run `review` with explicit `--limit`, `--top-n`, and output directory.
    PubMed and OpenAlex both run unless the user asks for `--no-openalex`.
-3. Keep the four script-produced canonical artifacts. Journal metrics are matched by default
+3. Keep the four script-produced canonical artifacts, plus `incremental_delta.json` / `ranked_changed.json` when this is a repeated run. Journal metrics are matched by default
    from the bundled reviewed table; use `--journal-metrics` only for an audited
    override, or `--no-journal-metrics` to opt out.
 4. Do not create raw copies, renamed result
