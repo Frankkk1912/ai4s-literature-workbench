@@ -7,6 +7,8 @@ All notable changes to Zoteus are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- `setup_status` now pings the v0.3 plugin jobs channel to confirm the Zotero Desktop add-on is loaded and to report its manifest version, falling back to the previous config-file readout when the ping times out or the add-on is absent. Ping receipts may carry a semver-validated `addon_version` (ping jobs only).
+- `zotero_lookup_identifiers`: a read-only batch (up to 50) exact DOI/PMID presence check against the default library (bare, `doi:`-prefixed, or doi.org URLs; PMIDs bare or `pmid:`-prefixed). Reports the matching item key, title, and itemType, or not found. Use it instead of repeated keyword `zotero_search_items` queries.
 - `zotero_find_available_pdf`: runs Zotero Desktop's own Find Available PDF on
   selected parent item keys through the plugin jobs channel. The add-on's new
   `find-pdf` job type carries only up to 50 exact item keys (hash-pinned, like
