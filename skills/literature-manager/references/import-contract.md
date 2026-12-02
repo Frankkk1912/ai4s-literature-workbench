@@ -45,7 +45,12 @@ never written.
 
 - `--priority-recommendations` accepts the compact report-stage sidecar from
   `literature-research` and verifies schema, project scope, stable evidence IDs,
-  review depth, levels, and lower-kebab-case reason codes.
+  review depth, levels, and lower-kebab-case reason codes. New sidecars must
+  key recommendations by canonical stable evidence IDs; older hand-written
+  keys (bare DOI, DOI URL, `pmid:`, bare PMID) resolve onto the DOI-first
+  canonical ID, matching the report renderer and the TypeScript project sync.
+  Keys matching no record, more than one record, or two different levels for
+  one record are errors, never a silent Priority 1.
 - Selected evidence defaults to `AI4S:Priority:1`; only Priority 2/3 overrides
   are listed in the sidecar.
 - The sidecar SHA-256 and each action recommendation are included in the

@@ -10,6 +10,17 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- `recommend-priority` proposes which papers to read first: it reads
+  `ranked_all.json`, applies a transparent, deterministic heuristic (high
+  phrase-level `relevance_score` plus a strong additive `score` → Priority 3
+  for a small top slice; the next slice → Priority 2; identity `mismatch`
+  never reaches Priority 3; compact caps of 5 and 10), and writes a valid
+  `priority_recommendations.json` draft keyed by canonical stable evidence
+  IDs. The default `review` command now writes the same draft sidecar
+  automatically (off-switch: `--no-priority-recommendations`; an existing
+  hand-edited sidecar is preserved), so a fresh run no longer leaves the
+  report's Priority column stuck at 1. The draft is meant to be edited, not
+  treated as a final judgment.
 - Open-access fulltext attach, wired end to end. The Zotero Desktop add-on
   gains a tightly-schema'd `find-pdf` plugin job that runs Zotero's own
   Find Available PDF (`Zotero.Attachments.addAvailableFile`, the user's
@@ -37,7 +48,6 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
   (Find Available PDF through the add-on first, then `fulltext_fetch_submit`,
   `fulltext_job_status`, and `zotero_apply_fulltext_handoff`), including the
   never-suggest-resolvers rule.
-
 - Repeated `review` runs are incremental: the previous `ranked_all.json` in the
   output directory (or `--baseline`) is compared by stable evidence ID.
   Unchanged records keep citation and journal enrichment; added and updated
@@ -56,6 +66,14 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Fixed
 
+- `literature-manager --priority-recommendations` now resolves alias keys
+  (bare DOI, DOI URL, `pmid:`, bare PMID) onto the DOI-first canonical stable
+  evidence ID before applying `AI4S:Priority:*` tags, closing the remaining
+  gap from the priority-recommendation ID mismatch ticket: the report
+  renderer and the TypeScript project sync already accepted aliases, but the
+  Python import path rejected them with `unknown evidence ID`. Alias keys
+  matching no record, more than one record, or two different levels for one
+  record are still errors, never a silent Priority 1.
 - Import plans with mixed-case tags (for example `JCR:Q1` next to
   `import-run:...`) no longer fail the dry run with a hash mismatch: the
   runtime and the Python `plan-import` helper now both order strings by code
