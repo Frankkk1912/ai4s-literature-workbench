@@ -54,6 +54,8 @@ import reviewCorpusBuild from './review-corpus-build.js';
 import reviewPassages from './review-passages.js';
 import { reviewEvidenceAdd, reviewEvidenceList } from './review-evidence.js';
 import { reviewExport, reviewVerifyDraft } from './review-draft.js';
+import { reviewOutlineCheck } from './review-outline-check.js';
+import { zoteroApplyReviewNotes } from './apply-review-notes.js';
 
 export const tools: ToolDefinition[] = [
   // First-run setup
@@ -120,6 +122,8 @@ export const tools: ToolDefinition[] = [
   reviewPassages,
   reviewEvidenceAdd,
   reviewEvidenceList,
+  reviewOutlineCheck,
   reviewVerifyDraft,
   reviewExport,
+  zoteroApplyReviewNotes,
 ];

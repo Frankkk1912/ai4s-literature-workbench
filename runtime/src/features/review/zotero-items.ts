@@ -79,7 +79,7 @@ export async function listAttachmentAnnotations(
     text?: string;
     comment?: string;
     page_label?: string;
-    position?: string;
+    position?: unknown;
   }>();
   for await (const child of zoteroPages((page) => router.getItemChildren(key, {
     library, itemType: 'annotation', ...page,
@@ -93,7 +93,7 @@ export async function listAttachmentAnnotations(
       text: field(data.annotationText),
       comment: field(data.annotationComment),
       page_label: field(data.annotationPageLabel),
-      position: field(data.annotationPosition),
+      position: data.annotationPosition,
     });
   }
   return [...annotations.values()];

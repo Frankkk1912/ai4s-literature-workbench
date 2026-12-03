@@ -65,8 +65,10 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'review_passages',
   'review_evidence_add',
   'review_evidence_list',
+  'review_outline_check',
   'review_verify_draft',
   'review_export',
+  'zotero_apply_review_notes',
 ]);
 
 /**
@@ -81,9 +83,14 @@ const LOCAL_ONLY_TOOLS = new Set([
   'review_passages',
   'review_evidence_add',
   'review_evidence_list',
+  'review_outline_check',
   'review_verify_draft',
   'review_export',
 ]);
+
+function isLocalOnlyTool(name: string): boolean {
+  return LOCAL_ONLY_TOOLS.has(name) || name === 'zotero_apply_review_notes';
+}
 
 export function selectActiveTools(config: ZoteusConfig): ToolDefinition[] {
   const profiled = (config.toolProfile === 'workbench'
@@ -91,7 +98,7 @@ export function selectActiveTools(config: ZoteusConfig): ToolDefinition[] {
     : tools
   // A remote (OAuth) deployment deliberately has no local setup page or helper download: its
   // callers are on another machine, so those tools are not offered there.
-  ).filter((tool) => !(config.oauth.enabled && LOCAL_ONLY_TOOLS.has(tool.name)));
+  ).filter((tool) => !(config.oauth.enabled && isLocalOnlyTool(tool.name)));
   return config.readOnly
     ? profiled.filter((t) => t.annotations?.readOnlyHint === true || t.name === 'zotero_index' || LOCAL_ONLY_TOOLS.has(t.name))
     : profiled;
@@ -107,7 +114,7 @@ export function listHiddenTools(config: ZoteusConfig): HiddenToolInfo[] {
     let reason: HiddenToolReason = 'read_only';
     if (config.toolProfile === 'workbench' && !WORKBENCH_TOOL_NAMES.has(tool.name)) {
       reason = 'workbench_profile';
-    } else if (config.oauth.enabled && LOCAL_ONLY_TOOLS.has(tool.name)) {
+    } else if (config.oauth.enabled && isLocalOnlyTool(tool.name)) {
       reason = 'remote_deployment';
     }
     hidden.push({ name: tool.name, reason });

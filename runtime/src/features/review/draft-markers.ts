@@ -55,7 +55,7 @@ function linePositions(draft: string) {
 }
 
 // Ignore Markdown code examples while preserving source offsets for diagnostics.
-function maskCode(draft: string): string {
+export function maskCode(draft: string): string {
   let fence: string | undefined;
   return draft.split(/(\r\n?|\n)/u).map((line, index) => {
     if (index % 2) return line;

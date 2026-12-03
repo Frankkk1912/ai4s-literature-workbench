@@ -84,4 +84,48 @@ describe('review draft verification', () => {
     expect(altered.issues.find(({ code }) => code === 'number_mismatch')?.message).toMatch(/OR was 0\.75.*p > 0\.05/);
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
+
+  it('applies partial batches, preserves earlier decisions and reports severity and pending counts', async () => {
+    const draft = [
+      'A calibration result was recorded [@EC-ITEMA-0001].',
+      'A plateau was recorded [@EC-ITEMA-0002].',
+      'The device recorded the result [@EC-ITEMB-0001].',
+    ].join('\n\n');
+    const skeleton = (await verifyReviewDraft(directory, draft)).semantic_skeleton;
+    const verdictFor = (index: number, verdict: 'supported' | 'partial' | 'unsupported') => {
+      const { id, sentence_sha256, quotes_sha256 } = skeleton[index]!;
+      return { id, sentence_sha256, quotes_sha256, verdict, rationale: `Rationale for item ${index + 1}.` };
+    };
+    const partial = await verifyReviewDraft(directory, draft, false, [verdictFor(1, 'partial')]);
+    expect(partial).toMatchObject({ ok: true, summary: { errors: 0, warnings: 1, semantic: { partial: 1, pending: 2 } } });
+    const completed = await verifyReviewDraft(directory, draft, false, [verdictFor(0, 'supported'), verdictFor(2, 'unsupported')]);
+    expect(completed).toMatchObject({ ok: false, summary: {
+      errors: 1, warnings: 1, semantic: { supported: 1, partial: 1, unsupported: 1, pending: 0 },
+    } });
+    expect(completed.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ line: 3, severity: 'warning', code: 'semantic_partial', message: 'Rationale for item 2.' }),
+      expect.objectContaining({ line: 5, severity: 'error', code: 'semantic_unsupported', message: 'Rationale for item 3.' }),
+    ]));
+    const before = await readFile(completed.report_path!, 'utf8');
+    for (const invalid of [
+      { id: 'S-99-1' }, { verdict: 'guess' }, { sentence_sha256: textHash('wrong sentence') },
+      { quotes_sha256: textHash('old quotes') }, { rationale: '   ' },
+    ]) {
+      await expect(verifyReviewDraft(directory, draft, false, [
+        verdictFor(0, 'partial'), { ...verdictFor(2, 'unsupported'), ...invalid } as ReturnType<typeof verdictFor>,
+      ])).rejects.toThrow();
+      expect(await readFile(completed.report_path!, 'utf8')).toBe(before);
+    }
+    await expect(verifyReviewDraft(directory, draft, false, [verdictFor(0, 'partial'), verdictFor(0, 'supported')]))
+      .rejects.toThrow('Duplicate semantic verdict ID');
+    expect(await readFile(completed.report_path!, 'utf8')).toBe(before);
+    expect((await verifyReviewDraft(directory, draft, true)).semantic_skeleton).toEqual(completed.semantic_skeleton);
+
+    const corpus = await loadReviewCorpus(directory);
+    corpus.entries.find((entry) => entry.item_key === 'ITEMB')!.content_sha256 = textHash('replaced attachment');
+    await writeReviewFile(join(directory, 'corpus.json'), JSON.stringify(corpus));
+    expect((await verifyReviewDraft(directory, draft)).summary.semantic).toMatchObject({ pending: 1, unsupported: 0 });
+    await expect(verifyReviewDraft(directory, draft, false, [verdictFor(2, 'unsupported')])).rejects.toThrow('quotes hash');
+    expect((await verifyReviewDraft(directory, draft.replace('device', 'chamber'))).summary.semantic.pending).toBe(3);
+  });
 });

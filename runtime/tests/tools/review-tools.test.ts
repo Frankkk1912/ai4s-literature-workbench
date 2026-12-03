@@ -24,10 +24,12 @@ describe('review tool handlers', () => {
     ['review_project_init', { ...init, slug: '../escape' }],
     ['review_corpus_build', { slug, zotero_data_dir: './relative' }],
     ['review_passages', { slug, query: 'test', limit: 31 }],
+    ['review_outline_check', { slug, outline_file: '../outline.json' }],
     ['review_evidence_add', { slug, cards: [] }],
     ['review_evidence_list', { slug, support_tier: 'search_record' }],
     ['review_verify_draft', { project_dir: './relative', draft_text: '# Draft' }],
     ['review_export', { slug, draft_text: '# Draft', format: 'pdf' }],
+    ['zotero_apply_review_notes', { slug, dry_run: false, confirm_plan_hash: 'wrong' }],
   ])('validates input for %s', async (name, args) => {
     await expect(call(name, args, reviewMock(dataDir).ctx)).rejects.toBeInstanceOf(z.ZodError);
   });
@@ -40,6 +42,10 @@ describe('review tool handlers', () => {
       .rejects.toThrow('managed review project directory');
     await expect(call('review_export', { draft_text: 'Text', format: 'docx' }, ctx))
       .rejects.toThrow('either slug or project_dir');
+    await expect(call('review_passages', { slug }, ctx)).rejects.toThrow('Provide query');
+    await expect(call('review_outline_check', { slug, outline_text: '# Heading', outline_file: 'outline.json' }, ctx))
+      .rejects.toThrow('either outline_text or outline_file');
+    await expect(call('zotero_apply_review_notes', { slug, dry_run: false }, ctx)).rejects.toThrow('confirm_plan_hash');
   });
 
   it('initializes idempotently with citation defaults and handles conflicting project settings', async () => {
@@ -80,6 +86,18 @@ describe('review tool handlers', () => {
     expect(listed.structuredContent).toMatchObject({ total: 1, cards: [{ card_id: 'EC-ENITEM01-0001', quote: cards.quote }], format: 'csv' });
 
     const directory = reviewDirectory(dataDir, mock.library, slug);
+    await writeFile(join(directory, 'outline.json'), JSON.stringify({ sections: [{
+      title: 'Calibration', claims: [
+        { claim_id: 'C1', text: 'A plateau occurred.', card_ids: ['EC-ENITEM01-0001'] },
+        { claim_id: 'C2', text: ' ', card_ids: ['EC-ENITEM01-0002'] },
+      ],
+    }, { title: 'Discussion', claims: [] }] }));
+    const outline = await call('review_outline_check', { slug }, mock.ctx);
+    expect(outline.structuredContent).toMatchObject({ ok: false, format: 'json', summary: { by_code: {
+      empty_claim: 1, unknown_card: 1, unsupported_claim: 1, unsupported_section: 1, single_source: 1,
+    } } });
+    expect(outline.content[0]?.text).toContain('Calibration / C2');
+
     const draft = 'The chamber recorded a plateau [@EC-ENITEM01-0001, p. 1187].';
     const audit = await call('review_verify_draft', { slug, draft_text: draft }, mock.ctx);
     expect(audit.structuredContent).toMatchObject({ ok: true, summary: { errors: 0, marker_count: 1 } });
@@ -89,6 +107,12 @@ describe('review tool handlers', () => {
     await writeFile(join(directory, 'manuscript.md'), draft);
     const saved = await call('review_verify_draft', { project_dir: directory, draft_file: 'manuscript.md', write_report: true }, mock.ctx);
     expect(saved.structuredContent).toMatchObject({ ok: true, report_path: join(directory, 'verification.json') });
+    const [{ id, sentence_sha256, quotes_sha256 }] = saved.structuredContent!.semantic_skeleton as Array<Record<string, string>>;
+    const semantic = await call('review_verify_draft', {
+      slug, draft_text: draft,
+      apply_semantic: [{ id, sentence_sha256, quotes_sha256, verdict: 'supported', rationale: 'The quote states the plateau directly.' }],
+    }, mock.ctx);
+    expect(semantic.structuredContent).toMatchObject({ summary: { semantic: { supported: 1, pending: 0 } } });
     mock.items.get('ENITEM01').csljson = JSON.stringify([{ type: 'article-journal', title: 'Calibration study' }]);
     const exported = await call('review_export', { project_dir: directory, draft_file: 'manuscript.md', format: 'markdown' }, mock.ctx);
     expect(exported.structuredContent).toMatchObject({
@@ -99,5 +123,74 @@ describe('review tool handlers', () => {
     await call('review_project_init', { ...init, question: 'Different question', overwrite: true }, mock.ctx);
     await expect(call('review_passages', { slug, query: 'silver plateau' }, mock.ctx)).rejects.toThrow('settings changed');
     expect((await call('review_evidence_list', { slug }, mock.ctx)).structuredContent?.total).toBe(1);
+  });
+
+  it('checks nested Markdown sections, card support and corpus coverage with line numbers', async () => {
+    const mock = reviewMock(dataDir);
+    const quote = 'The calibration recorded a plateau in the simulated field.';
+    mock.items.set('A', article('A', { abstractNote: quote }));
+    mock.items.set('B', article('B'));
+    mock.items.set('C', article('C'));
+    await call('review_project_init', { ...init, scope: { item_keys: ['A', 'B', 'C'] } }, mock.ctx);
+    await call('review_corpus_build', { slug }, mock.ctx);
+    await call('review_evidence_add', { slug, cards: { item_key: 'A', quote, claim: 'A plateau occurred.', claim_type: 'finding' } }, mock.ctx);
+    const markdown = [
+      '# Review', '## Findings', '- A plateau occurred',
+      '  [@EC-A-0001] [@item:B].', '## Gaps', '- [@item:Z]',
+      '- A bare source is listed [@item:B].', '```', '- Ignore [@item:C]', '```',
+    ].join('\n');
+    const directory = reviewDirectory(dataDir, mock.library, slug);
+    await writeFile(join(directory, 'outline.md'), markdown);
+    const result = await call('review_outline_check', { slug, outline_file: 'outline.md' }, mock.ctx);
+    expect(result.structuredContent).toMatchObject({
+      ok: false, format: 'markdown', uncited_item_keys: ['C'],
+      summary: { section_count: 3, supported_claims: 1, cited_items: 2, by_code: {
+        empty_claim: 1, unknown_item: 1, abstract_only_support: 1, single_source: 1, unsupported_section: 1,
+      } },
+      issues: expect.arrayContaining([expect.objectContaining({ code: 'unknown_item', line: 6, section: 'Gaps' })]),
+    });
+    expect((await call('review_outline_check', {
+      slug, outline_text: '# Findings\n- A plateau occurred [@EC-A-0001].',
+    }, mock.ctx)).structuredContent).toMatchObject({ ok: true });
+  });
+
+  it('lists Zotero highlights as paginated candidates and still requires a verbatim corpus hit', async () => {
+    const mock = reviewMock(dataDir);
+    const quote = gold['en-single-column.pdf'].quotes[0]!.quote;
+    mock.items.set('ENITEM01', article('ENITEM01'));
+    mock.children.set('ENITEM01', [pdf('ENFILE01', {}, 1000), pdf('ENFILE02')]);
+    mock.pdfFiles.set('ENFILE01', await readFile(fixture('en-single-column.pdf')));
+    const annotation = (key: string, parentItem: string, data: Record<string, unknown> = {}) => ({
+      key, data: { itemType: 'annotation', annotationType: 'highlight', parentItem, annotationText: quote, ...data },
+    });
+    mock.children.set('ENFILE01', [
+      annotation('AN1', 'ENFILE01', { annotationPosition: '{"pageIndex":0}', annotationPageLabel: '1187' }),
+      annotation('AN2', 'ENFILE01', { annotationType: 'note' }),
+      annotation('AN3', 'ENFILE01', { deleted: true }),
+      annotation('AN4', 'OTHER', {}),
+      annotation('AN5', 'ENFILE01', { annotationText: 'This highlighted wording does not occur anywhere in the PDF.' }),
+    ]);
+    mock.children.set('ENFILE02', [annotation('AN6', 'ENFILE02', { annotationPosition: { pageIndex: 4 } })]);
+    await call('review_project_init', init, mock.ctx);
+    await call('review_corpus_build', { slug }, mock.ctx);
+    const highlights = await call('review_passages', { slug, source: 'annotations', limit: 1 }, mock.ctx);
+    expect(highlights.structuredContent).toMatchObject({
+      total: 3, candidates: [{ annotation_key: 'AN1', quote, page: 1, page_label: '1187', corpus_source: true }],
+    });
+    const alternate = await call('review_passages', { slug, source: 'annotations', offset: 1, query: quote }, mock.ctx);
+    expect(alternate.structuredContent).toMatchObject({
+      total: 2, candidates: [{ annotation_key: 'AN6', page: 5, page_label: null, corpus_source: false }],
+    });
+    const candidate = { item_key: 'ENITEM01', attachment_key: 'ENFILE01', claim: 'A plateau occurred.', claim_type: 'finding' };
+    const add = await call('review_evidence_add', { slug, cards: [
+      { ...candidate, quote },
+      { ...candidate, quote: 'This highlighted wording does not occur anywhere in the PDF.' },
+      { ...candidate, quote, attachment_key: 'ENFILE02' },
+    ] }, mock.ctx);
+    expect(add.structuredContent).toMatchObject({ results: [
+      { status: 'accepted', page_label: '1187' },
+      { status: 'rejected', reason: 'quote_not_found' },
+      { status: 'rejected', reason: 'attachment_does_not_match_corpus_source' },
+    ] });
   });
 });
