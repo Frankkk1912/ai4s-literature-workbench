@@ -82,11 +82,16 @@ If the user asks for writing before evidence exists, route to
    citation-order tasks. Create `references_to_check.md` only when this
    inventory is non-empty; otherwise record no extra audit artifact.
 7. For DOCX output, hand the final Markdown to a document skill and verify
-   rendered layout.
+   rendered layout. When the draft is a traceable review from a Zotero
+   collection, use `review_verify_draft` and then `review_export` instead of a
+   generic document skill; see `references/draft-markers-and-export.md`.
 
 Read `references/writing-contract.md` for input/output and quality-gate rules.
 Read `references/citation-policy.md` when citation placeholders, reference
 tables, or final citation ordering matter.
+Read `references/draft-markers-and-export.md` for `[@EC-…]` markers, draft
+audit, and Vancouver / GB/T 7714-2015 / APA 7 Markdown or live-Zotero Word
+export.
 
 ## Writing Modes
 - Review section: synthesize themes across ranked evidence and mark conflicts.
@@ -97,6 +102,9 @@ tables, or final citation ordering matter.
   direct support from speculation.
 - Bilingual report prose: write rigorous English/Chinese sections while
   preserving scientific terminology and evidence traceability.
+- Traceable review from a Zotero collection: write with `[@EC-…]` / `[@item:…]`
+  markers against a local review project, run `review_verify_draft`, then
+  `review_export` to Markdown or a Word file with live Zotero citations.
 
 ## Common Mistakes
 - Do not write a literature narrative from Zotero titles alone.
@@ -110,3 +118,5 @@ tables, or final citation ordering matter.
 - Do not cite or reason from `AI4S-Summary` alone. It is a one-sentence
   title-and-abstract navigation aid, not a replacement for the abstract or full
   text.
+- Do not invent evidence-card or item keys, and do not export a collection
+  review until `review_verify_draft` reports no errors.

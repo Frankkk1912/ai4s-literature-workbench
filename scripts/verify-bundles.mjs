@@ -9,7 +9,7 @@
 // instead of copying them from this repository (scripts/verify-release.mjs does this).
 //
 // Checks, in order (each prints PASS or FAIL, and the child process's stderr on FAIL):
-//   1. runtime bundle over stdio lists exactly the 31 workbench tools (28 plus the three
+//   1. runtime bundle over stdio lists exactly the 33 workbench tools (30 plus the three
 //      setup tools, setup_status, open_setup and install_search_helper)
 //   2. runtime bundle with --http serves the onboarding page (GET /admin/onboarding)
 //   3. setup_status answers in plain words and returns no key; open_setup starts a page that
@@ -38,8 +38,10 @@ const EXPECTED_RUNTIME_TOOLS = [
   'review_corpus_build',
   'review_evidence_add',
   'review_evidence_list',
+  'review_export',
   'review_passages',
   'review_project_init',
+  'review_verify_draft',
   'setup_status',
   'zotero_ai_summary_context',
   'zotero_apply_ai_summaries',
@@ -401,7 +403,7 @@ try {
   const runtimeEntry = join(pluginDir, 'runtime', 'bundle', 'index.mjs');
   const fulltextEntry = join(pluginDir, 'fulltext-runtime', 'bundle', 'index.mjs');
 
-  await check('runtime bundle starts over stdio and lists its 31 workbench tools', () =>
+  await check('runtime bundle starts over stdio and lists its 33 workbench tools', () =>
     withStdioClient(driver, 'runtime bundle', runtimeEntry,
       cleanEnv({ LITERATURE_ZOTERO_MCP_TOOL_PROFILE: 'workbench', ZOTEUS_LOCAL: 'off', ZOTEUS_EMBEDDINGS: 'off' }),
       async (client) => {

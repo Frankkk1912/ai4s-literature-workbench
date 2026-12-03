@@ -56,7 +56,7 @@ describe('read-only mode tool set', () => {
 describe('workbench tool profile', () => {
   const config = { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } } as any;
 
-  it('exposes the three setup tools and only the twenty-eight workflow-facing tools', () => {
+  it('exposes the three setup tools and only the thirty workflow-facing tools', () => {
     expect(selectActiveTools(config).map((tool) => tool.name)).toEqual([
       'setup_status',
       'open_setup',
@@ -89,6 +89,8 @@ describe('workbench tool profile', () => {
       'review_passages',
       'review_evidence_add',
       'review_evidence_list',
+      'review_verify_draft',
+      'review_export',
     ]);
   });
 
@@ -124,10 +126,10 @@ describe('workbench tool profile', () => {
     expect(names).toContain('setup_status');
     expect(names).toContain('open_setup');
     expect(names).toContain('install_search_helper');
-    for (const tool of ['review_project_init', 'review_corpus_build', 'review_passages', 'review_evidence_add', 'review_evidence_list']) {
+    for (const tool of ['review_project_init', 'review_corpus_build', 'review_passages', 'review_evidence_add', 'review_evidence_list', 'review_verify_draft', 'review_export']) {
       expect(names).toContain(tool);
     }
-    expect(names).toHaveLength(18);
+    expect(names).toHaveLength(20);
   });
 });
 

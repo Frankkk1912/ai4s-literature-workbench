@@ -25,7 +25,7 @@ export async function readReviewFile(path: string): Promise<string | undefined> 
   }
 }
 
-export async function writeReviewFile(path: string, content: string): Promise<void> {
+export async function writeReviewFile(path: string, content: string | Uint8Array): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {

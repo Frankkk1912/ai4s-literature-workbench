@@ -1,0 +1,87 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildReviewCorpus, loadReviewCorpus } from '../../../src/features/review/corpus.js';
+import { addReviewEvidence } from '../../../src/features/review/evidence-store.js';
+import { textHash, writeReviewFile } from '../../../src/features/review/project.js';
+import { verifyReviewDraft } from '../../../src/features/review/verify.js';
+import { article, fixture, gold, itemsScope, pdf, reviewMock } from './helpers.js';
+
+const timing = gold['en-single-column.pdf'].quotes[2]!.quote;
+const plateau = gold['en-single-column.pdf'].quotes[0]!.quote;
+const statistics = 'Recorded HR was 0.75 (95% CI 0.60–0.92), with p < 0.05. 记录显示，计数降低了12%。';
+const abstract = 'The separate chamber replicated the simulated calibration result.';
+let dataDir: string;
+let directory: string;
+
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), 'ai4s-review-audit-'));
+  const mock = reviewMock(dataDir);
+  mock.items.set('ITEMA', article('ITEMA'));
+  mock.children.set('ITEMA', [pdf('PDFA')]);
+  mock.pdfFiles.set('PDFA', await readFile(fixture('en-single-column.pdf')));
+  mock.items.set('ITEMB', article('ITEMB'));
+  mock.children.set('ITEMB', [pdf('PDFB')]);
+  mock.cloudText.set('PDFB', { content: statistics });
+  mock.items.set('ITEMC', article('ITEMC', { abstractNote: abstract }));
+  directory = await mock.init(itemsScope(['ITEMA', 'ITEMB', 'ITEMC']));
+  await buildReviewCorpus(directory, mock.ctx);
+  const add = (item_key: string, quote: string) => ({ item_key, quote, claim: quote, claim_type: 'finding' as const });
+  const { results } = await addReviewEvidence(directory, [
+    add('ITEMA', timing), add('ITEMA', plateau), add('ITEMB', statistics), add('ITEMC', abstract),
+  ]);
+  expect(results.map((result) => result.status)).toEqual(['accepted', 'accepted', 'accepted', 'accepted']);
+});
+afterEach(async () => { await rm(dataDir, { recursive: true, force: true }); });
+
+describe('review draft verification', () => {
+  it('reports distinct citation, source, number and support errors with sentence locations', async () => {
+    const corpus = await loadReviewCorpus(directory);
+    corpus.entries.find((entry) => entry.item_key === 'ITEMB')!.content_sha256 = textHash('replaced attachment');
+    await writeReviewFile(join(directory, 'corpus.json'), JSON.stringify(corpus));
+    const draft = [
+      'A plateau occurred [@EC-X].',
+      'A plateau occurred [@EC-ITEMA-9999].',
+      'A plateau occurred [@item:ITEMZ].',
+      'The delay was 3–7 minutes [@EC-ITEMA-0002].', // A real card for a different claim
+      'The delay was 8 minutes [@EC-ITEMA-0001, p. 999].',
+      'The delay was 9 minutes.',
+      '与上一组相比，计数降低。',
+      'A separate chamber replicated the result [@EC-ITEMC-0001].',
+      'The device recorded the result [@EC-ITEMB-0001].',
+    ].join('\n\n');
+    const report = await verifyReviewDraft(directory, draft, true);
+    expect(report.ok).toBe(false);
+    expect(report.summary.by_code).toMatchObject({
+      fabricated_key: 1, unknown_card: 1, unknown_item: 1, number_mismatch: 2, page_mismatch: 1,
+      uncited_claim: 2, abstract_only_support: 1, stale_hash: 1, quote_not_found: 1,
+    });
+    expect(report.issues.find(({ code }) => code === 'page_mismatch')).toMatchObject({
+      severity: 'error', line: 9, column: 25, marker: '[@EC-ITEMA-0001, p. 999]',
+      card_id: 'EC-ITEMA-0001', item_key: 'ITEMA',
+    });
+    expect(report.sentences[7]?.issue_codes).toContain('abstract_only_support');
+    expect(report.semantic_skeleton[8]?.quotes).toEqual([]);
+    expect(JSON.parse(await readFile(report.report_path!, 'utf8'))).toMatchObject({
+      schema_version: '1.0', summary: report.summary, issues: report.issues, semantic_skeleton: report.semantic_skeleton,
+    });
+  });
+
+  it('accepts a clean bilingual draft, and compares effect measures separately from their numeric magnitudes', async () => {
+    const clean = [
+      '# Results 2025',
+      'The delay was 3–7 minutes [@EC-ITEMA-0001, p. 1187].',
+      'Recorded HR was 0.750 (95% CI 0.60–0.92), with p < .05 [@EC-ITEMB-0001].',
+      '计数降低了１２％［@EC-ITEMB-0001］。',
+      'A plateau was recorded [@EC-ITEMA-0002; @item:ITEMB].',
+    ].join('\n\n');
+    const report = await verifyReviewDraft(directory, clean);
+    expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 3, marker_count: 4 } });
+    expect(report.issues.every(({ code }) => code === 'single_source')).toBe(true);
+    expect(report.semantic_skeleton[1]).toMatchObject({ quotes: [statistics], verdict: null });
+    const altered = await verifyReviewDraft(directory, 'Recorded OR was 0.75 with p > 0.05 [@EC-ITEMB-0001].');
+    expect(altered.issues.find(({ code }) => code === 'number_mismatch')?.message).toMatch(/OR was 0\.75.*p > 0\.05/);
+    await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});

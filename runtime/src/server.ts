@@ -65,6 +65,8 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'review_passages',
   'review_evidence_add',
   'review_evidence_list',
+  'review_verify_draft',
+  'review_export',
 ]);
 
 /**
@@ -79,6 +81,8 @@ const LOCAL_ONLY_TOOLS = new Set([
   'review_passages',
   'review_evidence_add',
   'review_evidence_list',
+  'review_verify_draft',
+  'review_export',
 ]);
 
 export function selectActiveTools(config: ZoteusConfig): ToolDefinition[] {

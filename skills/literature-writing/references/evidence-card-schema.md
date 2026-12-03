@@ -96,3 +96,5 @@ PDF 全文偏移基于物理页顺序拼接的字符串，页与页之间为两�
 ```
 
 `pages` 按物理页顺序排列，`page_labels` 与逐页标签一致。`paragraphs` 是有序、互不重叠的页内半开区间，未分段或空页用空数组。提取时以列边界、行距和缩进划分段落。少于 8 个非空白、非替换字符时，`text_status` 为 `no_text`。图像扫描件保留物理页和标签，页文本为空。
+
+草稿引用标记、`review_verify_draft` 校验和 Markdown / Word 导出见 `draft-markers-and-export.md`。

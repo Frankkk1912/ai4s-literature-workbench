@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ToolDefinition, ToolHandlerResult } from '../registry/registry.js';
-import { formatBibliography } from '../features/citation/citeproc-engine.js';
+import { cslJsonItems, formatBibliography } from '../features/citation/citeproc-engine.js';
 
 function err(text: string): ToolHandlerResult {
   return { content: [{ type: 'text', text }], isError: true };
@@ -29,9 +29,7 @@ const formatBib: ToolDefinition = {
         ? { type: (args.library_type ?? 'group') as 'user' | 'group', id: args.library_id }
         : ctx.router.defaultLibrary();
       const text = await ctx.web.exportItems(lib, { format: 'csljson', itemKey: args.item_keys, limit: 100 });
-      const parsed = JSON.parse(text);
-      // Zotero's csljson export wraps items in { items: [...] }; older shapes are a bare array.
-      cslItems = Array.isArray(parsed) ? parsed : (parsed.items ?? []);
+      cslItems = cslJsonItems(text);
     }
     const styleId = ctx.styles.resolveId(args.style ?? 'apa');
     const [styleXml, localeXml] = await Promise.all([
