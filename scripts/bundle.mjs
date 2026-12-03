@@ -8,12 +8,13 @@
 //   index.mjs                 the whole server, dependencies included
 //   index.mjs.LEGAL.txt       third-party license comments esbuild extracted (when any)
 //   public/onboarding/        the setup page, when the package has src/public/onboarding
+//   cmaps/, standard_fonts/   pdfjs text extraction assets
 //   LICENSE, THIRD_PARTY_NOTICES.md, licenses/   copied from the package when present
 //
 // esbuild is resolved from the package's own node_modules, so run `npm ci` there first.
 import { builtinModules, createRequire } from 'node:module';
 import { cpSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Optional dependencies loaded with a guarded dynamic import. They are not shipped in
@@ -87,6 +88,12 @@ export async function bundlePackage(packageDir) {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const outfile = await buildBundle({ packageDir, outfile: join(outDir, 'index.mjs') });
+
+  const packageRequire = createRequire(join(packageDir, 'package.json'));
+  const pdfjsRoot = dirname(packageRequire.resolve('pdfjs-dist/package.json'));
+  for (const name of ['cmaps', 'standard_fonts']) {
+    cpSync(join(pdfjsRoot, name), join(outDir, name), { recursive: true });
+  }
 
   const publicSource = join(packageDir, 'src', 'public', 'onboarding');
   if (existsSync(publicSource)) {

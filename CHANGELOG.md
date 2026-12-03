@@ -10,6 +10,8 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- Traceable review foundation (v0.5 M0 + M1): evidence-card contract and Zod schemas, four redistributable synthetic PDF fixtures with gold-standard quotes, CJK unigram + bigram tokenization, `normalizeForMatch`, pdfjs CMap/standard-font extraction with `getPageLabels()`, a `content_sha256` page-text cache, and `locateQuote`. Bundles now ship `cmaps/` and `standard_fonts/`. Gold quotes hit 15/15 pages on the text fixtures; the scanned fixture returns `no_text`.
+
 ### Changed
 
 ### Fixed

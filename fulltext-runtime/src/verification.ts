@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { FulltextError } from './errors.js';
 import { md5, sha256 } from './lib/canonical.js';
 import { loadPdfjs } from './lib/pdfjs-loader.js';
@@ -38,7 +42,18 @@ export async function verifyPdf(
   }
   let doc: any;
   try {
-    const loadingTask = pdfjs.getDocument({ data: bytes, useSystemFonts: true, isEvalSupported: false });
+    const besideModule = fileURLToPath(new URL('.', import.meta.url));
+    const assetRoot = existsSync(join(besideModule, 'cmaps'))
+      ? besideModule
+      : dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
+    const loadingTask = pdfjs.getDocument({
+      data: bytes,
+      cMapUrl: `${join(assetRoot, 'cmaps')}/`,
+      cMapPacked: true,
+      standardFontDataUrl: `${join(assetRoot, 'standard_fonts')}/`,
+      useSystemFonts: true,
+      isEvalSupported: false,
+    });
     doc = await loadingTask.promise;
   } catch {
     throw new FulltextError('PDF_INVALID', 'Downloaded bytes could not be opened as a readable PDF.');

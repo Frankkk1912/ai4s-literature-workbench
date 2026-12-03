@@ -16,9 +16,8 @@
 //      refuses a wrong code, takes the right one, and offers the keys that were asked for
 //   4. `--setup --check` (what the double-click launchers run) prints the page address and exits 0
 //   5. fulltext bundle over stdio lists exactly its 6 tools and answers two status calls
-//   6. pdfjs parses a PDF from inside a bundle, for both packages, and each shipped
-//      bundle contains the pdfjs worker (a probe built with the same options proves the
-//      parser works; the content check proves the shipped files carry the worker)
+//   6. pdfjs parses PDFs from inside a bundle, including a Chinese CID fixture, and
+//      each shipped bundle contains the pdfjs worker and the required data assets
 //
 // The MCP client comes from runtime/node_modules because it is only the test driver; the
 // servers under test never see that folder.
@@ -368,14 +367,18 @@ async function verifySetupFlag(entry) {
 
 // Builds a tiny entry point with the shipped bundle options, then runs it where there is
 // no node_modules. This is how pdfjs breaks in a bundle: it loads its worker by path.
-async function verifyPdfProbe(packageName, expectText) {
-  const outfile = join(work, 'probes', `${packageName}.mjs`);
+async function verifyPdfProbe(packageName, expectText, ...args) {
+  const probeDir = join(work, 'probes', packageName);
+  const outfile = join(probeDir, 'index.mjs');
+  for (const name of ['cmaps', 'standard_fonts']) {
+    cpSync(join(pluginDir, packageName, 'bundle', name), join(probeDir, name), { recursive: true });
+  }
   await buildBundle({
     packageDir: join(repoRoot, packageName),
     entry: join(repoRoot, packageName, 'tests', 'bundle-probe.ts'),
     outfile,
   });
-  const child = spawn(process.execPath, [outfile], { cwd: pluginDir, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [outfile, ...args], { cwd: pluginDir, env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
   const stdoutText = collect(child.stdout);
   const stderrText = collect(child.stderr);
   const code = await withTimeout(new Promise((r) => child.once('exit', r)), 60_000, `${packageName} PDF probe`);
@@ -423,18 +426,25 @@ try {
       });
   });
 
-  await check('shipped bundles contain the pdfjs worker', () => {
+  await check('shipped bundles contain the pdfjs worker, CMaps, and standard fonts', () => {
     for (const entry of [runtimeEntry, fulltextEntry]) {
       const text = readFileSync(entry, 'utf8');
       if (!text.includes('WorkerMessageHandler') || !text.includes('pdfjsWorker')) {
         throw new Error(`${entry} does not embed the pdfjs worker, so PDF parsing would fail.`);
       }
+      for (const asset of ['cmaps/UniGB-UCS2-H.bcmap', 'cmaps/Adobe-GB1-UCS2.bcmap', 'standard_fonts/FoxitSerif.pfb']) {
+        const file = join(dirname(entry), asset);
+        if (!existsSync(file)) throw new Error(`Missing pdfjs asset: ${file}`);
+      }
     }
   });
   await check('fulltext bundle options parse a PDF with pdfjs', () =>
     verifyPdfProbe('fulltext-runtime', (r) => r.titleMatch === true));
-  await check('runtime bundle options extract PDF pages with pdfjs', () =>
-    verifyPdfProbe('runtime', (r) => typeof r.text === 'string' && r.text.includes('Hello')));
+  await check('runtime bundle options extract Latin and Chinese CID PDF pages with pdfjs', () =>
+    verifyPdfProbe('runtime', (r) => r.text?.includes('Hello') && r.cidPages?.length === 3
+      && r.cidPages[0].includes('本研究采用纸质模型记录心力衰竭随访表的填写过程。')
+      && r.cidPages[2].includes('结果显示，统一表头后两组的缺项计数均下降。'),
+    join(repoRoot, 'runtime', 'tests', 'fixtures', 'review', 'zh-cid.pdf')));
 } catch (error) {
   report('set-up', false, error instanceof Error ? error.message : String(error));
 } finally {
