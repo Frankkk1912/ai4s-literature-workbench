@@ -1,0 +1,188 @@
+import { join } from 'node:path';
+import { z } from 'zod';
+import { CJK_CHARACTERS } from '../search/tokenize.js';
+import { detectReviewLanguage, loadReviewCorpus } from './corpus.js';
+import { loadCorpusPages } from './corpus-text.js';
+import { reviewPageLocation } from './passages.js';
+import { loadReviewProject, readReviewFile, textHash, withReviewWrite, writeReviewFile } from './project.js';
+import { attachmentKeySchema, claimTypeSchema, createdBySchema, evidenceCardSchema, reviewLanguageSchema, type EvidenceCard, type PdfPage } from './schemas.js';
+import { locateQuote, normalizeForMatch } from './text-layer.js';
+
+export const evidenceDraftSchema = z.object({
+  item_key: attachmentKeySchema,
+  quote: z.string().max(4_000),
+  claim: z.string().max(4_000).regex(/\S/),
+  claim_type: claimTypeSchema,
+  attachment_key: attachmentKeySchema.optional(),
+  section: z.string().max(300).optional(),
+  lang: reviewLanguageSchema.optional(),
+  created_by: createdBySchema.optional(),
+}).strict();
+
+type EvidenceDraft = z.infer<typeof evidenceDraftSchema>;
+const CJK_GLYPH = new RegExp(`[${CJK_CHARACTERS}]`, 'gu');
+
+function evidenceIdentity(itemKey: string, quoteHash: string, claim: string): string {
+  return JSON.stringify([itemKey, quoteHash, claim.trim()]);
+}
+
+async function readEvidence(directory: string) {
+  const raw = await readReviewFile(join(directory, 'evidence.jsonl')) ?? '';
+  const cards: EvidenceCard[] = [];
+  const ids = new Set<string>();
+  const highWater = new Map<string, number>();
+  const corrupt_lines: number[] = [];
+  for (const [index, line] of raw.split('\n').entries()) {
+    if (!line.trim()) continue;
+    // Reserve recognizable IDs even on damaged lines, while keeping those lines
+    // available for inspection. Broken JSON must never disappear during an append.
+    const id = /"card_id"\s*:\s*"EC-([A-Z0-9]+)-(\d{4})"/u.exec(line);
+    if (id) highWater.set(id[1]!, Math.max(highWater.get(id[1]!) ?? 0, Number(id[2])));
+    try {
+      const parsed = evidenceCardSchema.safeParse(JSON.parse(line));
+      if (parsed.success && !ids.has(parsed.data.card_id)) {
+        ids.add(parsed.data.card_id);
+        const sequence = Number(parsed.data.card_id.slice(-4));
+        highWater.set(parsed.data.item_key, Math.max(highWater.get(parsed.data.item_key) ?? 0, sequence));
+        cards.push(parsed.data);
+        continue;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    corrupt_lines.push(index + 1);
+  }
+  return { raw, cards, highWater, corrupt_lines };
+}
+
+export async function addReviewEvidence(directory: string, drafts: EvidenceDraft[]) {
+  return withReviewWrite(directory, async () => {
+    const project = await loadReviewProject(directory);
+    const corpus = await loadReviewCorpus(directory, project);
+    const entries = new Map(corpus.entries.map((entry) => [entry.item_key, entry]));
+    const store = await readEvidence(directory);
+    const known = new Map(store.cards.map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card]));
+    const newCards: EvidenceCard[] = [];
+    const pagesByItem = new Map<string, PdfPage[] | undefined>();
+    const results = [];
+    for (const draft of drafts) {
+      const item_key = draft.item_key;
+      const reject = (reason: string) => ({ item_key, status: 'rejected' as const, reason });
+      const entry = entries.get(item_key);
+      if (!entry) {
+        results.push(reject('item_not_in_corpus'));
+        continue;
+      }
+      if (entry.text_status === 'no_text') {
+        results.push(reject('item_has_no_text'));
+        continue;
+      }
+      const attachment_key = entry.text_status === 'abstract_only' ? null : entry.attachment_key;
+      if (draft.attachment_key && draft.attachment_key !== attachment_key) {
+        results.push(reject('attachment_does_not_match_corpus_source'));
+        continue;
+      }
+      const normalizedQuote = normalizeForMatch(draft.quote);
+      const cjkLength = normalizedQuote.match(CJK_GLYPH)?.length ?? 0;
+      if (Array.from(normalizedQuote).length < 20 && cjkLength < 10) {
+        results.push(reject('quote_too_short'));
+        continue;
+      }
+      if (!pagesByItem.has(item_key)) pagesByItem.set(item_key, await loadCorpusPages(directory, entry));
+      const pages = pagesByItem.get(item_key);
+      if (!pages || !entry.content_sha256) {
+        results.push(reject('text_cache_missing_or_invalid_rebuild_corpus'));
+        continue;
+      }
+      const located = locateQuote(pages, draft.quote, { detectAmbiguity: true, includeUnscoredCandidates: true });
+      const totalChars = pages[0]?.text.length ?? 0;
+      if (!located.found) {
+        results.push({
+          ...reject(located.reason === 'no_text' ? 'item_has_no_text' : 'quote_not_found'),
+          candidates: located.candidates.map((candidate) => ({
+            ...reviewPageLocation(entry, candidate, totalChars),
+            snippet: candidate.text.slice(0, 320),
+            score: candidate.score,
+          })),
+        });
+        continue;
+      }
+      const quote_norm_sha256 = textHash(normalizedQuote);
+      const identity = evidenceIdentity(item_key, quote_norm_sha256, draft.claim);
+      const existing = known.get(identity);
+      if (existing) {
+        results.push({ item_key, status: 'duplicate' as const, card_id: existing.card_id });
+        continue;
+      }
+      const sequence = (store.highWater.get(item_key) ?? 0) + 1;
+      if (sequence > 9999) {
+        results.push(reject('item_card_id_limit_reached'));
+        continue;
+      }
+      const card_id = `EC-${item_key}-${String(sequence).padStart(4, '0')}`;
+      const location = reviewPageLocation(entry, located, totalChars);
+      const card = evidenceCardSchema.parse({
+        schema_version: '1.0', card_id, item_key, attachment_key, content_sha256: entry.content_sha256,
+        quote: draft.quote, quote_norm_sha256, char_start: located.char_start, char_end: located.char_end,
+        ...location, ambiguous_location: located.ambiguous_location,
+        section: draft.section ?? '', claim: draft.claim.trim(), claim_type: draft.claim_type,
+        support_tier: entry.text_status === 'abstract_only' ? 'abstract' : 'full_text',
+        lang: draft.lang ?? detectReviewLanguage(draft.quote, entry.lang),
+        created_at: new Date().toISOString(), created_by: draft.created_by ?? 'agent',
+      });
+      newCards.push(card);
+      store.highWater.set(item_key, sequence);
+      known.set(identity, card);
+      results.push({ item_key, card_id, status: 'accepted' as const, ...location, ambiguous_location: located.ambiguous_location });
+    }
+    if (newCards.length) {
+      const separator = store.raw && !store.raw.endsWith('\n') ? '\n' : '';
+      const appended = newCards.map((card) => JSON.stringify(card)).join('\n');
+      await writeReviewFile(join(directory, 'evidence.jsonl'), store.raw + separator + appended + '\n');
+    }
+    return { results, ...corruptionReport(store.corrupt_lines) };
+  });
+}
+
+function corruptionReport(lines: number[]) {
+  return { corrupt_lines: lines.slice(0, 50), corrupt_line_count: lines.length };
+}
+
+interface EvidenceFilters {
+  item_keys?: string[];
+  claim_type?: EvidenceCard['claim_type'];
+  support_tier?: EvidenceCard['support_tier'];
+  query?: string;
+  format?: 'json' | 'markdown' | 'csv';
+  limit?: number;
+  offset?: number;
+}
+
+const COLUMNS = ['card_id', 'item_key', 'claim_type', 'support_tier', 'page', 'page_label', 'page_source', 'paragraph', 'claim', 'quote'] as const;
+
+function evidenceTable(cards: EvidenceCard[], format: 'markdown' | 'csv'): string {
+  const rows = [COLUMNS, ...cards.map((card) => COLUMNS.map((column) => String(card[column] ?? '')))];
+  if (format === 'csv') return rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\r\n');
+  const markdown = rows.map((row) => `| ${row.map((cell) => cell.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('\\', '\\\\').replaceAll('|', '\\|').replace(/\r\n?|\n/gu, '<br>')).join(' | ')} |`);
+  markdown.splice(1, 0, `| ${COLUMNS.map(() => '---').join(' | ')} |`);
+  return markdown.join('\n');
+}
+
+export async function listReviewEvidence(directory: string, filters: EvidenceFilters = {}) {
+  await loadReviewProject(directory);
+  const store = await readEvidence(directory);
+  const keys = filters.item_keys ? new Set(filters.item_keys) : undefined;
+  const query = filters.query?.normalize('NFKC').trim().toLowerCase();
+  const matched = store.cards.filter((card) => (!keys || keys.has(card.item_key))
+    && (!filters.claim_type || card.claim_type === filters.claim_type)
+    && (!filters.support_tier || card.support_tier === filters.support_tier)
+    && (!query || card.claim.normalize('NFKC').toLowerCase().includes(query)));
+  const offset = filters.offset ?? 0;
+  const cards = matched.slice(offset, offset + (filters.limit ?? 50));
+  return {
+    cards, total: matched.length, offset,
+    ...corruptionReport(store.corrupt_lines),
+    ...(filters.format && filters.format !== 'json' ? { format: filters.format, table: evidenceTable(cards, filters.format) } : {}),
+  };
+}

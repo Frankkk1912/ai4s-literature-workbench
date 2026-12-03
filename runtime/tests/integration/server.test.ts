@@ -96,7 +96,7 @@ async function connect() {
 }
 
 describe('Literature Zotero MCP server (in-process)', () => {
-  it('lists all fifty tools', async () => {
+  it('lists all fifty-five tools', async () => {
     const { client } = await connect();
     const { tools: listed } = await client.listTools();
     const names = listed.map((t) => t.name).sort();
@@ -104,6 +104,11 @@ describe('Literature Zotero MCP server (in-process)', () => {
       'install_search_helper',
       'onboarding_pairing_code',
       'open_setup',
+      'review_corpus_build',
+      'review_evidence_add',
+      'review_evidence_list',
+      'review_passages',
+      'review_project_init',
       'search_tools',
       'setup_status',
       'zotero_ai_summary_context',

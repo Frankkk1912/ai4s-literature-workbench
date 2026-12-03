@@ -3,12 +3,21 @@ import { z } from 'zod';
 const schemaVersion = z.literal('1.0');
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/i);
 export const attachmentKeySchema = z.string().regex(/^[A-Z0-9]+$/);
-const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const reviewSlugSchema = z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const nonBlank = z.string().regex(/\S/);
-const language = z.enum(['en', 'zh', 'mixed']);
+export const reviewLanguageSchema = z.enum(['en', 'zh', 'mixed']);
+export const claimTypeSchema = z.enum(['finding', 'mechanism', 'method', 'clinical', 'contradiction', 'limitation']);
+export const supportTierSchema = z.enum(['full_text', 'abstract']);
+export const createdBySchema = z.enum(['agent', 'user']);
 const datetime = z.string().datetime({ offset: true });
 const positiveInt = z.number().int().positive();
 const nonnegativeInt = z.number().int().nonnegative();
+export const reviewLibrarySchema = z.object({
+  type: z.enum(['user', 'group']),
+  id: nonnegativeInt.max(Number.MAX_SAFE_INTEGER),
+}).strict().refine(({ type, id }) => id > 0 || type === 'user', {
+  path: ['id'], message: 'Library ID 0 is reserved for the desktop personal library',
+});
 
 const characterRange = {
   char_start: nonnegativeInt,
@@ -20,34 +29,42 @@ export const evidenceCardSchema = z.object({
   schema_version: schemaVersion,
   card_id: z.string().regex(/^EC-[A-Z0-9]+-\d{4}$/),
   item_key: attachmentKeySchema,
-  attachment_key: attachmentKeySchema,
+  attachment_key: attachmentKeySchema.nullable(),
   content_sha256: sha256,
   quote: nonBlank,
   quote_norm_sha256: sha256,
   ...characterRange,
-  page: positiveInt,
-  page_label: nonBlank,
-  page_source: z.enum(['exact', 'approximate']),
+  page: positiveInt.nullable(),
+  page_label: nonBlank.nullable(),
+  page_source: z.enum(['exact', 'approximate', 'none']),
   paragraph: positiveInt,
+  ambiguous_location: z.boolean().optional(),
   section: z.string(),
   claim: nonBlank,
-  claim_type: z.enum(['finding', 'mechanism', 'method', 'clinical', 'contradiction', 'limitation']),
-  support_tier: z.enum(['full_text', 'abstract']),
-  lang: language,
+  claim_type: claimTypeSchema,
+  support_tier: supportTierSchema,
+  lang: reviewLanguageSchema,
   created_at: datetime,
-  created_by: z.enum(['agent', 'user']),
+  created_by: createdBySchema,
 }).strict()
   .refine(orderedRange, { path: ['char_end'], message: 'char_end must be at least char_start' })
+  .refine((card) => card.page_source !== 'exact'
+    || (card.attachment_key !== null && card.page !== null && card.page_label !== null), {
+    path: ['page_source'], message: 'Exact locations require an attachment, physical page and label',
+  })
+  .refine((card) => card.page_source !== 'none' || (card.page === null && card.page_label === null), {
+    path: ['page_source'], message: 'Unpaginated locations cannot carry a page or label',
+  })
   .refine((card) => card.card_id.startsWith(`EC-${card.item_key}-`) && !card.card_id.endsWith('-0000'), {
     path: ['card_id'], message: 'card_id must contain item_key and a sequence from 0001 to 9999',
   });
 
 export const reviewProjectSchema = z.object({
   schema_version: schemaVersion,
-  slug,
+  slug: reviewSlugSchema,
   question: nonBlank,
-  language,
-  library: z.object({ type: z.enum(['user', 'group']), id: positiveInt }).strict(),
+  language: reviewLanguageSchema,
+  library: reviewLibrarySchema,
   scope: z.object({
     collection_key: attachmentKeySchema.nullable(),
     include_subcollections: z.boolean(),
@@ -69,11 +86,29 @@ export const corpusEntrySchema = z.object({
   content_sha256: sha256.nullable(),
   pages: nonnegativeInt,
   page_labels: z.array(nonBlank),
-  lang: language,
+  lang: reviewLanguageSchema,
   notes: z.array(z.string()),
+  page_mapping: z.enum(['exact', 'approximate', 'none']).optional(),
+  abstract_text: nonBlank.optional(),
+  other_attachment_keys: z.array(attachmentKeySchema).optional(),
+  annotations_count: nonnegativeInt.optional(),
+  indexed_pages: positiveInt.optional(),
 }).strict().refine((entry) => !entry.page_labels.length || entry.page_labels.length === entry.pages, {
   path: ['page_labels'], message: 'Expected one label per page when labels are known',
 });
+
+export const reviewCorpusSchema = z.object({
+  schema_version: schemaVersion,
+  project_sha256: sha256.optional(),
+  entries: z.array(corpusEntrySchema),
+}).strict();
+
+export const unpaginatedTextSchema = z.object({
+  schema_version: schemaVersion,
+  attachment_key: attachmentKeySchema,
+  content_sha256: sha256,
+  text: nonBlank,
+}).strict();
 
 const paragraphSchema = z.object({ index: positiveInt, ...characterRange }).strict();
 const pdfPageSchema = z.object({
