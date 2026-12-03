@@ -49,6 +49,10 @@ import tagManager from './tag-manager.js';
 import syncLiteratureProject from './sync-literature-project.js';
 import aiSummaryContext from './ai-summary-context.js';
 import applyAiSummaries from './apply-ai-summaries.js';
+import reviewProjectInit from './review-project-init.js';
+import reviewCorpusBuild from './review-corpus-build.js';
+import reviewPassages from './review-passages.js';
+import { reviewEvidenceAdd, reviewEvidenceList } from './review-evidence.js';
 
 export const tools: ToolDefinition[] = [
   // First-run setup
@@ -110,4 +114,9 @@ export const tools: ToolDefinition[] = [
   syncLiteratureProject,
   aiSummaryContext,
   applyAiSummaries,
+  reviewProjectInit,
+  reviewCorpusBuild,
+  reviewPassages,
+  reviewEvidenceAdd,
+  reviewEvidenceList,
 ];

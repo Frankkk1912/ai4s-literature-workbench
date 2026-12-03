@@ -9,14 +9,15 @@
 | 字段 | 定义 |
 | --- | --- |
 | `card_id` | `EC-<ITEMKEY>-<NNNN>`，条目内序号从 `0001` 开始，最多四位。键由大写英文字母和数字组成，须与 `item_key` 相同。分配后保持稳定，同一张卡重复提交应复用原 ID。 |
-| `item_key`、`attachment_key` | Zotero 条目和来源附件的键。 |
+| `item_key`、`attachment_key` | Zotero 条目键，以及来源附件键。只有摘要、没有 PDF 时，`attachment_key` 为 `null`。 |
 | `content_sha256` | 来源内容的 SHA-256。PDF 页缓存使用原始 PDF 文件字节的哈希。 |
 | `quote` | 来源中的逐字引语，保留原文语言。 |
 | `quote_norm_sha256` | 将 `normalizeForMatch(quote)` 编码为 UTF-8 后计算的 SHA-256。 |
 | `char_start`、`char_end` | 以 UTF-16 代码单元计的半开区间 `[start, end)`。起点大于等于 0，终点大于等于起点。 |
-| `page`、`page_label` | 从 1 开始的 PDF 物理页码，以及供引用的页码标签。PDF 未提供标签时，取物理页码的字符串。 |
-| `page_source` | `exact`（根据页文本定位）或 `approximate`（估算）。正式引用使用精确定位。 |
+| `page`、`page_label` | 从 1 开始的 PDF 物理页码，以及供引用的页码标签。PDF 未提供标签时，取物理页码的字符串。无页码定位时两者均为 `null`。 |
+| `page_source` | `exact`（根据 PDF 页文本定位）、`approximate`（云端全文或本地全文缓存等无页结构来源）或 `none`（无页码）。`exact` 必须同时有附件键、物理页和标签；`none` 不得带页码或标签。正式引用优先使用精确定位。 |
 | `paragraph` | 引语起点所在的页内段落序号，从 1 开始。 |
+| `ambiguous_location` | 可选。规范化后的引语在来源中出现不止一处时为 `true`，此时取第一处命中。 |
 | `section` | 原文章节名，未知时用空字符串。 |
 | `claim` | 用自己的话陈述的论断。 |
 | `claim_type` | `finding`、`mechanism`、`method`、`clinical`、`contradiction` 或 `limitation`。 |
@@ -44,11 +45,11 @@ PDF 全文偏移基于物理页顺序拼接的字符串，页与页之间为两�
 }
 ```
 
-`slug` 使用以单个连字符分隔的小写字母或数字段。`language` 为 `en`、`zh` 或 `mixed`。`library.type` 为 `user` 或 `group`，`id` 是正整数。通过 `item_keys` 指定条目时，`collection_key` 可以为 `null`。
+`slug` 使用以单个连字符分隔的小写字母或数字段，最长 100 个字符。`language` 为 `en`、`zh` 或 `mixed`。`library.type` 为 `user` 或 `group`；`id` 为正整数，个人桌面库可用 `user` + `0`。未指定时，引用样式默认为 `vancouver`，locale 在中文项目为 `zh-CN`，否则为 `en-US`。通过 `item_keys` 指定条目时，`collection_key` 可以为 `null`。
 
 ## 语料记录 · `corpus.json`
 
-每个条目使用下列记录格式。
+文件本身是一个对象：`schema_version`、可选的 `project_sha256`（与当前 `project.json` 绑定，设置变更后需重建），以及 `entries` 数组。每个条目使用下列记录格式。
 
 ```json
 {
@@ -69,6 +70,8 @@ PDF 全文偏移基于物理页顺序拼接的字符串，页与页之间为两�
 ```
 
 `text_status` 为 `full_text`、`abstract_only` 或 `no_text`。`text_source` 为 `zotero_cloud_fulltext`、`pdf_bytes` 或 `local_ft_cache`。`doi`、`attachment_key`、`text_source` 和 `content_sha256` 缺失时用 `null`。未知页数用 0，未知标签用空数组。提供标签时，每个物理页对应一个标签。`lang` 为 `en`、`zh` 或 `mixed`，`notes` 是字符串数组。
+
+可选字段：`page_mapping`（`exact`、`approximate` 或 `none`；有 PDF 字节并用 pdfjs 抽取时为 `exact`）；`abstract_text`（仅摘要时保存，供摘要级引语校验）；`other_attachment_keys`（未选中的额外 PDF 附件）；`annotations_count`（只读统计所选 PDF 上的 Zotero 子批注/高亮数量，不写回 Zotero）；`indexed_pages`（云端全文索引页数）。
 
 ## PDF 页缓存 · `pages/<attachment_key>.<content_sha256>.json`
 

@@ -25,6 +25,8 @@ describe('read-only mode tool set', () => {
       'zotero_fulltext_context',
       'zotero_tag_audit',
       'zotero_ai_summary_context',
+      'review_passages',
+      'review_evidence_list',
     ]) {
       expect(names).toContain(t);
     }
@@ -54,7 +56,7 @@ describe('read-only mode tool set', () => {
 describe('workbench tool profile', () => {
   const config = { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } } as any;
 
-  it('exposes the three setup tools and only the twenty-three workflow-facing tools', () => {
+  it('exposes the three setup tools and only the twenty-eight workflow-facing tools', () => {
     expect(selectActiveTools(config).map((tool) => tool.name)).toEqual([
       'setup_status',
       'open_setup',
@@ -82,6 +84,11 @@ describe('workbench tool profile', () => {
       'zotero_sync_literature_project',
       'zotero_ai_summary_context',
       'zotero_apply_ai_summaries',
+      'review_project_init',
+      'review_corpus_build',
+      'review_passages',
+      'review_evidence_add',
+      'review_evidence_list',
     ]);
   });
 
@@ -89,6 +96,7 @@ describe('workbench tool profile', () => {
     const remote = selectActiveTools({ ...config, oauth: { enabled: true } } as any).map((tool) => tool.name);
     expect(remote).not.toContain('open_setup');
     expect(remote).not.toContain('install_search_helper');
+    expect(remote.filter((name) => name.startsWith('review_'))).toEqual([]);
     expect(remote).toContain('setup_status');
     // Negative control: the same filter keeps it when OAuth is off.
     expect(selectActiveTools({ ...config, oauth: { enabled: false } } as any).map((tool) => tool.name)).toContain('open_setup');
@@ -116,7 +124,10 @@ describe('workbench tool profile', () => {
     expect(names).toContain('setup_status');
     expect(names).toContain('open_setup');
     expect(names).toContain('install_search_helper');
-    expect(names).toHaveLength(13);
+    for (const tool of ['review_project_init', 'review_corpus_build', 'review_passages', 'review_evidence_add', 'review_evidence_list']) {
+      expect(names).toContain(tool);
+    }
+    expect(names).toHaveLength(18);
   });
 });
 

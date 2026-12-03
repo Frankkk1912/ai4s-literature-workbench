@@ -27,7 +27,7 @@ interface QuoteCandidate extends PageLocation {
 }
 
 export type QuoteLocation =
-  | ({ found: true; match: 'exact' | 'normalized' } & Omit<QuoteCandidate, 'text' | 'score'>)
+  | ({ found: true; match: 'exact' | 'normalized'; ambiguous_location?: true } & Omit<QuoteCandidate, 'text' | 'score'>)
   | { found: false; reason: 'no_text' | 'not_found'; candidates: QuoteCandidate[] };
 
 function pageLocation(page: PdfPage, pageStart: number, start: number): PageLocation {
@@ -41,7 +41,7 @@ function pageLocation(page: PdfPage, pageStart: number, start: number): PageLoca
   };
 }
 
-function* pageOffsets(pages: readonly PdfPage[]) {
+export function* pageOffsets(pages: readonly PdfPage[]) {
   let offset = 0;
   for (const page of pages) {
     yield { page, offset };
@@ -50,11 +50,16 @@ function* pageOffsets(pages: readonly PdfPage[]) {
 }
 
 /** First page-local verbatim match after normalization, in physical page order. */
-export function locateQuote(pages: readonly PdfPage[], quote: string): QuoteLocation {
+export function locateQuote(
+  pages: readonly PdfPage[],
+  quote: string,
+  options: { detectAmbiguity?: boolean; includeUnscoredCandidates?: boolean } = {},
+): QuoteLocation {
   if (!hasPageText(pages)) return { found: false, reason: 'no_text', candidates: [] };
   const needle = normalizeForMatch(quote);
   if (!needle) return { found: false, reason: 'not_found', candidates: [] };
 
+  let first: Extract<QuoteLocation, { found: true }> | undefined;
   for (const { page, offset } of pageOffsets(pages)) {
     const normalized = normalizeForMatchWithOffsets(page.text);
     for (let i = normalized.text.indexOf(needle); i !== -1; i = normalized.text.indexOf(needle, i + 1)) {
@@ -63,15 +68,18 @@ export function locateQuote(pages: readonly PdfPage[], quote: string): QuoteLoca
       const raw = page.text.slice(start, end);
       // Reject matches that use only part of a compatibility glyph such as the “ffi” ligature.
       if (normalizeForMatch(raw) !== needle) continue;
-      return {
+      if (first) return { ...first, ambiguous_location: true };
+      first = {
         found: true,
         ...pageLocation(page, offset, start),
         char_end: offset + end,
         page_char_end: end,
         match: raw === quote ? 'exact' : 'normalized',
       };
+      if (!options.detectAmbiguity) return first;
     }
   }
+  if (first) return first;
 
   const candidates: Omit<QuoteCandidate, 'score'>[] = [];
   const index = new BM25Index();
@@ -87,10 +95,16 @@ export function locateQuote(pages: readonly PdfPage[], quote: string): QuoteLoca
       });
     }
   }
+  const hits = index.search(needle, 3);
+  if (options.includeUnscoredCandidates) {
+    for (let i = 0; i < candidates.length && hits.length < 3; i++) {
+      if (!hits.some((hit) => hit.id === String(i))) hits.push({ id: String(i), score: 0 });
+    }
+  }
   return {
     found: false,
     reason: 'not_found',
-    candidates: index.search(needle, 3).map(({ id, score }) => ({ ...candidates[Number(id)]!, score })),
+    candidates: hits.map(({ id, score }) => ({ ...candidates[Number(id)]!, score })),
   };
 }
 

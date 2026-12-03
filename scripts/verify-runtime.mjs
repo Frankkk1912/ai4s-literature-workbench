@@ -32,6 +32,11 @@ await client.close();
 const expected = [
   'install_search_helper',
   'open_setup',
+  'review_corpus_build',
+  'review_evidence_add',
+  'review_evidence_list',
+  'review_passages',
+  'review_project_init',
   'setup_status',
   'zotero_ai_summary_context',
   'zotero_apply_ai_summaries',

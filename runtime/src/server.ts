@@ -31,10 +31,7 @@ export interface ContextOverrides {
 }
 
 /**
- * Tools exposed for this config: read-only mode hides mutating tools (plus zotero_index,
- * which only touches local index files, open_setup, which only opens the page where
- * the user types their own keys, and install_search_helper, which only downloads the search
- * helper; none of them touches the library). Mirrors the M10 selection.
+ * Workbench tools. Read-only mode also allows local-only tools and zotero_index.
  */
 export const WORKBENCH_TOOL_NAMES = new Set([
   'setup_status',
@@ -63,14 +60,26 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'zotero_sync_literature_project',
   'zotero_ai_summary_context',
   'zotero_apply_ai_summaries',
+  'review_project_init',
+  'review_corpus_build',
+  'review_passages',
+  'review_evidence_add',
+  'review_evidence_list',
 ]);
 
 /**
- * Tools that act on this computer, not on the library: the key page and the search-helper
- * download. Read-only mode keeps them; a remote (OAuth) deployment drops them, because its
- * callers are on another machine.
+ * Tools that act on this computer and never mutate the library. Read-only mode
+ * keeps them. Remote (OAuth) deployments hide local setup and review files.
  */
-const LOCAL_ONLY_TOOLS = new Set(['open_setup', 'install_search_helper']);
+const LOCAL_ONLY_TOOLS = new Set([
+  'open_setup',
+  'install_search_helper',
+  'review_project_init',
+  'review_corpus_build',
+  'review_passages',
+  'review_evidence_add',
+  'review_evidence_list',
+]);
 
 export function selectActiveTools(config: ZoteusConfig): ToolDefinition[] {
   const profiled = (config.toolProfile === 'workbench'
