@@ -1,4 +1,5 @@
-import { loadPdfjs } from '../../lib/pdfjs-loader.js';
+import { normalizeForMatch } from '../review/match-normalization.js';
+import { extractPdfPages as extractReviewPages } from '../review/pdf-text.js';
 
 /**
  * Default cap on PDF bytes for exact-page re-extraction. pdfjs decodes the whole document
@@ -20,29 +21,16 @@ export async function extractPdfPages(
   const maxBytes = opts.maxBytes ?? DEFAULT_PRECISE_MAX_BYTES;
   // Refuse before importing/parsing: a large PDF would OOM pdfjs on a small host.
   if (bytes.byteLength > maxBytes) return null;
-  let pdfjs: any;
   try {
-    pdfjs = await loadPdfjs();
+    const { pages } = await extractReviewPages(bytes);
+    return pages.map((page) => page.text);
   } catch {
-    return null; // dependency not installed — degrade
-  }
-  try {
-    const loadingTask = pdfjs.getDocument({ data: bytes, useSystemFonts: true, isEvalSupported: false });
-    const doc = await loadingTask.promise;
-    const pages: string[] = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const page = await doc.getPage(i);
-      const content = await page.getTextContent();
-      pages.push((content.items as any[]).map((it) => it.str ?? '').join(' '));
-    }
-    return pages;
-  } catch {
-    return null; // corrupt PDF / parse failure — degrade
+    return null; // parser unavailable or extraction failed — degrade
   }
 }
 
 function normalize(s: string): string {
-  return s.toLowerCase().replace(/\s+/g, ' ').trim();
+  return normalizeForMatch(s).toLowerCase();
 }
 
 /** 1-based page whose text contains the passage's leading window, or undefined. */

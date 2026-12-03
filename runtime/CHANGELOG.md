@@ -8,6 +8,8 @@ All notable changes to Zoteus are documented here. The format is based on
 
 ### Added
 
+- Traceable review foundation (v0.5 M0 + M1): Zod contracts under `features/review/`, synthetic PDF fixtures, CJK tokenization, quote normalization and location, pdfjs CMap and standard-font extraction with page labels, and a `content_sha256` page-text cache. Bundles now include `cmaps/` and `standard_fonts/`.
+
 ### Changed
 
 ### Fixed
