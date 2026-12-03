@@ -11,10 +11,10 @@ import { parseDraftMarkers, type DraftMarker } from './draft-markers.js';
 import { loadDraftSources, resolveDraftReference } from './draft-sources.js';
 import { encodeScanRtf, odfScanMarker, pandocCitekeys, rtfScanCitation } from './export-markers.js';
 import { withReviewWrite, writeReviewFile } from './project.js';
-import { field, itemData, literatureItem } from './zotero-items.js';
+import { field, itemData, literatureItem, pubmedId } from './zotero-items.js';
 
 const STYLES = {
-  vancouver: 'nlm-citation-sequence',
+  vancouver: 'vancouver-superscript',
   'china-national-standard-gb-t-7714-2015-numeric': 'china-national-standard-gb-t-7714-2015-numeric',
   apa: 'apa',
 } as const;
@@ -35,7 +35,7 @@ type ExportContext = Pick<ToolContext, 'router' | 'capabilities'> & { bbt?: BbtC
 function styleKey(name: string): keyof typeof STYLES {
   const requested = name.trim().toLowerCase();
   const id = styleResolver.resolveId(requested);
-  if (id === 'vancouver' || id === STYLES.vancouver) return 'vancouver';
+  if (id === 'vancouver' || id === STYLES.vancouver || id === 'nlm-citation-sequence') return 'vancouver';
   if (id === 'apa' || requested === 'apa 7') return 'apa';
   if (id === STYLES['china-national-standard-gb-t-7714-2015-numeric']) return id;
   throw new Error('Supported review export styles are vancouver, china-national-standard-gb-t-7714-2015-numeric, and apa (APA 7).');
@@ -84,9 +84,6 @@ export async function exportReviewDraft(directory: string, draft: string, option
         const id = result.item.item_key;
         const locator = reference.locator;
         const item: ClusterItem = locator ? { id, locator, label: 'page' } : { id };
-        // The numeric styles omit the locator from their layouts. A suffix
-        // preserves it in the export and after refreshing the field in Zotero.
-        if (locator && style !== 'apa') item.suffix = ':' + locator;
         cluster.set(JSON.stringify([id, locator]), item);
       }
       return [...cluster.values()];
@@ -107,8 +104,10 @@ export async function exportReviewDraft(directory: string, draft: string, option
       if (!metadata || typeof metadata !== 'object' || !('type' in metadata) || typeof metadata.type !== 'string') {
         throw new Error(`Zotero returned no CSL-JSON metadata for ${key}.`);
       }
-      items.set(key, { ...metadata, id: key });
-      data.set(key, itemData(item));
+      const raw = itemData(item);
+      const pmid = pubmedId(metadata, raw);
+      items.set(key, { ...metadata, id: key, ...(pmid ? { PMID: pmid } : {}) });
+      data.set(key, raw);
       libraryName ??= field(item.library?.name);
       if (options.format === 'docx' || options.format === 'odf_scan') uris.set(key, zoteroItemUri(library, key, item, ctx));
     }

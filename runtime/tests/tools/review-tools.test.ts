@@ -116,8 +116,15 @@ describe('review tool handlers', () => {
     mock.items.get('ENITEM01').csljson = JSON.stringify([{ type: 'article-journal', title: 'Calibration study' }]);
     const exported = await call('review_export', { project_dir: directory, draft_file: 'manuscript.md', format: 'markdown' }, mock.ctx);
     expect(exported.structuredContent).toMatchObject({
-      style: 'vancouver', path: join(directory, 'exports', 'draft.vancouver.md'),
-      content: expect.stringContaining('The chamber recorded a plateau (1:1187).'),
+      style: 'vancouver', style_id: 'vancouver-superscript', path: join(directory, 'exports', 'draft.vancouver.md'),
+      content: expect.stringContaining('The chamber recorded a plateau <sup>1</sup>.'),
+      bibliography_audit: [{ citation_locators: '1187', evidence_page_labels: '1187' }],
+    });
+    const exportAudit = await readFile(join(directory, 'exports', 'draft.vancouver.md.audit.md'), 'utf8');
+    expect(exportAudit).toContain('| Citation locators | Exact evidence pages |');
+    expect(exportAudit).toContain('| supported | 1187 | 1187 |');
+    expect(JSON.parse(await readFile(join(directory, 'evidence.jsonl'), 'utf8'))).toMatchObject({
+      page: 1, page_label: '1187', page_source: 'exact',
     });
 
     await call('review_project_init', { ...init, question: 'Different question', overwrite: true }, mock.ctx);

@@ -2,7 +2,7 @@ import type { ClusterItem } from '../citation/citeproc-engine.js';
 import type { DraftMarker } from './draft-markers.js';
 import { resolveDraftReference, type DraftSources } from './draft-sources.js';
 import { verifyReviewDraft } from './verify.js';
-import { field } from './zotero-items.js';
+import { field, pubmedId } from './zotero-items.js';
 
 const VERDICTS = ['machine_passed', 'supported', 'pending', 'warning', 'partial', 'error', 'unsupported'] as const;
 
@@ -17,6 +17,8 @@ export async function reviewBibliographyAudit(
 ) {
   const counts = new Map<string, number>();
   const tiers = new Map<string, Set<string>>();
+  const locators = new Map<string, Set<string>>();
+  const evidencePages = new Map<string, Set<string>>();
   for (const cluster of clusters) {
     for (const key of new Set(cluster.map((item) => item.id))) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
@@ -29,6 +31,16 @@ export async function reviewBibliographyAudit(
       const tier = resolved.card?.support_tier ?? (resolved.item.text_status === 'abstract_only' ? 'abstract' : 'item_only');
       known.add(tier);
       tiers.set(key, known);
+      if (ref.locator) {
+        const pages = locators.get(key) ?? new Set<string>();
+        pages.add(ref.locator);
+        locators.set(key, pages);
+      }
+      if (resolved.card?.page_source === 'exact' && resolved.card.page_label) {
+        const pages = evidencePages.get(key) ?? new Set<string>();
+        pages.add(resolved.card.page_label);
+        evidencePages.set(key, pages);
+      }
     }
   }
 
@@ -56,13 +68,14 @@ export async function reviewBibliographyAudit(
   }
   return [...items].map(([key, metadata]) => {
     const item = data.get(key)!;
-    const pmid = String(metadata.PMID ?? item.PMID ?? item.pmid ?? '').match(/^\d+$/u)?.[0]
-      ?? field(item.extra)?.match(/^\s*PMID\s*:\s*(\d+)\b/imu)?.[1] ?? null;
     return {
-      item_key: key, doi: sources.items.get(key)?.doi ?? field(metadata.DOI) ?? field(item.DOI) ?? null, pmid,
+      item_key: key, doi: sources.items.get(key)?.doi ?? field(metadata.DOI) ?? field(item.DOI) ?? null,
+      pmid: pubmedId(metadata, item) ?? null,
       cite_count: counts.get(key) ?? 0,
       support_tier: [...(tiers.get(key) ?? [])].sort().join(', '),
       verification_verdict: verdicts.get(key) ?? 'machine_passed',
+      citation_locators: [...(locators.get(key) ?? [])].join(', '),
+      evidence_page_labels: [...(evidencePages.get(key) ?? [])].join(', '),
     };
   });
 }
@@ -72,8 +85,8 @@ export function bibliographyAuditTable(rows: Awaited<ReturnType<typeof reviewBib
     .replaceAll('>', '&gt;').replaceAll('\\', '\\\\').replaceAll('|', '\\|').replace(/\r\n?|\n/gu, ' ');
   return [
     '# Bibliography audit', '',
-    '| Item key | DOI | PMID | Cite count | Support tier | Verification verdict |',
-    '| --- | --- | --- | ---: | --- | --- |',
+    '| Item key | DOI | PMID | Cite count | Support tier | Verification verdict | Citation locators | Exact evidence pages |',
+    '| --- | --- | --- | ---: | --- | --- | --- | --- |',
     ...rows.map((row) => `| ${Object.values(row).map(cell).join(' | ')} |`), '',
   ].join('\n');
 }
