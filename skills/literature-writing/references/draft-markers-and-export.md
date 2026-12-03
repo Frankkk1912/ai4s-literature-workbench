@@ -1,46 +1,70 @@
-# Draft markers, verification, and export
+# Outlines, draft verification, and export
 
-Use this path after a traceable review project already has `project.json`, a
-built corpus, and verified evidence cards. Do not invent card IDs or item keys.
-Do not treat `AI4S-Summary`, Agent Tags, titles, or search records as full-text
-evidence. `[EV:n]` search-record placeholders remain compatible only as
-`support_tier=search_record` and do not count as full-text support.
+Start with a built review project and verified evidence cards. A Zotero PDF
+highlight is a candidate quote. List highlights with `review_passages` and
+`source: "annotations"`, then submit candidates through `review_evidence_add`
+for the verbatim check against the corpus.
+
+## Outline check
+
+Call `review_outline_check` with the project slug. It reads `outline.json` by
+default. Each entry in `sections[].claims[]` contains `claim_id`, `text`, and
+`card_ids`. For Markdown, pass `outline_text` or a project-relative
+`outline_file` ending in `.md` or `.markdown`. Use headings for sections and
+bullets for claims. Attach card markers to each claim.
+
+Fix empty and unsupported claims, unsupported sections, and unknown references.
+Use the coverage gaps to review the corpus items the outline never cites.
+A direct `[@item:KEY]` reference contributes to corpus coverage. Evidence-card
+citations establish claim support and determine whether support is abstract-only
+or comes from a single item.
 
 ## Marker syntax
 
-Cite a card or a corpus item in Markdown with Pandoc-like markers:
+- `[@EC-ITEMKEY-0001]` for a verified evidence card.
+- `[@EC-ITEMKEY-0001, p. 1187]` for a card with a page locator. The parser also
+  accepts `pp.`, `page`, `第…页`, and a bare label.
+- `[@EC-ITEMKEY-0001; @EC-OTHER-0002]` for a cluster.
+- `[@item:ITEMKEY]` or `[@ITEMKEY]` for a corpus item.
+- `［@EC-ITEMKEY-0001］` for full-width brackets.
 
-- `[@EC-ITEMKEY-0001]` — a verified evidence card
-- `[@EC-ITEMKEY-0001, p. 1187]` — same card with a page locator (`p.`, `pp.`,
-  `page`, `第…页`, or a bare label)
-- `[@EC-ITEMKEY-0001; @EC-OTHER-0002]` — several cards in one cluster
-- `[@item:ITEMKEY]` or `[@ITEMKEY]` — a corpus item when no card is needed
-- Full-width brackets and punctuation are accepted: `［@EC-ITEMKEY-0001］`
+Markers in fenced or inline code are ignored. Reserve `[EV:n]` placeholders
+for search-record provenance. Use card citations for full-text evidence.
 
-Markers inside fenced or inline code are ignored. A marker must resolve to a
-real card or corpus item before export.
+## Verification and export
 
-## Workflow
+1. Call `review_verify_draft` with `slug` or `project_dir` and either
+   `draft_text` or `draft_file`. Fix errors for unknown references, stale
+   sources, locator and quote mismatches, numeric mismatches, and uncited
+   claims. Use `write_report: true` to save the machine audit and skeleton.
+2. Compare each skeleton `sentence` with its `quotes`. Call
+   `review_verify_draft` again with the same draft and an `apply_semantic`
+   array. Each entry includes the skeleton's `id`, `sentence_sha256`, and
+   `quotes_sha256`, plus `verdict` (`supported`, `partial`, or `unsupported`)
+   and `rationale`. Apply saves `verification.json` even for a partial batch.
+   An unsupported verdict adds an error. A partial verdict adds a warning.
+   Use the pending count to track outstanding reviews.
+3. Once errors are resolved and semantic review is complete, call
+   `review_export`. It writes under `exports/` and returns a bibliography
+   audit path, with key, DOI, PMID, citation count, support tier, and verdict.
 
-1. Draft claims only from saved cards or current corpus items. Every claim-like
-   sentence (numbers, comparisons, causal wording, in English or Chinese) needs
-   a marker.
-2. Call `review_verify_draft` with the project `slug` or `project_dir` and
-   either `draft_text` or `draft_file`. Fix every `error` (unknown or fabricated
-   keys, stale hashes, page or quote mismatches, number mismatches, uncited
-   claims) before exporting. Warnings include abstract-only support; info
-   includes single-source claims. Set `write_report: true` to save
-   `verification.json` in the project directory. The `semantic_skeleton` is for
-   a later human or model verdict (`supported` / `partial` / `unsupported`);
-   leave `verdict` null until that pass.
-3. Call `review_export` only after the audit is clean. `format` is `markdown`
-   or `docx`. Citation style and locale default to `project.json` (`vancouver`
-   and the project locale). Supported styles: Vancouver (default),
-   `china-national-standard-gb-t-7714-2015-numeric` (GB/T 7714-2015), and
-   `apa` (APA 7). Locales: `zh-CN`, `en-US`.
-4. Outputs land under the project `exports/` directory:
-   `draft.<style>.md` or `draft.<style>.docx`. The Markdown file has formatted
-   in-text citations and a reference list. The Word file contains live Zotero
-   fields (`ADDIN ZOTERO_ITEM CSL_CITATION` and `ADDIN ZOTERO_BIBL`) with
-   formatted fallback text. Open it in Microsoft Word and use the Zotero plugin
-   to refresh or restyle citations.
+| Format | Output |
+| --- | --- |
+| `markdown` | Markdown with formatted citations and references |
+| `docx` | Word file with live Zotero citation and bibliography fields |
+| `pandoc` | Markdown with Pandoc citekeys, a CSL-JSON bibliography, and the selected CSL style |
+| `rtf_scan` | Rich Text Format for Zotero's built-in RTF Scan |
+| `odf_scan` | Markdown text with item-linked Scannable Cite markers for the Zotero add-on |
+
+Style and locale default to `project.json`. Select Vancouver (`vancouver`),
+GB/T 7714-2015 numeric (`china-national-standard-gb-t-7714-2015-numeric`),
+or APA 7 (`apa`), and `en-US` or `zh-CN`. For Pandoc, run the returned
+`--citeproc` command from the exports directory with the companion files.
+
+## Optional Zotero evidence notes
+
+When requested, run `zotero_apply_review_notes` with the project slug to preview
+one `AI4S-Evidence: <slug>` child note per parent with cards. Review the HTML and
+decisions before applying with `dry_run: false` and `confirm_plan_hash` set to
+the approved `plan_hash`. Read the receipt and use a new preview for changed
+evidence or version conflicts. The tool is unavailable in read-only mode.

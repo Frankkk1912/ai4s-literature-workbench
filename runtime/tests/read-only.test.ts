@@ -27,6 +27,7 @@ describe('read-only mode tool set', () => {
       'zotero_ai_summary_context',
       'review_passages',
       'review_evidence_list',
+      'review_outline_check',
     ]) {
       expect(names).toContain(t);
     }
@@ -47,6 +48,7 @@ describe('read-only mode tool set', () => {
       'zotero_apply_import_plan',
       'zotero_backfill_metrics',
       'zotero_apply_ai_summaries',
+      'zotero_apply_review_notes',
     ]) {
       expect(names).not.toContain(t);
     }
@@ -56,7 +58,7 @@ describe('read-only mode tool set', () => {
 describe('workbench tool profile', () => {
   const config = { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } } as any;
 
-  it('exposes the three setup tools and only the thirty workflow-facing tools', () => {
+  it('exposes 35 workbench tools, including the three setup tools', () => {
     expect(selectActiveTools(config).map((tool) => tool.name)).toEqual([
       'setup_status',
       'open_setup',
@@ -89,8 +91,10 @@ describe('workbench tool profile', () => {
       'review_passages',
       'review_evidence_add',
       'review_evidence_list',
+      'review_outline_check',
       'review_verify_draft',
       'review_export',
+      'zotero_apply_review_notes',
     ]);
   });
 
@@ -99,6 +103,7 @@ describe('workbench tool profile', () => {
     expect(remote).not.toContain('open_setup');
     expect(remote).not.toContain('install_search_helper');
     expect(remote.filter((name) => name.startsWith('review_'))).toEqual([]);
+    expect(remote).not.toContain('zotero_apply_review_notes');
     expect(remote).toContain('setup_status');
     // Negative control: the same filter keeps it when OAuth is off.
     expect(selectActiveTools({ ...config, oauth: { enabled: false } } as any).map((tool) => tool.name)).toContain('open_setup');
@@ -117,6 +122,7 @@ describe('workbench tool profile', () => {
     expect(names).not.toContain('zotero_tag_manager');
     expect(names).not.toContain('zotero_sync_literature_project');
     expect(names).not.toContain('zotero_apply_ai_summaries');
+    expect(names).not.toContain('zotero_apply_review_notes');
     expect(names).toContain('zotero_semantic_tag_context');
     expect(names).toContain('zotero_ai_summary_context');
     expect(names).toContain('zotero_fulltext_context');
@@ -126,10 +132,10 @@ describe('workbench tool profile', () => {
     expect(names).toContain('setup_status');
     expect(names).toContain('open_setup');
     expect(names).toContain('install_search_helper');
-    for (const tool of ['review_project_init', 'review_corpus_build', 'review_passages', 'review_evidence_add', 'review_evidence_list', 'review_verify_draft', 'review_export']) {
+    for (const tool of ['review_project_init', 'review_corpus_build', 'review_passages', 'review_evidence_add', 'review_evidence_list', 'review_outline_check', 'review_verify_draft', 'review_export']) {
       expect(names).toContain(tool);
     }
-    expect(names).toHaveLength(20);
+    expect(names).toHaveLength(21);
   });
 });
 
@@ -162,6 +168,7 @@ describe('listHiddenTools: what setup_status tells the user is hidden', () => {
     expect(byName.get('zotero_create_items')).toBe('read_only');
     expect(byName.get('zotero_update_item')).toBe('read_only');
     expect(byName.get('zotero_apply_import_plan')).toBe('read_only');
+    expect(byName.get('zotero_apply_review_notes')).toBe('read_only');
     // zotero_index is deliberately kept in read-only mode, so it is not hidden.
     expect(byName.has('zotero_index')).toBe(false);
     // The local setup tools stay in read-only mode.

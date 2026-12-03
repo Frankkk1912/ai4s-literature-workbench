@@ -1,9 +1,10 @@
 import { join } from 'node:path';
+import { z } from 'zod';
 import { loadCorpusPages } from './corpus-text.js';
 import { segmentDraft, type DraftMarker } from './draft-markers.js';
 import { loadDraftSources, resolveDraftReference } from './draft-sources.js';
 import { normalizeForMatch } from './match-normalization.js';
-import { withReviewWrite, writeReviewFile } from './project.js';
+import { readReviewFile, textHash, withReviewWrite, writeReviewFile } from './project.js';
 import type { CorpusEntry, EvidenceCard } from './schemas.js';
 import { locateQuote } from './text-layer.js';
 
@@ -18,7 +19,20 @@ const SEVERITIES = {
   uncited_claim: 'error',
   abstract_only_support: 'warning',
   single_source: 'info',
+  semantic_unsupported: 'error',
+  semantic_partial: 'warning',
 } as const;
+
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
+export const semanticVerdictSchema = z.object({
+  id: z.string().regex(/^S-\d+-\d+$/u),
+  sentence_sha256: sha256,
+  quotes_sha256: sha256,
+  verdict: z.enum(['supported', 'partial', 'unsupported']),
+  rationale: z.string().trim().min(1).max(4_000),
+}).strict();
+export const semanticApplySchema = z.array(semanticVerdictSchema).min(1);
+type SemanticVerdict = z.infer<typeof semanticVerdictSchema>;
 
 type IssueCode = keyof typeof SEVERITIES;
 type IssueSeverity = typeof SEVERITIES[IssueCode];
@@ -81,8 +95,35 @@ function matchesPage(locator: string, card: EvidenceCard) {
   });
 }
 
-async function auditDraft(directory: string, draft: string) {
+async function savedVerdicts(path: string, draftHash: string): Promise<Map<string, SemanticVerdict>> {
+  const raw = await readReviewFile(path);
+  if (!raw) return new Map();
+  const saved = JSON.parse(raw);
+  if (saved?.draft_sha256 !== draftHash || !Array.isArray(saved.semantic_skeleton)) return new Map();
+  const verdicts = new Map<string, SemanticVerdict>();
+  for (const entry of saved.semantic_skeleton) {
+    const parsed = semanticVerdictSchema.safeParse({
+      id: entry?.id, sentence_sha256: entry?.sentence_sha256, quotes_sha256: entry?.quotes_sha256,
+      verdict: entry?.verdict, rationale: entry?.rationale,
+    });
+    if (parsed.success) verdicts.set(parsed.data.id, parsed.data);
+  }
+  return verdicts;
+}
+
+async function auditDraft(directory: string, draft: string, path: string, apply?: SemanticVerdict[]) {
   const sources = await loadDraftSources(directory);
+  const draft_sha256 = textHash(draft);
+  const previous = await savedVerdicts(path, draft_sha256).catch((error: unknown) => {
+    if (error instanceof SyntaxError) return new Map<string, SemanticVerdict>();
+    throw error;
+  });
+  const pending = new Map<string, SemanticVerdict>();
+  for (const verdict of apply ?? []) {
+    if (pending.has(verdict.id)) throw new Error(`Duplicate semantic verdict ID ${verdict.id}.`);
+    pending.set(verdict.id, verdict);
+  }
+  const semantic = { supported: 0, partial: 0, unsupported: 0, pending: 0 };
   const issues: DraftIssue[] = [];
   const sentences = [];
   const semantic_skeleton = [];
@@ -173,7 +214,25 @@ async function auditDraft(directory: string, draft: string) {
       add('single_source', 'All resolved citations for this sentence come from one item.', undefined, undefined, [...itemKeys][0]);
     }
     if (sentence.markers.length || claim_like) {
-      semantic_skeleton.push({ sentence: sentence.text, quotes: [...quotes], verdict: null });
+      const id = `S-${sentence.line}-${sentence.column}`;
+      const currentQuotes = [...quotes];
+      const sentence_sha256 = textHash(sentence.text);
+      const quotes_sha256 = textHash(JSON.stringify(currentQuotes));
+      const matches = (entry: SemanticVerdict) =>
+        entry.sentence_sha256 === sentence_sha256 && entry.quotes_sha256 === quotes_sha256;
+      const submitted = pending.get(id);
+      if (submitted && !matches(submitted)) throw new Error(`Semantic verdict ${id} does not match the current sentence or quotes hash.`);
+      pending.delete(id);
+      const saved = previous.get(id);
+      const decision = submitted ?? (saved && matches(saved) ? saved : undefined);
+      const verdict = decision?.verdict ?? null;
+      semantic[verdict ?? 'pending']++;
+      if (decision?.verdict === 'unsupported') add('semantic_unsupported', decision.rationale);
+      if (decision?.verdict === 'partial') add('semantic_partial', decision.rationale);
+      semantic_skeleton.push({
+        id, line: sentence.line, column: sentence.column, sentence: sentence.text, quotes: currentQuotes,
+        sentence_sha256, quotes_sha256, verdict, rationale: decision?.rationale ?? null,
+      });
     }
     sentences.push({
       sentence: sentence.text, line: sentence.line, column: sentence.column, claim_like,
@@ -181,9 +240,11 @@ async function auditDraft(directory: string, draft: string) {
       issue_codes: [...new Set(issues.slice(firstIssue).map((issue) => issue.code))],
     });
   }
+  if (pending.size) throw new Error(`Unknown semantic verdict ID(s): ${[...pending.keys()].join(', ')}.`);
   const summary = {
     sentence_count: sentences.length,
     marker_count,
+    semantic,
     errors: 0, warnings: 0, infos: 0,
     by_code: Object.fromEntries(Object.keys(SEVERITIES).map((code) => [code, 0])) as Record<IssueCode, number>,
   };
@@ -193,14 +254,15 @@ async function auditDraft(directory: string, draft: string) {
     else if (issue.severity === 'warning') summary.warnings++;
     else summary.infos++;
   }
-  return { schema_version: '1.0' as const, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton };
+  return { schema_version: '1.0' as const, draft_sha256, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton };
 }
 
-export async function verifyReviewDraft(directory: string, draft: string, writeReport = false) {
-  if (!writeReport) return auditDraft(directory, draft);
+export async function verifyReviewDraft(directory: string, draft: string, writeReport = false, applySemantic?: SemanticVerdict[]) {
+  const report_path = join(directory, 'verification.json');
+  const verdicts = applySemantic === undefined ? undefined : semanticApplySchema.parse(applySemantic);
+  if (!writeReport && !verdicts) return auditDraft(directory, draft, report_path);
   return withReviewWrite(directory, async () => {
-    const report = await auditDraft(directory, draft);
-    const report_path = join(directory, 'verification.json');
+    const report = await auditDraft(directory, draft, report_path, verdicts);
     await writeReviewFile(report_path, JSON.stringify(report, null, 2) + '\n');
     return { ...report, report_path };
   });

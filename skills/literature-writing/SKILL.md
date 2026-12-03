@@ -1,12 +1,10 @@
 ---
 name: literature-writing
 description: >-
-  Evidence-traced scientific literature writing for reviews, proposal
-  backgrounds, manuscript introductions/discussions, and DOCX-ready section
-  drafts. Use when the user has literature-research ranked evidence and/or Zotero
-  match metadata and wants synthesized prose, bilingual research background,
-  citation placeholders, reference audit tables, or manuscript-ready narrative
-  under a strict No Evidence, No Conclusion policy.
+  Write evidence-traced reviews, proposals, or manuscript sections from
+  literature-research evidence or a Zotero collection. Use for scientific
+  synthesis, bilingual prose, claim and citation audits, and manuscript
+  exports under the No Evidence, No Conclusion policy.
 ---
 
 # Literature Writing
@@ -22,7 +20,8 @@ the `ai4s-setup` skill, which connects them (and if that skill is missing too,
 follow the route for their app in `INSTALL.md` in the plugin root). Continue
 only once `setup_status` answers.
 
-This skill needs no keys. It needs saved evidence: `ranked_all.json` (or
+For a traceable review from a Zotero library, follow the collection workflow
+below. For writing from a literature search, use saved `ranked_all.json` (or
 `.csv`) from `literature-research`. `report.md` is the search record
 (question, queries, counts, and the selected-paper table). It is provenance,
 not a draft answer. Confirm the ranked evidence exists. If it does not, stop
@@ -31,16 +30,15 @@ to run `literature-research` first. Never draft from memory. Never ask for a
 key in chat.
 
 ## Overview
-Use this skill to write scientific prose from saved evidence artifacts. It does
-not search databases or manage a Zotero library directly; it consumes outputs
-from `literature-research` and optionally `literature-manager`.
+Use this skill to write scientific prose from saved evidence in a local review
+project or from the outputs of `literature-research` and `literature-manager`.
 
 The hard rule is **No Evidence, No Conclusion**. Every claim must trace to saved
 evidence, not memory, plausible mechanisms, or library metadata alone.
 
 ## Dependencies
-- `literature-research`: required for the search record, ranked evidence,
-  abstracts, and source links. The search record does not contain the answer.
+- `literature-research`: required in search-based writing for the search record,
+  ranked evidence, abstracts, and source links.
 - `literature-manager`: optional for Zotero keys, collection metadata,
   duplicate status, tags, and note handoffs.
 - `documents:documents`: use only after Markdown prose is stable and the user
@@ -89,9 +87,8 @@ If the user asks for writing before evidence exists, route to
 Read `references/writing-contract.md` for input/output and quality-gate rules.
 Read `references/citation-policy.md` when citation placeholders, reference
 tables, or final citation ordering matter.
-Read `references/draft-markers-and-export.md` for `[@EC-…]` markers, draft
-audit, and Vancouver / GB/T 7714-2015 / APA 7 Markdown or live-Zotero Word
-export.
+Read `references/draft-markers-and-export.md` for claim outlines, draft
+verification, and citation export.
 
 ## Writing Modes
 - Review section: synthesize themes across ranked evidence and mark conflicts.
@@ -102,9 +99,32 @@ export.
   direct support from speculation.
 - Bilingual report prose: write rigorous English/Chinese sections while
   preserving scientific terminology and evidence traceability.
-- Traceable review from a Zotero collection: write with `[@EC-…]` / `[@item:…]`
-  markers against a local review project, run `review_verify_draft`, then
-  `review_export` to Markdown or a Word file with live Zotero citations.
+- Traceable review from a Zotero collection: verify quotes, build a card-backed
+  outline, and cite those cards in the manuscript.
+
+## Traceable Review From a Zotero Collection
+
+1. Resolve the Zotero library and collection or item keys. Call
+   `review_project_init` with the review question and scope, then
+   `review_corpus_build` to inventory full text, abstracts, and missing PDFs.
+2. Use `review_passages` to locate candidate quotes. Use
+   `source: "annotations"` for Zotero highlights. Submit quotes with a claim
+   and claim type to `review_evidence_add` and keep the accepted card IDs.
+   Retrieve existing cards with `review_evidence_list`.
+3. Draft `outline.json` or a Markdown bullet outline with evidence card
+   citations. Run `review_outline_check` to find errors, gaps in coverage,
+   single-source claims, and abstract-only support before drafting.
+4. Cite substantive claims with `[@EC-…]` markers. Use `[@item:…]` for
+   bibliographic references. Use verified evidence cards for findings,
+   mechanisms, and other substantive claims.
+5. Run `review_verify_draft`. Read each skeleton sentence with its quotes.
+   Submit a verdict and rationale with its ID and both hashes in
+   `apply_semantic`. Revise unsupported claims, address partial support, and
+   finish the pending verdicts before exporting.
+6. Call `review_export` in the requested format and include the bibliography
+   audit alongside the manuscript. If the user requests Zotero evidence notes,
+   use `zotero_apply_review_notes` to preview them and apply only the confirmed
+   plan hash. Report any conflicts from the receipt.
 
 ## Common Mistakes
 - Do not write a literature narrative from Zotero titles alone.

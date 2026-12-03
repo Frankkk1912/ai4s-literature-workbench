@@ -97,4 +97,20 @@ PDF 全文偏移基于物理页顺序拼接的字符串，页与页之间为两�
 
 `pages` 按物理页顺序排列，`page_labels` 与逐页标签一致。`paragraphs` 是有序、互不重叠的页内半开区间，未分段或空页用空数组。提取时以列边界、行距和缩进划分段落。少于 8 个非空白、非替换字符时，`text_status` 为 `no_text`。图像扫描件保留物理页和标签，页文本为空。
 
-草稿引用标记、`review_verify_draft` 校验和 Markdown / Word 导出见 `draft-markers-and-export.md`。
+## 提纲、校验与 Zotero 笔记
+
+`outline.json` 的 `sections[].claims[]` 中，每条论断包含 `claim_id`、`text` 和
+`card_ids`。Markdown 提纲使用标题和项目符号，卡片引用沿用 `[@EC-…]`。直接引用
+`[@item:KEY]` 计入语料覆盖率，论断支撑来自证据卡。
+
+`review_passages` 的 `source: "annotations"` 返回高亮候选的条目键、附件键、批注键、
+引语、页码和页面标签。用 `review_evidence_add` 在当前语料文本中逐字定位后，才能生成卡片。
+
+`verification.json` 的 `semantic_skeleton` 每条包含 `id`、`sentence`、`quotes`、
+`sentence_sha256` 和 `quotes_sha256`。通过 `apply_semantic` 提交 ID、两个哈希、
+判定和理由。已处理和待处理的数量记录在 `summary.semantic`。
+
+Zotero 子笔记以 `[AI4S-Evidence-Note:v1:<slug>:<item_key>]` 标记归属，每张卡对应
+`[AI4S-Evidence-Card:v1:<card_id>]`。本地 `evidence.jsonl` 保存卡片完整记录。
+
+具体步骤见 [提纲、校验与导出](draft-markers-and-export.md)。

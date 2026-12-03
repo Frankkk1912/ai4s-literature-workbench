@@ -1,9 +1,10 @@
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
+import { BbtClient } from '../api/bbt-client.js';
 import { readReviewFile, reviewDirectory } from '../features/review/project.js';
-import { exportReviewDraft } from '../features/review/render.js';
+import { exportReviewDraft, REVIEW_EXPORT_FORMATS } from '../features/review/render.js';
 import { reviewLibrarySchema } from '../features/review/schemas.js';
-import { verifyReviewDraft } from '../features/review/verify.js';
+import { semanticApplySchema, verifyReviewDraft } from '../features/review/verify.js';
 import { ok, type ToolContext, type ToolDefinition } from '../registry/registry.js';
 import { projectDirectory, reviewProjectArgs } from './review-args.js';
 
@@ -45,33 +46,35 @@ async function readDraft(args: DraftArgs, ctx: ToolContext) {
 export const reviewVerifyDraft: ToolDefinition = {
   name: 'review_verify_draft',
   title: 'Verify review draft citations and claims',
-  description: 'Audit Markdown citations against saved review evidence and the current corpus. Checks keys, hashes, quotes, locators, numeric claims, and coverage. Returns findings and a semantic-review skeleton. Optionally saves verification.json in the local project.',
+  description: 'Audit Markdown citations against saved review evidence and the current corpus. Returns machine findings and a semantic-review skeleton. Submit apply_semantic to validate verdicts against the current sentence and quotes hashes and save verification.json.',
   inputSchema: {
     ...draftArgs,
     write_report: z.boolean().optional().describe('Save verification.json in the project directory. Default false.'),
+    apply_semantic: semanticApplySchema.optional().describe('Submit verdicts with the skeleton IDs, sentence and quotes hashes, and rationale. Applying saves verification.json.'),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (args, ctx) => {
     const { directory, draft } = await readDraft(args as DraftArgs, ctx);
-    const report = await verifyReviewDraft(directory, draft, args.write_report);
-    return ok(report, `Checked ${report.summary.sentence_count} sentence(s). Found ${report.summary.errors} error(s) and ${report.summary.warnings} warning(s).`);
+    const report = await verifyReviewDraft(directory, draft, args.write_report, args.apply_semantic);
+    return ok(report, `Checked ${report.summary.sentence_count} sentence(s). Found ${report.summary.errors} error(s), ${report.summary.warnings} warning(s), and ${report.summary.semantic.pending} pending semantic verdict(s).`);
   },
 };
 
 export const reviewExport: ToolDefinition = {
   name: 'review_export',
-  title: 'Export a review to Markdown or Zotero-enabled Word',
-  description: 'Render a review draft and its bibliography with Vancouver, GB/T 7714-2015 numeric, or APA 7 in zh-CN or en-US. Citeproc style and locale default to project settings. Writes Markdown or a DOCX with live Zotero citations under the local project exports directory.',
+  title: 'Export a review with citations and a bibliography audit',
+  description: 'Export styled Markdown, a DOCX with live Zotero citations, Pandoc Markdown with a CSL-JSON bibliography, Zotero RTF Scan, or ODF Scannable Cite Markdown. Style and locale default to project settings. Writes under the local project exports directory.',
   inputSchema: {
     ...draftArgs,
-    format: z.enum(['markdown', 'docx']),
+    format: z.enum(REVIEW_EXPORT_FORMATS),
     style: z.string().trim().min(1).optional(),
     locale: z.enum(['zh-CN', 'en-US']).optional(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   handler: async (args, ctx) => {
     const { directory, draft } = await readDraft(args as DraftArgs, ctx);
-    const result = await exportReviewDraft(directory, draft, { format: args.format, style: args.style, locale: args.locale }, ctx);
+    const bbt = args.format === 'pandoc' && ctx.local ? new BbtClient({ port: ctx.config.localPort }) : undefined;
+    const result = await exportReviewDraft(directory, draft, { format: args.format, style: args.style, locale: args.locale }, { ...ctx, bbt });
     return ok(result, `Exported ${result.citation_count} citation(s) to ${result.path}.`);
   },
 };

@@ -3,9 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BbtClient } from '../../../src/api/bbt-client.js';
 import { buildReviewCorpus } from '../../../src/features/review/corpus.js';
+import { addReviewEvidence } from '../../../src/features/review/evidence-store.js';
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
 import { exportReviewDraft } from '../../../src/features/review/render.js';
+import { verifyReviewDraft } from '../../../src/features/review/verify.js';
 import { article, itemsScope, reviewMock } from './helpers.js';
 
 const gb = 'china-national-standard-gb-t-7714-2015-numeric';
@@ -167,5 +170,90 @@ describe('review export', () => {
       .rejects.toThrow('unknown_card');
     expect(mock.router.getItem).not.toHaveBeenCalled();
     await expect(readFile(join(mock.directory, 'exports', 'draft.vancouver.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('uses BBT citekeys by item identity and writes matching CSL-JSON and a citeproc command', async () => {
+    const mock = await project();
+    const bbt = new BbtClient({ fetchImpl: vi.fn(async (_url, init) => {
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        method: 'item.citationkey', params: [['ENITEM01', 'ZHITEM01']],
+      });
+      return Response.json({ result: { ZHITEM01: 'wang2022', ENITEM01: 'garcia2021' } });
+    }) });
+    const draft = 'Prior results [@ENITEM01, p. 12; @ZHITEM01].\n\nAgain [@ENITEM01].';
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'pandoc', style: 'apa' }, { ...mock.ctx, bbt });
+    expect(result).toMatchObject({
+      citekeys: { ENITEM01: 'garcia2021', ZHITEM01: 'wang2022' },
+      bibliography_audit: [{ item_key: 'ENITEM01', cite_count: 2 }, { item_key: 'ZHITEM01', cite_count: 1 }],
+    });
+    expect(result.content).toContain('Prior results [@garcia2021, p. 12; @wang2022].\n\nAgain [@garcia2021].');
+    expect(result.content).toContain('pandoc --citeproc --bibliography=draft.apa.pandoc.csl.json');
+    expect(JSON.parse(await readFile(result.bibliography_path!, 'utf8'))).toMatchObject([
+      { id: 'garcia2021', type: 'article-journal' }, { id: 'wang2022', title: '模拟对照研究' },
+    ]);
+    expect(await readFile(result.csl_path!, 'utf8')).toContain('http://www.zotero.org/styles/apa');
+  });
+
+  it('falls back per item on missing or duplicate BBT keys and when BBT is unreachable', async () => {
+    const mock = await project();
+    const draft = 'Prior results [@ZHITEM01; @ENITEM01].';
+    const exportWith = (fetchImpl: typeof fetch) => exportReviewDraft(mock.directory, draft, { format: 'pandoc' },
+      { ...mock.ctx, bbt: new BbtClient({ fetchImpl }) });
+    const missingFirst = await exportWith(async () => Response.json({ result: { ENITEM01: 'garcia2021' } }));
+    expect(missingFirst.content).toContain('[@zotero-user-123-ZHITEM01; @garcia2021]');
+    const duplicate = await exportWith(async () => Response.json({ result: { ENITEM01: 'same', ZHITEM01: 'same' } }));
+    const offline = await exportWith(async () => { throw new Error('fixture offline'); });
+    expect(duplicate.content).toBe(offline.content);
+    expect(offline.content).toContain('[@zotero-user-123-ZHITEM01; @zotero-user-123-ENITEM01]');
+  });
+
+  it('resolves a public group to its desktop BBT library ID', async () => {
+    const mock = await project('group');
+    mock.items.get('ENITEM01').library = { id: 456, name: 'Fixture group' };
+    const bbt = new BbtClient({ fetchImpl: vi.fn(async (_url, init) => {
+      const { method, params } = JSON.parse(String(init?.body));
+      if (method === 'user.groups') return Response.json({ result: [{ id: 7, name: 'Fixture group' }] });
+      expect(params).toEqual([['7:ENITEM01']]);
+      return Response.json({ result: { '7:ENITEM01': 'group2021' } });
+    }) });
+    const result = await exportReviewDraft(mock.directory, 'Prior results [@ENITEM01].', { format: 'pandoc' }, { ...mock.ctx, bbt });
+    expect(result.content).toContain('[@group2021]');
+  });
+
+  it.each(['user', 'group'] as const)('writes Scannable Cite text for a %s library', async (type) => {
+    const mock = await project(type);
+    const result = await exportReviewDraft(mock.directory, 'Both [@ENITEM01, p. 12; @ZHITEM01].', { format: 'odf_scan' }, mock.ctx);
+    const prefix = `${type === 'user' ? 'zu' : 'zg'}:${mock.library.id}`;
+    expect(result.path).toMatch(/\.odf-scan\.md$/u);
+    expect(result.content).toBe(`Both { | Garcia, 2021 | p. 12 | | ${prefix}:ENITEM01 } { | 王, 2022 |  | | ${prefix}:ZHITEM01 }.\n`);
+  });
+
+  it('writes real Unicode RTF with the built-in RTF Scan syntax and locators', async () => {
+    const mock = await project();
+    const result = await exportReviewDraft(mock.directory, '证据 {text} [@ENITEM01, pp. 12–14; @ZHITEM01].', { format: 'rtf_scan' }, mock.ctx);
+    expect(result.path).toMatch(/\.rtf$/u);
+    expect(result.content).toMatchInlineSnapshot(`
+      "{\\rtf1\\ansi\\uc1
+      \\u-29759?\\u25454? \\{text\\} \\{Garcia, "A & B < C", 2021, 12-14; \\u29579?, "\\u27169?\\u25311?\\u23545?\\u29031?\\u30740?\\u31350?", 2022\\}.\\par
+
+      }
+      "
+    `);
+  });
+
+  it('writes an audit table with identifiers, support and applied semantic verdicts', async () => {
+    const mock = await project();
+    const key = 'ENITEM01';
+    const quote = 'The calibration produced a plateau in the test chamber.';
+    Object.assign(mock.items.get(key).data, { DOI: '10.1234/example', extra: 'PMID: 12345678', abstractNote: quote });
+    await buildReviewCorpus(mock.directory, mock.ctx, { force: true });
+    await addReviewEvidence(mock.directory, [{ item_key: key, quote, claim: 'A plateau occurred.', claim_type: 'finding' }]);
+    const draft = 'A plateau occurred [@EC-ENITEM01-0001].';
+    const [{ id, sentence_sha256, quotes_sha256 }] = (await verifyReviewDraft(mock.directory, draft)).semantic_skeleton;
+    await verifyReviewDraft(mock.directory, draft, false, [
+      { id, sentence_sha256, quotes_sha256, verdict: 'unsupported', rationale: 'The draft overstates the finding.' },
+    ]);
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown' }, mock.ctx);
+    expect(await readFile(result.audit_path, 'utf8')).toContain('| ENITEM01 | 10.1234/example | 12345678 | 1 | abstract | unsupported |');
   });
 });
