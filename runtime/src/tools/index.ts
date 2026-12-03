@@ -53,6 +53,7 @@ import reviewProjectInit from './review-project-init.js';
 import reviewCorpusBuild from './review-corpus-build.js';
 import reviewPassages from './review-passages.js';
 import { reviewEvidenceAdd, reviewEvidenceList } from './review-evidence.js';
+import { reviewExport, reviewVerifyDraft } from './review-draft.js';
 
 export const tools: ToolDefinition[] = [
   // First-run setup
@@ -119,4 +120,6 @@ export const tools: ToolDefinition[] = [
   reviewPassages,
   reviewEvidenceAdd,
   reviewEvidenceList,
+  reviewVerifyDraft,
+  reviewExport,
 ];

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -26,8 +26,20 @@ describe('review tool handlers', () => {
     ['review_passages', { slug, query: 'test', limit: 31 }],
     ['review_evidence_add', { slug, cards: [] }],
     ['review_evidence_list', { slug, support_tier: 'search_record' }],
+    ['review_verify_draft', { project_dir: './relative', draft_text: '# Draft' }],
+    ['review_export', { slug, draft_text: '# Draft', format: 'pdf' }],
   ])('validates input for %s', async (name, args) => {
     await expect(call(name, args, reviewMock(dataDir).ctx)).rejects.toBeInstanceOf(z.ZodError);
+  });
+
+  it('validates draft and project selectors before reading files', async () => {
+    const { ctx } = reviewMock(dataDir);
+    await expect(call('review_verify_draft', { slug, draft_text: 'Text', draft_file: 'draft.md' }, ctx))
+      .rejects.toThrow('either draft_text or draft_file');
+    await expect(call('review_verify_draft', { project_dir: join(dataDir, 'user-123', slug), draft_text: 'Text' }, ctx))
+      .rejects.toThrow('managed review project directory');
+    await expect(call('review_export', { draft_text: 'Text', format: 'docx' }, ctx))
+      .rejects.toThrow('either slug or project_dir');
   });
 
   it('initializes idempotently with citation defaults and handles conflicting project settings', async () => {
@@ -66,6 +78,23 @@ describe('review tool handlers', () => {
     expect(JSON.stringify(added)).not.toContain('silver plateau');
     const listed = await call('review_evidence_list', { slug, item_keys: ['ENITEM01'], format: 'csv' }, mock.ctx);
     expect(listed.structuredContent).toMatchObject({ total: 1, cards: [{ card_id: 'EC-ENITEM01-0001', quote: cards.quote }], format: 'csv' });
+
+    const directory = reviewDirectory(dataDir, mock.library, slug);
+    const draft = 'The chamber recorded a plateau [@EC-ENITEM01-0001, p. 1187].';
+    const audit = await call('review_verify_draft', { slug, draft_text: draft }, mock.ctx);
+    expect(audit.structuredContent).toMatchObject({ ok: true, summary: { errors: 0, marker_count: 1 } });
+    expect(audit.structuredContent).not.toHaveProperty('report_path');
+    await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+
+    await writeFile(join(directory, 'manuscript.md'), draft);
+    const saved = await call('review_verify_draft', { project_dir: directory, draft_file: 'manuscript.md', write_report: true }, mock.ctx);
+    expect(saved.structuredContent).toMatchObject({ ok: true, report_path: join(directory, 'verification.json') });
+    mock.items.get('ENITEM01').csljson = JSON.stringify([{ type: 'article-journal', title: 'Calibration study' }]);
+    const exported = await call('review_export', { project_dir: directory, draft_file: 'manuscript.md', format: 'markdown' }, mock.ctx);
+    expect(exported.structuredContent).toMatchObject({
+      style: 'vancouver', path: join(directory, 'exports', 'draft.vancouver.md'),
+      content: expect.stringContaining('The chamber recorded a plateau (1:1187).'),
+    });
 
     await call('review_project_init', { ...init, question: 'Different question', overwrite: true }, mock.ctx);
     await expect(call('review_passages', { slug, query: 'silver plateau' }, mock.ctx)).rejects.toThrow('settings changed');

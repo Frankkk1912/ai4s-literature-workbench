@@ -26,7 +26,7 @@ function evidenceIdentity(itemKey: string, quoteHash: string, claim: string): st
   return JSON.stringify([itemKey, quoteHash, claim.trim()]);
 }
 
-async function readEvidence(directory: string) {
+export async function readEvidence(directory: string) {
   const raw = await readReviewFile(join(directory, 'evidence.jsonl')) ?? '';
   const cards: EvidenceCard[] = [];
   const ids = new Set<string>();
