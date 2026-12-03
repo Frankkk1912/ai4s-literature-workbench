@@ -10,13 +10,23 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [0.4.0] - 2026-12-03
+
+### Added
+
 - `setup_status` now confirms the Zotero Desktop add-on is actually loaded
-  instead of only finding it in the profile: it sends a ping over the v0.3
-  plugin jobs channel, reports "loaded and running" with the add-on's own
-  version, and falls back to the previous config-file readout when the ping
-  times out or the add-on is absent. Ping receipts may now carry the add-on's
-  manifest version (`addon_version`, ping jobs only, semver-validated), so
-  the status tool no longer has to say "cannot confirm it loaded".
+  instead of only finding it in the profile. It silently reads the heartbeat
+  (`presence.json`) the add-on refreshes on every scan, reports "loaded and
+  running" with the add-on's clean manifest version (`addon_version`,
+  semver-validated, omitted when dirty or missing), and falls back to the
+  previous config-file readout when the heartbeat is missing or stale. No
+  confirmation dialog appears in Zotero on the `setup_status` path. The
+  `ping` job type stays the explicit connectivity test, and ping receipts
+  may still carry the same `addon_version` (ping jobs only).
 - EasyScholar journal matching now survives PubMed-style titles: a trailing
   ` : ABBREVIATION` suffix (fullwidth colon included) is stripped before the
   name query, and when a record has an ISSN that the bundled JCR CSV knows,
@@ -96,6 +106,11 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
   Python import path rejected them with `unknown evidence ID`. Alias keys
   matching no record, more than one record, or two different levels for one
   record are still errors, never a silent Priority 1.
+- Fixes prepared as v0.3.1 landed on main after 0.3.0 and ship in this
+  release (PR #48). That patch was not published on its own. The notes
+  that follow cover the import-plan hash, the TLS handshake retry, OpenAlex
+  degrade, and the Europe PMC probe budget; broader `plan-import` ID
+  selection is under Changed.
 - Import plans with mixed-case tags (for example `JCR:Q1` next to
   `import-run:...`) no longer fail the dry run with a hash mismatch: the
   runtime and the Python `plan-import` helper now both order strings by code
@@ -112,31 +127,31 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Changed
 
-- The Zotero MCP initialize handshake name is `ai4s-literature-zotero`, the
-  same name `setup_status`, `zotero_whoami`, the plugin manifests, and
-  `.mcp.json` already use. The process used to announce `literature-zotero-mcp`,
-  which is also the retired desktop extension's name. Host entries already
-  named `ai4s-literature-zotero` keep working after a restart. Rename a
-  hand-written entry that still uses `literature-zotero-mcp` for this
-  workbench; remove that name only when it is the retired extension. The npm
-  package name and the on-disk data directory stay `literature-zotero-mcp`.
-  Package, plugin, and add-on versions stay 0.3.0.
+- The Zotero MCP initialize handshake name is `ai4s-literature-zotero`
+  (PR #55), the same name `setup_status`, `zotero_whoami`, the plugin
+  manifests, and `.mcp.json` already use. The process used to announce
+  `literature-zotero-mcp`, which is also the retired desktop extension's
+  name. Host entries already named `ai4s-literature-zotero` keep working
+  after a restart. Rename a hand-written entry that still uses
+  `literature-zotero-mcp` for this workbench; remove that name only when it
+  is the retired extension. The npm package name and the on-disk data
+  directory stay `literature-zotero-mcp`. Package, plugin, and add-on
+  versions are 0.4.0.
 - `review` is PubMed-only unless a free `OPENALEX_API_KEY` is configured. OpenAlex
   requests send `api_key` instead of the retired polite-pool `mailto`.
   `zotero_scholar` uses the same key when set. The key is not written into
   search artifacts. Queries that contain `*` or `?` use `search.exact` to avoid
   HTTP 400 from the stemmed `search` parameter.
 - `plan-import --select-id` / `--selection-json` also accept a PMID, a bare DOI,
-  or a doi.org URL, and an unknown ID error lists example IDs from the file.
-- `setup_status` no longer sends a ping job to confirm the Zotero Desktop
-  add-on: it silently reads the heartbeat (`presence.json`) the add-on
-  refreshes on every scan, which now may carry the add-on's clean manifest
-  version (`addon_version`, semver-validated, omitted when dirty or missing).
-  A fresh heartbeat reports the add-on as loaded and running, with its version
-  when present; a missing or stale heartbeat falls back to the previous
-  config-file readout. No confirmation dialog appears in Zotero on the
-  `setup_status` path, and the 5-second ping wait is gone. The `ping` job
-  type stays as the explicit, confirmatory connectivity test.
+  or a doi.org URL, and an unknown ID error lists example IDs from the file
+  (PR #48).
+- `setup_status` confirms the Zotero Desktop add-on from that silent
+  `presence.json` heartbeat rather than a ping job. A fresh heartbeat
+  reports the add-on as loaded and running, with its version when present;
+  a missing or stale heartbeat falls back to the config-file readout. No
+  confirmation dialog appears in Zotero on the `setup_status` path, and
+  there is no 5-second ping wait. The `ping` job type stays the explicit,
+  confirmatory connectivity test.
 
 ## [0.3.0] - 2026-11-27
 

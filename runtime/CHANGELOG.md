@@ -7,7 +7,15 @@ All notable changes to Zoteus are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
-- `setup_status` now pings the v0.3 plugin jobs channel to confirm the Zotero Desktop add-on is loaded and to report its manifest version, falling back to the previous config-file readout when the ping times out or the add-on is absent. Ping receipts may carry a semver-validated `addon_version` (ping jobs only).
+
+### Changed
+
+### Fixed
+
+## [0.4.0] - 2026-12-03
+
+### Added
+- `setup_status` confirms the Zotero Desktop add-on is loaded by silently reading the heartbeat (`presence.json`) the add-on refreshes on every scan, and reports its clean manifest version when present. A missing or stale heartbeat falls back to the previous config-file readout. No confirmation dialog appears on this path. Ping receipts may still carry a semver-validated `addon_version` (ping jobs only); the `ping` job stays the explicit connectivity test.
 - `zotero_lookup_identifiers`: a read-only batch (up to 50) exact DOI/PMID presence check against the default library (bare, `doi:`-prefixed, or doi.org URLs; PMIDs bare or `pmid:`-prefixed). Reports the matching item key, title, and itemType, or not found. Use it instead of repeated keyword `zotero_search_items` queries.
 - `zotero_find_available_pdf`: runs Zotero Desktop's own Find Available PDF on
   selected parent item keys through the plugin jobs channel. The add-on's new
@@ -19,16 +27,17 @@ All notable changes to Zoteus are documented here. The format is based on
   an ack timeout reuses the still-pending job instead of stacking a second one.
 
 ### Changed
-- The MCP initialize handshake name is `ai4s-literature-zotero` (`SERVER_NAME`), matching `setup_status` and `zotero_whoami`. It previously announced `literature-zotero-mcp`. Rename a hand-written host entry that still uses the old name for this server; the on-disk data directory stays `literature-zotero-mcp`. The npm package name is unchanged. Version stays 0.3.0.
-- `setup_status` no longer sends a ping job to confirm the Zotero Desktop
-  add-on: it silently reads the heartbeat (`presence.json`) the add-on
-  refreshes on every scan, which now may carry the add-on's clean manifest
-  version (`addon_version`, semver-validated, omitted when dirty or missing).
-  A fresh heartbeat reports the add-on as loaded and running, with its version
-  when present; a missing or stale heartbeat falls back to the previous
-  config-file readout. No confirmation dialog appears in Zotero on the
-  `setup_status` path, and the 5-second ping wait is gone. The `ping` job
-  type stays as the explicit, confirmatory connectivity test.
+- The MCP initialize handshake name is `ai4s-literature-zotero` (`SERVER_NAME`, PR #55), matching `setup_status` and `zotero_whoami`. It previously announced `literature-zotero-mcp`. Rename a hand-written host entry that still uses the old name for this server; the on-disk data directory stays `literature-zotero-mcp`. The npm package name is unchanged. Version is 0.4.0.
+- `setup_status` confirms the Zotero Desktop add-on from that silent
+  `presence.json` heartbeat rather than a ping job. A fresh heartbeat
+  reports the add-on as loaded and running, with its clean manifest version
+  when present; a missing or stale heartbeat falls back to the config-file
+  readout. No confirmation dialog appears in Zotero on the `setup_status`
+  path, and there is no 5-second ping wait. The `ping` job type stays the
+  explicit, confirmatory connectivity test.
+
+### Fixed
+- v0.3.1 fixes that landed on main after 0.3.0 ship in this release (PR #48). Import-plan hashes agree with the Python helper for mixed-case tags, and the Europe PMC `setup_status` probe has a 15 s budget (other probes stay at 6 s).
 
 ## [1.0.2] — 2026-06-01
 
