@@ -222,6 +222,21 @@ MCP”); it is retired and no route here installs it. `setup_status` and
 `zotero_whoami` report this server's name and version, so you can always tell
 which one answered.
 
+The MCP initialize handshake now uses that same name. `setup_status` and
+`zotero_whoami` already report `server.name` `ai4s-literature-zotero`; this
+process used to announce `literature-zotero-mcp` in the initialize response,
+the same string as the retired extension. Host entries shipped by this
+repository were already keyed `ai4s-literature-zotero` and do not need a new
+install. Restart the host after you update so it picks up the new handshake.
+
+If a hand-written entry is still named `literature-zotero-mcp` and its command
+runs this workbench (`runtime/dist/index.js` or `runtime/bundle/index.mjs`),
+rename that entry to `ai4s-literature-zotero` and restart. Do not keep a
+second entry under the old name. Settings, the search index, and the Zotero
+add-on job folder stay in the data directory `literature-zotero-mcp`
+(`LITERATURE_ZOTERO_MCP_DATA_DIR` still overrides it). This rename does not
+move that folder.
+
 If the host shows two sets of Zotero tools at once — for example tool prefixes
 from both `ai4s-literature-zotero` and `literature-zotero-mcp`, or a second
 `setup_status`-like tool — the old desktop extension is still installed. Two
@@ -243,7 +258,7 @@ that host's tool or server list, keep the ones named `ai4s-literature-*`.
 
 ## Check at the end
 
-1. The tool list includes `setup_status` (the `fulltext_*` tools are optional). If it is missing, say "My search tools are not connected yet", name the step that failed, give one next action, and stop. Otherwise call it and show its `rendered` text. When the rendered Network check shows a required endpoint unreachable, do not report online search under Works now — the status itself has moved it to Needs you; show the failure lines instead. If your host also lists Zotero tools from `literature-zotero-mcp` ("Literature Zotero MCP"), follow [Duplicate Zotero tool sets](#duplicate-zotero-tool-sets).
+1. The tool list includes `setup_status` (the `fulltext_*` tools are optional). If it is missing, say "My search tools are not connected yet", name the step that failed, give one next action, and stop. Otherwise call it and show its `rendered` text. When the rendered Network check shows a required endpoint unreachable, do not report online search under Works now — the status itself has moved it to Needs you; show the failure lines instead. If your host also lists Zotero tools from `literature-zotero-mcp` ("Literature Zotero MCP"), or that is the only Zotero server name it shows, follow [Duplicate Zotero tool sets](#duplicate-zotero-tool-sets). `setup_status.server.name` for this workbench is `ai4s-literature-zotero`.
 2. Run one real search so the user sees a result. From the folder that holds `literature-research/`, in a private temporary folder, with `uv run` replaced by `search_helper.run` from `setup_status` (`run.posix` or `run.powershell`):
 
    ```text

@@ -1,6 +1,7 @@
 // IMPORTANT: stdout carries the JSON-RPC stream on stdio transport.
 // All logging MUST go to stderr.
 import { redactArgs } from './redact.js';
+import { SERVER_NAME } from './server-identity.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogFormat = 'text' | 'json';
@@ -22,7 +23,7 @@ export function createLogger(level: LogLevel | string = 'info', format: LogForma
     if (format === 'json') {
       process.stderr.write(`${safeStringify({ level: lvl, time: new Date().toISOString(), msg })}\n`);
     } else {
-      process.stderr.write(`[literature-zotero-mcp] ${lvl.toUpperCase()} ${msg}\n`);
+      process.stderr.write(`[${SERVER_NAME}] ${lvl.toUpperCase()} ${msg}\n`);
     }
   };
   return {

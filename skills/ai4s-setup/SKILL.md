@@ -137,15 +137,21 @@ Two more things `setup_status` and `zotero_whoami` tell you:
 - **Which server answered.** Both report the server name (`ai4s-literature-zotero`),
   its version, the tool profile, whether the process is read-only, and the write
   channel (a Zotero key with write access, and/or Zotero 10 desktop saving).
-  Use them instead of guessing whether saving is possible.
+  The MCP initialize handshake uses that same name. Use them instead of guessing
+  whether saving is possible.
 - **A retired duplicate extension.** If your host also lists Zotero tools from
-  `literature-zotero-mcp` ("Literature Zotero MCP"), the old desktop extension
-  is still installed and the two sets of tools do not share settings. Do not
-  remove anything yourself, and never read or edit files under
-  `~/Library/Application Support/Claude/`. Ask the user to remove the old one
-  in Claude Desktop (Settings → Extensions, find `literature-zotero-mcp`,
-  Remove, restart), then run the check again with the remaining
-  `ai4s-literature-zotero` tools. When a required endpoint fails the network
+  `literature-zotero-mcp` ("Literature Zotero MCP"), or that is the only Zotero
+  server name it shows, the old desktop extension is still installed or a
+  hand-written config still uses the previous handshake name. The two do not
+  share settings when both are enabled. Do not remove anything yourself, and
+  never read or edit files under `~/Library/Application Support/Claude/`. Ask
+  the user to remove the old extension in Claude Desktop (Settings →
+  Extensions, find `literature-zotero-mcp`, Remove, restart). If the entry is
+  a hand-written config whose command runs this workbench, ask them to
+  rename that entry to `ai4s-literature-zotero` instead of deleting the
+  only copy, then restart. Run the check again with the remaining
+  `ai4s-literature-zotero` tools. The on-disk data directory stays
+  `literature-zotero-mcp`. When a required endpoint fails the network
   self-check, do not call online search ready: the status has already moved it
   to Needs you, and you should say so.
 

@@ -253,6 +253,10 @@ test("the docs and the setup skill name the current server and the retired dupli
 	assert.match(section, /Settings → Extensions/);
 	assert.match(section, /restart Claude Desktop/);
 	assert.match(section, /Only the retired `literature-zotero-mcp` goes/);
+	assert.match(section, /initialize handshake now uses that same name/);
+	assert.match(section, /rename that entry to `ai4s-literature-zotero`/);
+	assert.match(section, /data directory `literature-zotero-mcp`/);
+	assert.match(skill("ai4s-setup"), /rename that entry to `ai4s-literature-zotero`/);
 	// The end-of-install check sends the agent to that section when it sees both sets.
 	const check = install.split("## Check at the end")[1];
 	assert.match(check, /Duplicate Zotero tool sets/);

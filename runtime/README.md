@@ -280,7 +280,9 @@ LITERATURE_ZOTERO_MCP_DATA_DIR=/path/to/runtime-data
 ```
 
 `ZOTEUS_DATA_DIR` remains accepted as a migration alias. The default directory
-name is `literature-zotero-mcp` on macOS, Linux, and Windows.
+name is `literature-zotero-mcp` on macOS, Linux, and Windows. The MCP
+initialize handshake name is `ai4s-literature-zotero`; this directory name
+is unchanged.
 
 Web API credentials are required for writes and group libraries. The Zotero
 desktop Local API is read-only. Never commit API keys, runtime reports, Zotero

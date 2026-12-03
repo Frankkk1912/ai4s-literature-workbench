@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.frankkk1912/literature-zotero-mcp",
+  "name": "io.github.frankkk1912/ai4s-literature-zotero",
   "description": "A Zotero MCP for evidence workflows with auditable duplicate candidate detection.",
   "version": "0.3.0",
   "repository": {

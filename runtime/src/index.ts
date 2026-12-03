@@ -23,7 +23,7 @@ function flag(name: string): string | undefined {
   return next && !next.startsWith('--') ? next : '';
 }
 
-import { SERVER_VERSION } from './lib/server-identity.js';
+import { SERVER_NAME, SERVER_VERSION } from './lib/server-identity.js';
 
 const VERSION = SERVER_VERSION;
 
@@ -137,6 +137,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  process.stderr.write(`[literature-zotero-mcp] FATAL ${err instanceof Error ? err.stack : String(err)}\n`);
+  process.stderr.write(`[${SERVER_NAME}] FATAL ${err instanceof Error ? err.stack : String(err)}\n`);
   process.exit(1);
 });

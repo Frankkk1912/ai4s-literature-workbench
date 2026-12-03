@@ -18,7 +18,7 @@ describe('logger', () => {
     const { lines, outSpy, restore } = capture();
     createLogger('info', 'text').info('issued', { token: 'abc', clientId: 'c1' });
     restore();
-    expect(lines.join('')).toContain('[literature-zotero-mcp] INFO');
+    expect(lines.join('')).toContain('[ai4s-literature-zotero] INFO');
     expect(lines.join('')).toContain('"token":"[REDACTED]"');
     expect(lines.join('')).toContain('"clientId":"c1"');
     expect(lines.join('')).not.toContain('abc');
