@@ -176,6 +176,20 @@ export function alignCloudFulltext(cloudText: string, pages: readonly PdfPage[])
   };
 }
 
+/** Windows can reject a rename onto a file another process is replacing; retry briefly. */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 8 || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+}
+
 /** Read through the caller's private cache. The hash is of the original PDF bytes. */
 export async function getCachedPdfPages(cacheDir: string, attachmentKey: string, bytes: Uint8Array): Promise<PageCache> {
   const key = attachmentKeySchema.parse(attachmentKey);
@@ -195,7 +209,7 @@ export async function getCachedPdfPages(cacheDir: string, attachmentKey: string,
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     await writeFile(temporary, JSON.stringify(cached) + '\n', { flag: 'wx' });
-    await rename(temporary, file);
+    await renameWithRetry(temporary, file);
   } finally {
     await rm(temporary, { force: true });
   }
