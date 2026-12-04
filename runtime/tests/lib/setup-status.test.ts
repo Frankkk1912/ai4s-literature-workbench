@@ -141,17 +141,17 @@ describe('setup status groups', () => {
   });
 
   it('names the running version when the add-on heartbeat reports one', () => {
-    const items = evaluateSetup({ ...baseFacts(), addon: 'active', addonVersion: '0.6.0' });
+    const items = evaluateSetup({ ...baseFacts(), addon: 'active', addonVersion: '0.7.0' });
     const item = items.find((i) => i.id === 'partition_columns')!;
     expect(item.group).toBe('works_now');
-    expect(item.detail.en).toBe('The add-on is loaded and running (version 0.6.0).');
-    expect(item.detail.zh).toContain('版本 0.6.0');
+    expect(item.detail.en).toBe('The add-on is loaded and running (version 0.7.0).');
+    expect(item.detail.zh).toContain('版本 0.7.0');
   });
 
   it('carries the heartbeat-reported version in diagnostics and nowhere else', () => {
-    const status = buildSetupStatus({ ...baseFacts(), addon: 'active', addonVersion: '0.6.0' });
+    const status = buildSetupStatus({ ...baseFacts(), addon: 'active', addonVersion: '0.7.0' });
     expect(status.diagnostics.addon).toBe('active');
-    expect((status.diagnostics as Record<string, unknown>).addon_version).toBe('0.6.0');
+    expect((status.diagnostics as Record<string, unknown>).addon_version).toBe('0.7.0');
     expect(status.needs_you.map((item) => item.id)).not.toContain('partition_columns');
   });
 });
@@ -284,7 +284,7 @@ describe('setup status network and hidden-tool sections', () => {
   });
   it('reports the server identity, profile, read-only switch, and write channel', () => {
     const identity: SetupIdentity = {
-      server: { name: 'ai4s-literature-zotero', version: '0.6.0', install: 'plugin' },
+      server: { name: 'ai4s-literature-zotero', version: '0.7.0', install: 'plugin' },
       profile: 'workbench',
       readOnly: true,
     };
@@ -293,7 +293,7 @@ describe('setup status network and hidden-tool sections', () => {
       zotero: { ...baseFacts().zotero, keyPresent: true, keyLoadedAtStart: true, cloudOk: true, write: true, localApi: true, localSave: true },
     };
     const status = buildSetupStatus(facts, { identity });
-    expect(status.server).toEqual({ name: 'ai4s-literature-zotero', version: '0.6.0', install: 'plugin' });
+    expect(status.server).toEqual({ name: 'ai4s-literature-zotero', version: '0.7.0', install: 'plugin' });
     expect(status.profile).toBe('workbench');
     expect(status.read_only).toBe(true);
     expect(status.write_channel).toEqual({ cloud_key: true, local_desktop: true, read_only: true });
