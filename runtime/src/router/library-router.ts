@@ -137,6 +137,7 @@ export class LibraryRouter {
     library: LibraryRef,
     local: () => Promise<T>,
     cloud: () => Promise<T>,
+    preferLocal = false,
   ): Promise<T & { source: ReadSource }> {
     const key = this.libraryKey(library);
     const pending = this.cloudWrites.get(key);
@@ -152,9 +153,11 @@ export class LibraryRouter {
           if (latest) this.cloudWrites.delete(key);
           return { ...result, source: 'local' };
         }
+        // Annotation snapshots need desktop edits even while other reads wait for a cloud write to sync.
+        if (preferLocal) return { ...result, source: 'local' };
       } catch (err) {
         const dataAnswer = err instanceof LocalApiError && err.status !== 403 && err.status < 500;
-        if (dataAnswer && !this.cloudWrites.has(key)) throw err;
+        if (dataAnswer && (preferLocal || !this.cloudWrites.has(key))) throw err;
         // A stale desktop 404 after a create is not authoritative.
         if (dataAnswer) return { ...(await cloud()), source: 'cloud' };
         this.capabilities.localApi = false;
@@ -201,14 +204,15 @@ export class LibraryRouter {
 
   async getItemChildren(
     key: string,
-    opts: ReadOpts & ItemQuery = {},
+    opts: ReadOpts & ItemQuery & { preferLocal?: boolean } = {},
   ): Promise<ListResult & { source: ReadSource }> {
-    const { library, ...rest } = opts;
+    const { library, preferLocal, ...rest } = opts;
     const lib = library ?? this.defaultLibrary();
     return this.read(
       lib,
       () => this.local!.getItemChildren(key, rest),
       () => this.web.getItemChildren(lib, key, rest),
+      preferLocal,
     );
   }
 

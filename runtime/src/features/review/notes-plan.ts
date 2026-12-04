@@ -35,7 +35,7 @@ function planHash(plan: NotesPlan) {
   return `sha256:${textHash(JSON.stringify(planSchema.parse(plan)))}`;
 }
 
-function escapeNoteText(text: string) {
+export function escapeNoteText(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replace(/\r\n?|\n/gu, '<br>');
 }
@@ -44,7 +44,7 @@ function noteMarker(slug: string, itemKey: string) {
   return `[AI4S-Evidence-Note:v1:${slug}:${itemKey}]`;
 }
 
-function createNoteKey(marker: string) {
+export function createNoteKey(marker: string) {
   // Version 0 + the same key make a create safe even across clients, or
   // when Zotero committed a request but the response never reached us.
   const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -69,9 +69,12 @@ function noteHtml(slug: string, itemKey: string, cards: EvidenceCard[]) {
   ].join('\n');
 }
 
-function normalizeNote(html: string) {
-  return html.trim().replace(/^<div data-schema-version=["']\d+["']>\s*([\s\S]*)\s*<\/div>$/u, '$1')
-    .replace(/>\s+</gu, '><').replace(/<br\s*\/>/giu, '<br>').trim();
+export function normalizeNote(html: string, preserveInlineWhitespace = false) {
+  const content = html.trim().replace(/^<div data-schema-version=["']\d+["']>\s*([\s\S]*)\s*<\/div>$/u, '$1')
+    .replace(/<br\s*\/>/giu, '<br>').trim();
+  return preserveInlineWhitespace
+    ? content.replace(/(<\/(?:p|h[1-6]|div)>)\s+(?=<(?:p|h[1-6]|div)\b)/giu, '$1')
+    : content.replace(/>\s+</gu, '><');
 }
 
 class NoteConflict extends Error {}

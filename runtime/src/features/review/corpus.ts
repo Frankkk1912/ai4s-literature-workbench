@@ -91,7 +91,7 @@ function normalizeDoi(value: unknown): string | null {
   return doi && /^10\.\d{4,9}\/\S+$/u.test(doi) ? doi : null;
 }
 
-function localOptions(ctx: CorpusContext, library: LibraryRef, options: BuildOptions): LocalTextOptions | undefined {
+export function localOptions(ctx: CorpusContext, library: LibraryRef, options: BuildOptions): LocalTextOptions | undefined {
   if (!ctx.local || !ctx.capabilities.localApi || !options.zotero_data_dir || library.type !== 'user') return;
   const primary = ctx.router.defaultLibrary();
   if (library.id === 0 || library.id === ctx.capabilities.cloud?.userID
@@ -100,7 +100,7 @@ function localOptions(ctx: CorpusContext, library: LibraryRef, options: BuildOpt
   }
 }
 
-function cloudLibrary(ctx: CorpusContext, library: LibraryRef): LibraryRef | undefined {
+export function cloudLibrary(ctx: CorpusContext, library: LibraryRef): LibraryRef | undefined {
   if (library.id !== 0) return library;
   if (ctx.capabilities.cloud) return { type: 'user', id: ctx.capabilities.cloud.userID };
 }

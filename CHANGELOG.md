@@ -10,6 +10,9 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- PDF close reading now prepares versioned page text and captures all Zotero PDF annotation types across an item's attachments. It verifies excerpts, saves a structured local reading, and marks abstract-only readings as 仅有摘要.
+- Preview and write one managed Zotero close-reading note per item with verifiable quote locators and conflict detection against the last successful write. On another machine, import the synced note, re-verify its quotes against the current attachment or abstract, and explicitly submit eligible quotes to a review project. Automatic writing-skill display, a close-reading passage source, and a browse-and-promote interface are deferred.
+
 ### Changed
 
 ### Fixed

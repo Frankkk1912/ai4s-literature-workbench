@@ -87,6 +87,15 @@ describe('LibraryRouter', () => {
     expect('getItemChildren' in web).toBe(false);
   });
 
+  it('can prefer desktop annotation children without clearing a pending cloud write', async () => {
+    const { router, local } = makeRouter({ local: 'auto', localApi: true });
+    router.recordCloudWrite(router.defaultLibrary(), 42);
+    const result = await router.getItemChildren('ABC', { itemType: 'annotation', preferLocal: true });
+    expect(result.source).toBe('local');
+    expect(local.getItemChildren).toHaveBeenCalledWith('ABC', { itemType: 'annotation' });
+    expect((await router.searchItems()).source).toBe('cloud');
+  });
+
   it('prefers cloud after a write, then resumes local when its library version catches up', async () => {
     const { router, local } = makeRouter({ local: 'auto', localApi: true });
     router.recordCloudWrite(router.defaultLibrary(), 42);

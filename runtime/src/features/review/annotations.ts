@@ -4,7 +4,7 @@ import { normalizeForMatch } from './match-normalization.js';
 import { loadReviewProject } from './project.js';
 import { listAttachmentAnnotations } from './zotero-items.js';
 
-function annotationPage(position: unknown): number | null {
+export function annotationPage(position: unknown): number | null {
   if (typeof position === 'string') {
     try {
       position = JSON.parse(position);

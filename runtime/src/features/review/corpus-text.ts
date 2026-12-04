@@ -16,7 +16,7 @@ export async function storeUnpaginatedText(directory: string, attachmentKey: str
   return hash;
 }
 
-function unpaginatedPage(text: string): PdfPage {
+export function unpaginatedPage(text: string): PdfPage {
   // This page is internal to M1's locator. The corpus mapping policy controls
   // all public page values; offsets here refer to the unsplit source text.
   const paragraphs: PdfPage['paragraphs'] = [];
