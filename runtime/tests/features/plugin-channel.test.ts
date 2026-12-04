@@ -44,17 +44,17 @@ describe('internal ping channel', () => {
   it('accepts the add-on version on ping acks only, and only as a clean semver', async () => {
     const channel = await fixture();
     const job = await channel.createPingJob();
-    await ack(channel, job, { addon_version: '0.6.0' });
-    expect((await channel.readAck(job))?.addon_version).toBe('0.6.0');
-    await ack(channel, job, { addon_version: '0.6.0-beta.1' });
-    expect((await channel.readAck(job))?.addon_version).toBe('0.6.0-beta.1');
+    await ack(channel, job, { addon_version: '0.7.0' });
+    expect((await channel.readAck(job))?.addon_version).toBe('0.7.0');
+    await ack(channel, job, { addon_version: '0.7.0-beta.1' });
+    expect((await channel.readAck(job))?.addon_version).toBe('0.7.0-beta.1');
     await ack(channel, job, { addon_version: 'not a version' });
     await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
     await ack(channel, job, { addon_version: 3 });
     await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
     // Every non-ping job type must refuse the same field.
     const findPdf = await channel.createFindPdfJob({ item_keys: ['ABCD1234'] });
-    await ack(channel, findPdf, { addon_version: '0.6.0' });
+    await ack(channel, findPdf, { addon_version: '0.7.0' });
     await expect(channel.readAck(findPdf)).rejects.toThrow('Invalid plugin ack');
   });
 
@@ -157,13 +157,13 @@ describe('silent presence probe', () => {
   it('reads a fresh heartbeat with its clean version, without creating any job file', async () => {
     const channel = await fixture();
     await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
-      schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.6.0',
+      schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.7.0',
     }));
-    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: '0.6.0' });
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: '0.7.0' });
     await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
-      schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.6.0-beta.1',
+      schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.7.0-beta.1',
     }));
-    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: '0.6.0-beta.1' });
+    expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: true, addonVersion: '0.7.0-beta.1' });
     // The silent probe writes nothing: only the heartbeat file the fixture wrote is there.
     expect((await readdir(channel.root)).sort()).toEqual(['presence.json']);
   });
@@ -187,7 +187,7 @@ describe('silent presence probe', () => {
   it('reports not active for a stale heartbeat, and never echoes its version', async () => {
     const channel = await fixture();
     await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
-      schema_version: 1, updated_at: new Date(Date.now() - 60000).toISOString(), addon_version: '0.6.0',
+      schema_version: 1, updated_at: new Date(Date.now() - 60000).toISOString(), addon_version: '0.7.0',
     }));
     expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
     await writeFile(join(channel.root, 'presence.json'), JSON.stringify({ schema_version: 2, updated_at: new Date().toISOString() }));
@@ -196,7 +196,7 @@ describe('silent presence probe', () => {
 
   it('ignores a dirty version instead of echoing it, and never throws on malformed input', async () => {
     const channel = await fixture();
-    for (const addon_version of ['not a version', '0.3', 3, null, { raw: '0.6.0' }]) {
+    for (const addon_version of ['not a version', '0.3', 3, null, { raw: '0.7.0' }]) {
       await writeFile(join(channel.root, 'presence.json'), JSON.stringify({
         schema_version: 1, updated_at: new Date().toISOString(), addon_version,
       }));
@@ -214,7 +214,7 @@ describe('silent presence probe', () => {
     }));
     expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });
     const outside = join(roots[0]!, 'outside-presence.json');
-    await writeFile(outside, JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.6.0' }));
+    await writeFile(outside, JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString(), addon_version: '0.7.0' }));
     await rm(join(channel.root, 'presence.json'));
     await symlink(outside, join(channel.root, 'presence.json'), 'file');
     expect(await readAddonPresence(dataDirOf(channel))).toEqual({ active: false, addonVersion: null });

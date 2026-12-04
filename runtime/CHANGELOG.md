@@ -12,6 +12,13 @@ All notable changes to Zoteus are documented here. The format is based on
 
 ### Fixed
 
+## [0.7.0] - 2026-12-04
+
+### Added
+
+- PDF close reading captures Zotero PDF annotations, verifies quotes against attachment text or the abstract, and previews and writes a managed Zotero child note with conflict detection.
+- Added the Cursor plugin manifest, marketplace logo assets, and a root `mcp.json`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Added
