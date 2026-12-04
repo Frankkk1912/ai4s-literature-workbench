@@ -215,6 +215,14 @@ an interrupted job resumes without re-merging finished clusters. A plan file is
 only ever read from directly inside `<dataDir>/dedupe-plans/`, with symlink and
 size (1 MiB) checks; channel files are capped at 32 KiB.
 
+## Find Available PDF menu
+
+Select up to 50 regular items, then right-click and choose **Find Available
+PDF (Workbench)**. Confirm to let Zotero look for and attach PDFs using its
+configured resolvers, proxy, and subscriptions. The menu uses each selected
+item’s library and key, and reports attached, unavailable, skipped, and failed
+items. For anything still missing, try the workbench’s legal OA routes.
+
 ## Metrics backfill menu (preview, then confirm write)
 
 Right-click entries in the item list and collection pane — **Backfill Metrics

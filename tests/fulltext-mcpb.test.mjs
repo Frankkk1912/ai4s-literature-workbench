@@ -15,11 +15,19 @@ test('the standalone fulltext manifest uses relocatable Node startup and automat
   assert.deepEqual(manifest.server.mcp_config.args, ['${__dirname}/server/index.mjs']);
   assert.equal(manifest.compatibility.runtimes.node, '>=22.13.0');
   assert.deepEqual(manifest.compatibility.platforms, ['darwin', 'win32']);
-  assert.equal(manifest.user_config, undefined, 'keep storage paths and limits at server defaults');
-  assert.equal(manifest.server.mcp_config.env, undefined, 'do not invent provider env settings');
+  const fields = ['institutional_resolver_url_template', 'institutional_resolver_name', 'institutional_login_url'];
+  assert.deepEqual(Object.keys(manifest.user_config), fields);
+  assert.deepEqual(manifest.server.mcp_config.env, Object.fromEntries(fields.map((field) => [
+    `LITERATURE_FULLTEXT_${field.toUpperCase()}`, `${'${'}user_config.${field}}`,
+  ])));
+  for (const field of Object.values(manifest.user_config)) {
+    assert.equal(field.type, 'string');
+    assert.equal(field.required, false);
+    assert.equal(field.default, '');
+  }
   assert.doesNotMatch(JSON.stringify(manifest), /openalex|unpaywall|mailto/i);
   assert.match(manifest.description, /OA-first full-text fetch and PDF verification/);
-  assert.match(manifest.description, /no Zotero credentials or institutional login/);
+  assert.match(manifest.description, /optional institutional HTTP and browser access/);
 });
 
 test('packaging copies the entire fulltext bundle and validates and packs with the pinned CLI', () => {
@@ -53,5 +61,6 @@ test('release verification checks both named archives and the same exact six ful
   assert.match(fulltextCheck, /replaceAll\('\$\{__dirname\}', mcpbDir\)/);
   assert.match(fulltextCheck, /client\.listTools\(\)/);
   assert.match(fulltextCheck, /client\.callTool\(\{ name: 'fulltext_capabilities'/);
+  assert.match(fulltextCheck, /institutional_resolver_configured !== configured/);
   assert.doesNotMatch(fulltextCheck, /Expected the manifest to have an optional setting with no default/);
 });

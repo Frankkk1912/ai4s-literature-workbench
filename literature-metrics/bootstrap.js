@@ -1,16 +1,15 @@
 /*
  * Literature Metrics, Article Type, Agent Tags, AI Summary, and Priority bootstrap entrypoint.
  *
- * Metrics and article-type data remain read-only. The only direct write path
- * is an explicit user action through the Priority star control, scoped number
- * shortcut, or item context menu; these replace only AI4S:Priority:1|2|3 tags.
- * The add-on never fetches journal data.
+ * Metrics and article-type data remain read-only. The item menu also exposes
+ * Zotero’s Find Available PDF after explicit confirmation.
  */
 
 var { Services } = ChromeUtils.importESModule("resource://gre/modules/Services.sys.mjs");
 var LiteratureMetricsRuntime = null;
 var WorkbenchPluginChannel = null;
 var MetricsBackfillMenu = null;
+var FindPdfMenu = null;
 
 // Startup failures must never escape unlogged again: report them to both the
 // Error Console (logError) and the debug output (debug), with the full error
@@ -96,15 +95,6 @@ async function startJobsChannel(data, scope) {
   catch (error) {
     reportStartupProblem("Workbench native-merge:", error);
   }
-  // find-pdf.js (Zotero's own Find Available PDF executor) follows the same
-  // isolation rule: without it, find-pdf jobs are rejected at runtime while
-  // ping, native-merge, and metrics-backfill keep working.
-  try {
-    Services.scriptloader.loadSubScript(data.rootURI + "src/find-pdf.js", scope);
-  }
-  catch (error) {
-    reportStartupProblem("Workbench find-pdf:", error);
-  }
   Services.scriptloader.loadSubScript(data.rootURI + "src/plugin-channel.js", scope);
   // In Zotero 7+ bootstrap scopes IOUtils and PathUtils are already globals;
   // fall back to a guarded ES module import only when they are missing.
@@ -131,6 +121,35 @@ async function startJobsChannel(data, scope) {
   return WorkbenchPluginChannel;
 }
 
+function startFindPdfMenu(data, scope) {
+  // Both the desktop channel and the menu share the executor. Each optional
+  // surface can fail independently of the metrics columns.
+  try {
+    Services.scriptloader.loadSubScript(data.rootURI + "src/find-pdf.js", scope);
+  }
+  catch (error) {
+    reportStartupProblem("Workbench find-pdf:", error);
+    return;
+  }
+  if (!scope.LiteratureFindPdf) return;
+  try {
+    Services.scriptloader.loadSubScript(data.rootURI + "src/find-pdf-menu.js", scope);
+    const menu = scope.LiteratureFindPdfMenu;
+    if (!menu) return;
+    FindPdfMenu = menu.create({
+      executor: scope.LiteratureFindPdf.createDesktop({ Zotero }),
+      maxItems: scope.LiteratureFindPdf.MAX_KEYS,
+      confirm: (win, text) => Services.prompt.confirm(win, menu.LABEL, text),
+      notify: (win, text) => Services.prompt.alert(win, menu.LABEL, text),
+      log: (error) => reportStartupProblem("Workbench find-pdf menu:", error),
+    });
+    FindPdfMenu.attach(Zotero.getMainWindow?.());
+  }
+  catch (error) {
+    reportStartupProblem("Workbench find-pdf menu:", error);
+  }
+}
+
 async function startup(data) {
   try {
     await Zotero.initializationPromise;
@@ -148,6 +167,7 @@ async function startup(data) {
     // Metrics start FIRST and independently: the columns must appear even if
     // every step of the jobs channel below fails.
     await LiteratureMetricsRuntime.start({ id: data.id, version: data.version, rootURI: data.rootURI });
+    startFindPdfMenu(data, scope);
     // The channel is returned only when its start() fully succeeded, so the menu
     // never registers against a half-started channel whose submit would fail.
     let jobsChannel = null;
@@ -190,6 +210,8 @@ async function startup(data) {
 }
 
 async function shutdown() {
+  FindPdfMenu?.stop();
+  FindPdfMenu = null;
   if (MetricsBackfillMenu) {
     try { await MetricsBackfillMenu.stop(); }
     catch (error) { reportStartupProblem("Workbench metrics backfill menu:", error); }
@@ -209,6 +231,8 @@ async function shutdown() {
 // The item tree may finish loading after APP_STARTUP. Re-running start() is
 // idempotent and re-registers any columns that failed or were wiped.
 async function onMainWindowLoad(data) {
+  try { FindPdfMenu?.attach(data.window ?? Zotero.getMainWindow?.()); }
+  catch (error) { reportStartupProblem("Workbench find-pdf menu:", error); }
   if (!LiteratureMetricsRuntime) return;
   try {
     await LiteratureMetricsRuntime.start({ id: data.id, version: data.version, rootURI: data.rootURI });
@@ -216,6 +240,10 @@ async function onMainWindowLoad(data) {
   catch (error) {
     reportStartupProblem("Workbench literature-metrics startup:", error);
   }
+}
+
+function onMainWindowUnload(data) {
+  FindPdfMenu?.detach(data.window ?? Zotero.getMainWindow?.());
 }
 
 function install() {}

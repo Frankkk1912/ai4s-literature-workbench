@@ -4,10 +4,10 @@
 //  1. Certificate verification is the default and is never turned off silently.
 //  2. `NODE_EXTRA_CA_CERTS` is honored by Node itself at startup; this module
 //     validates the path so a typo cannot look "set but ineffective", and also
-//     feeds the same file to the dispatcher below so it applies even when it
+//     feeds the same file to the per-hop connector so it applies even when it
 //     only became visible after startup (e.g. from a private env file).
 //  3. `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` (first non-empty wins) are NOT
-//     honored by Node natively; the undici dispatcher below applies them.
+//     honored by Node natively; the undici per-hop connector applies them.
 //     Invalid paths raise a clear error instead of being silently skipped.
 //  4. `LITERATURE_TLS_INSECURE` accepts only explicit truthy values (`1`,
 //     `true`, `yes`, case-folded). When set, verification is disabled for this
@@ -18,9 +18,9 @@
 // operating system's certificate store; it is a Node-level switch, so it is
 // documented rather than set from here.
 import { accessSync, constants, readFileSync } from 'node:fs';
-import { Agent, setGlobalDispatcher } from 'undici';
+import type { ConnectionOptions } from 'node:tls';
 
-/** Minimal structural logger so the module is identical in both runtimes. */
+/** Minimal logger for Fulltext TLS configuration. */
 export interface TlsLogger {
   info?: (message: string) => void;
   warn?: (message: string) => void;
@@ -30,14 +30,7 @@ export const TLS_INSECURE_ENV = 'LITERATURE_TLS_INSECURE';
 export const CA_ENV_VARS = ['SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE'] as const;
 export type CaEnvVar = (typeof CA_ENV_VARS)[number];
 
-export type TlsMode = 'default' | 'custom-ca' | 'insecure';
-
-export interface TlsTrustSummary {
-  mode: TlsMode;
-  /** Every custom-CA env var actually applied (empty in the default mode). */
-  caEnvVars: Array<CaEnvVar | 'NODE_EXTRA_CA_CERTS'>;
-  insecure: boolean;
-}
+export type TlsConnectOptions = Pick<ConnectionOptions, 'ca' | 'rejectUnauthorized'>;
 
 /** True only for an explicit truthy word: 1 / true / yes (case-folded). */
 export function isExplicitTruthy(raw: string | undefined): boolean {
@@ -92,11 +85,11 @@ function assertReadable(path: string, envVar: string): void {
 
 /**
  * Apply TLS trust at startup, before any outbound fetch. Must run once, early;
- * the global dispatcher it installs covers every `fetch` in this process.
+ * the returned options are applied to each pinned connection.
  * Never disables verification unless `LITERATURE_TLS_INSECURE` is explicitly
  * truthy, and warns loudly when it does.
  */
-export function applyTlsTrust(opts: { env?: NodeJS.ProcessEnv; logger?: TlsLogger } = {}): TlsTrustSummary {
+export function loadTlsConnectOptions(opts: { env?: NodeJS.ProcessEnv; logger?: TlsLogger } = {}): TlsConnectOptions {
   const env = opts.env ?? process.env;
   const logger = opts.logger;
 
@@ -105,13 +98,12 @@ export function applyTlsTrust(opts: { env?: NodeJS.ProcessEnv; logger?: TlsLogge
       `${TLS_INSECURE_ENV}=1: TLS certificate verification is DISABLED for outbound fetch in this process. ` +
         'Use it only on a trusted private network while you fix the certificate setup.',
     );
-    setGlobalDispatcher(new Agent({ connect: { rejectUnauthorized: false } }));
-    return { mode: 'insecure', caEnvVars: [], insecure: true };
+    return { rejectUnauthorized: false };
   }
 
   // Node applies NODE_EXTRA_CA_CERTS itself at startup; validate the path so a
   // typo cannot silently look "set but ineffective", and add it to the
-  // dispatcher too so it also covers values that only appeared after startup.
+  // connector so it also covers values that only appeared after startup.
   const caFiles: Array<{ path: string; envVar: 'NODE_EXTRA_CA_CERTS' | CaEnvVar }> = [];
   const extra = env.NODE_EXTRA_CA_CERTS;
   if (extra && extra.trim()) {
@@ -126,16 +118,14 @@ export function applyTlsTrust(opts: { env?: NodeJS.ProcessEnv; logger?: TlsLogge
   }
 
   if (caFiles.length > 0) {
-    // Extra trust anchors on top of Node's built-in CAs, not a replacement.
     const pem = caFiles.map((file) => readFileSync(file.path, 'utf8'));
-    setGlobalDispatcher(new Agent({ connect: { ca: pem, rejectUnauthorized: true } }));
     logger?.info?.(`TLS trust: added custom CAs from ${caFiles.map((f) => f.envVar).join(', ')} for outbound fetch.`);
-    return { mode: 'custom-ca', caEnvVars: caFiles.map((f) => f.envVar), insecure: false };
+    return { ca: pem, rejectUnauthorized: true };
   }
 
   // Default: Node's built-in CAs (plus whatever NODE_EXTRA_CA_CERTS and
   // NODE_USE_SYSTEM_CA the operator set before startup already provide).
-  return { mode: 'default', caEnvVars: [], insecure: false };
+  return { rejectUnauthorized: true };
 }
 
 export interface NetworkErrorClass {

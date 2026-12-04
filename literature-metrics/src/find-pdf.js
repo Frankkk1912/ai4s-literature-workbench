@@ -38,13 +38,18 @@ var LiteratureFindPdf = (function () {
       || itemKeys.some((key) => typeof key !== "string" || !ZOTERO_KEY.test(key))) {
       throw new Error("Invalid find-pdf item keys.");
     }
+    return executeTargets(itemKeys.map((key) => ({ key })), deps);
+  }
+
+  async function executeTargets(targets, deps) {
     if (!deps || typeof deps.resolveItem !== "function" || typeof deps.findAvailableFile !== "function") {
       throw new Error("Find Available PDF is not available in this channel build.");
     }
     const items = [];
-    for (const key of itemKeys) {
+    for (const { key, libraryID } of targets) {
+      if (deps.shouldContinue && !deps.shouldContinue()) break;
       let item = null;
-      try { item = deps.resolveItem(key); }
+      try { item = deps.resolveItem(key, libraryID); }
       catch { item = null; }
       if (!item) {
         items.push({ item_key: key, status: "failed", error: "Item " + key + " is not present in this Zotero library." });
@@ -76,7 +81,8 @@ var LiteratureFindPdf = (function () {
 
   /** Bind the pure executor to a live Zotero 7 desktop. */
   function createDesktop({ Zotero, log }) {
-    function resolveItem(key) {
+    function resolveItem(key, libraryID) {
+      if (libraryID !== undefined) return Zotero.Items.getByLibraryAndKey(libraryID, key);
       // Exact keys may live in the user library or any open group library;
       // only regular items are ever eligible for Find Available PDF.
       const userItem = Zotero.Items.getByLibraryAndKey(Zotero.Libraries.userLibraryID, key);
@@ -87,19 +93,30 @@ var LiteratureFindPdf = (function () {
       }
       return null;
     }
-    return Object.freeze({
-      CONFIRM_TITLE,
-      confirmText,
-      execute: (itemKeys, hooks) => execute(itemKeys, {
+    function bindings(hooks) {
+      return {
         resolveItem,
         // Zotero 7 API: Zotero.Attachments.canFindFileForItem / addAvailableFile.
         canFindFileForItem: (item) => Zotero.Attachments.canFindFileForItem(item),
         findAvailableFile: (item) => Zotero.Attachments.addAvailableFile(item),
         onProgress: hooks && hooks.onProgress,
+        shouldContinue: hooks && hooks.shouldContinue,
         log,
-      }),
+      };
+    }
+    return Object.freeze({
+      CONFIRM_TITLE,
+      confirmText,
+      execute: (itemKeys, hooks) => execute(itemKeys, bindings(hooks)),
+      executeSelection(targets, hooks) {
+        if (!Array.isArray(targets) || targets.length < 1 || targets.length > MAX_KEYS
+          || targets.some(({ libraryID, key }) => !Number.isInteger(libraryID) || libraryID < 1 || !ZOTERO_KEY.test(key))) {
+          throw new Error("Invalid Find Available PDF selection.");
+        }
+        return executeTargets(targets, bindings(hooks));
+      },
     });
   }
 
-  return Object.freeze({ CONFIRM_TITLE, confirmText, execute, createDesktop });
+  return Object.freeze({ CONFIRM_TITLE, MAX_KEYS, confirmText, execute, createDesktop });
 })();

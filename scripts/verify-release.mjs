@@ -284,9 +284,6 @@ try {
     const defaults = Object.fromEntries(
       Object.entries(manifest.user_config ?? {}).filter(([, v]) => v.default !== undefined).map(([k, v]) => [k, v.default]),
     );
-    const substitute = (text) => text
-      .replaceAll('${__dirname}', mcpbDir)
-      .replace(/\$\{user_config\.([^}]+)\}/g, (whole, key) => (key in defaults ? String(defaults[key]) : whole));
     const { command, args = [], env = {} } = manifest.server.mcp_config;
     const sdk = join(repoRoot, 'runtime', 'node_modules', '@modelcontextprotocol', 'sdk', 'dist', 'esm', 'client');
     const { Client } = await import(pathToFileURL(join(sdk, 'index.js')).href);
@@ -297,37 +294,56 @@ try {
     mkdirSync(scratch, { recursive: true });
     const childEnv = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'), XDG_CONFIG_HOME: join(home, '.config') };
     for (const key of Object.keys(childEnv)) if (/^(ZOTERO_|ZOTEUS_|LITERATURE_|NODE_PATH$|NODE_OPTIONS$)/.test(key)) delete childEnv[key];
-    for (const [key, value] of Object.entries(env)) childEnv[key] = substitute(value);
-    const transport = new StdioClientTransport({
-      command: command === 'node' ? process.execPath : command,
-      args: args.map(substitute),
-      cwd: scratch,
-      env: childEnv,
-      stderr: 'pipe',
-    });
-    let stderr = '';
-    transport.stderr?.on('data', (chunk) => { stderr += chunk; });
-    const client = new Client({ name: 'ai4s-fulltext-release-verify', version: '0.1.0' });
-    let timer;
-    try {
-      await Promise.race([
-        (async () => {
-          await client.connect(transport);
-          const { tools } = await client.listTools();
-          const actual = tools.map((tool) => tool.name).sort();
-          if (JSON.stringify(actual) !== JSON.stringify([...EXPECTED_FULLTEXT_TOOLS].sort())) {
-            throw new Error(`Expected six fulltext tools, got ${actual.join(', ')}.`);
-          }
-          const capabilities = await client.callTool({ name: 'fulltext_capabilities', arguments: {} });
-          if (capabilities.isError) throw new Error('fulltext_capabilities returned an error.');
-        })(),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timed out after 60s.')), 60_000); }),
-      ]);
-    } catch (error) {
-      throw new Error(`${error instanceof Error ? error.message : error}${stderr ? `\nserver stderr:\n${stderr.trim()}` : ''}`);
-    } finally {
-      clearTimeout(timer);
-      await client.close().catch(() => {});
+    for (const configured of [false, true]) {
+      const settings = configured ? {
+        ...defaults,
+        institutional_resolver_url_template: 'https://example.edu/openurl?{openurl_query}',
+        institutional_resolver_name: 'Release test resolver',
+        institutional_login_url: 'https://example.edu/gateway',
+      } : defaults;
+      const substitute = (text) => text
+        .replaceAll('${__dirname}', mcpbDir)
+        .replace(/\$\{user_config\.([^}]+)\}/g, (whole, key) => (key in settings ? String(settings[key]) : whole));
+      const mappedEnv = Object.fromEntries(Object.entries(env).map(([key, value]) => [key, substitute(value)]));
+      const transport = new StdioClientTransport({
+        command: command === 'node' ? process.execPath : command,
+        args: args.map(substitute),
+        cwd: scratch,
+        env: { ...childEnv, ...mappedEnv },
+        stderr: 'pipe',
+      });
+      let stderr = '';
+      transport.stderr?.on('data', (chunk) => { stderr += chunk; });
+      const client = new Client({ name: 'ai4s-fulltext-release-verify', version: '0.1.0' });
+      let timer;
+      try {
+        await Promise.race([
+          (async () => {
+            await client.connect(transport);
+            const { tools } = await client.listTools();
+            const actual = tools.map((tool) => tool.name).sort();
+            if (JSON.stringify(actual) !== JSON.stringify([...EXPECTED_FULLTEXT_TOOLS].sort())) {
+              throw new Error(`Expected six fulltext tools, got ${actual.join(', ')}.`);
+            }
+            const capabilities = await client.callTool({ name: 'fulltext_capabilities', arguments: {} });
+            if (capabilities.isError) throw new Error('fulltext_capabilities returned an error.');
+            const status = capabilities.structuredContent;
+            if (status?.institutional_resolver_configured !== configured
+              || status.institutional_login_configured !== configured
+              || status.institutional_resolver_name !== (configured ? 'Release test resolver' : null)
+              || status.institutional_cookie_jar !== false
+              || (configured && !status.access_modes?.includes('direct_entitled_network'))) {
+              throw new Error('Fulltext did not report the expected institutional configuration.');
+            }
+          })(),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timed out after 60s.')), 60_000); }),
+        ]);
+      } catch (error) {
+        throw new Error(`${error instanceof Error ? error.message : error}${stderr ? `\nserver stderr:\n${stderr.trim()}` : ''}`);
+      } finally {
+        clearTimeout(timer);
+        await client.close().catch(() => {});
+      }
     }
   });
 } finally {

@@ -48,13 +48,18 @@ failed). A retry after an ack timeout reuses the still-pending job instead of
 stacking a second one. When Zotero or the add-on is not running the tool
 reports a clean skip, so the fulltext task continues with the Fulltext MCP.
 
-Fulltext MCP outbound requests are rate limited: requests to one host are
-serialized and spaced, per-host and workbench-wide hourly/daily caps protect
-this workstation's network address (publisher blocks are per IP, not per
-host), and any host answering HTTP 403/429 is paused for a cooldown window
-while the other hosts keep working. Warnings surface in the
-`fulltext_job_status` message; report them instead of retrying the paused
-host.
+The **Find Available PDF (Workbench)** item menu runs the same desktop
+executor directly. It uses the selected library ID and item key for each
+target, supports up to 50 regular items, and confirms before looking them up.
+
+Fulltext MCP applies the host limits at every OA or institutional HTTP hop.
+The host that responds with HTTP 403/429 enters cooldown and other hosts can
+continue. Job status carries a compact warning. The separate gateway shortcut
+opens the system browser, whose cookies stay in the browser. For cookie-only
+access, use the browser or Zotero Find Available PDF. After a possible campus
+VPN/IP change, submit only unverified records with a new request ID using
+`oa_then_institutional`. The handoff still requires the exact parent DOI and
+title.
 
 ## Write Safety
 

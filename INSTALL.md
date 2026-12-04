@@ -186,13 +186,13 @@ This is a skills-only install in Chat, not a failed tool connection. To add both
 
 - Download both `ai4s-literature-zotero-<version>.mcpb` and `ai4s-literature-fulltext-<version>.mcpb` from the release assets and check each against `SHA256SUMS.txt`. If either file is missing or not listed, say so and stop; do not use a file whose checksum differs.
 - With a shell, open each file so its install screen appears (unverified; relies on Claude Desktop being the app registered for `.mcpb`). Mac: `open <file>`. Windows: `start "" <file>`. With no shell, or if it does not open, hand each file to the user and say it is not installed until they open it (double-click, or drag it onto the Claude Desktop window).
-- For Zotero, the user leaves both optional settings alone (Zotero key empty, Zotero desktop connection `auto`) and presses Install. For fulltext, press Install; there are no required settings or keys, and storage paths and limits use automatic defaults. Nothing works until the user installs the extensions.
+- For Zotero, the user leaves both optional settings alone (Zotero key empty, Zotero desktop connection `auto`) and presses Install. For Fulltext, press Install to use the OA defaults. Institutional settings are optional. See [Configure institutional Fulltext](#configure-institutional-fulltext). Nothing works until the user installs the extensions.
 - They need no separate Node.js because Claude Desktop ships its own. That Node version is unconfirmed and both bundles ask for 22.13 or newer. If the install screen refuses either or the tools do not start, say so; offer the user-only last resort below, or stop if they decline.
 - Restart Claude Desktop and check for `setup_status` and the six `fulltext_*` tools; call `fulltext_capabilities` before claiming fulltext is connected.
 
 **3. Last resort: user-managed config (unverified).** Only if the extension route fails and the user chooses it, give them this JSON to paste themselves. Never read, create, back up, or edit files under `~/Library/Application Support/Claude/` as an agent: this is protected on Mac and agent access was denied in the live test. Do not retry permission requests. Do not edit the Windows config on the user's behalf either.
 
-The user backs up `claude_desktop_config.json`, keeps existing servers, and adds only the missing entries for both servers. File: `~/Library/Application Support/Claude/claude_desktop_config.json` (Mac), `%APPDATA%\Claude\claude_desktop_config.json` (Windows). Needs Node.js 22.13 or newer and an extracted archive. Replace `<absolute-node-path>` and `<plugin-root>` with real absolute paths. This fallback connects both tool servers but does not load skills. Use only the archive's env: the Zotero workbench profile, with no env overrides for fulltext.
+The user backs up `claude_desktop_config.json`, keeps existing servers, and adds only the missing entries for both servers. File: `~/Library/Application Support/Claude/claude_desktop_config.json` (Mac), `%APPDATA%\Claude\claude_desktop_config.json` (Windows). Needs Node.js 22.13 or newer and an extracted archive. Replace `<absolute-node-path>` and `<plugin-root>` with real absolute paths. This fallback connects both tool servers but does not load skills. Use the archive’s Zotero workbench profile. For Fulltext, the default needs no environment overrides.
 
 ```json
 {
@@ -211,6 +211,37 @@ The user backs up `claude_desktop_config.json`, keeps existing servers, and adds
 ```
 
 Ask the user to quit Claude Desktop completely and reopen it, then check for `setup_status` and `fulltext_capabilities`.
+
+## Configure institutional Fulltext
+
+In Claude Desktop, open the settings for the standalone **AI4S Literature
+Workbench: OA-first full-text fetch and PDF verification** extension. Supply
+your institution’s template under **Institutional resolver URL template**,
+and optionally set **Institutional resolver name** and **Institutional gateway
+URL**. Leave the fields blank for OA defaults. A gateway URL alone enables the
+browser shortcut. The extension maps these fields into the Fulltext process:
+
+| Extension setting | Environment variable |
+| --- | --- |
+| Institutional resolver URL template | `LITERATURE_FULLTEXT_INSTITUTIONAL_RESOLVER_URL_TEMPLATE` |
+| Institutional resolver name | `LITERATURE_FULLTEXT_INSTITUTIONAL_RESOLVER_NAME` |
+| Institutional gateway URL | `LITERATURE_FULLTEXT_INSTITUTIONAL_LOGIN_URL` |
+
+For a source build or an extracted archive, set the same keys in the MCP
+host’s environment for `ai4s-literature-fulltext` (`[mcp_servers.ai4s-literature-fulltext.env]`
+in Codex TOML, or the server’s `env` object in JSON). A shell that launches the
+server directly can export them before running Node. Restart the MCP host and
+call `fulltext_capabilities` to check `institutional_resolver_configured`,
+`institutional_resolver_name`, and `institutional_login_configured`.
+An OpenURL template can look like `https://example.edu/openurl?{openurl_query}`.
+For a gateway that accepts a nested article URL, use a template like
+`https://example.edu/login?url={url_encoded}`. See the full list of
+placeholders in the [Fulltext README](https://github.com/Frankkk1912/ai4s-literature-workbench/tree/main/fulltext-runtime#institutional-configuration).
+
+`fulltext_session_open` opens the gateway in your default browser. Browser
+cookies stay in that browser. For cookie-only access, download in the browser
+or use Zotero’s **Find Available PDF (Workbench)**. If campus VPN or IP access
+may have changed, submit only the unverified records with a new `request_id`.
 
 ## Duplicate Zotero tool sets
 

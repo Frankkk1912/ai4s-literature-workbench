@@ -8,7 +8,8 @@ export type RecordState =
   | 'failed' | 'canceled';
 
 export type JobState =
-  | 'queued' | 'resolving_open_access' | 'validating_oa_candidates' | 'building_handoff'
+  | 'queued' | 'resolving_open_access' | 'validating_oa_candidates'
+  | 'retrieving_institutional_pdf' | 'validating_institutional_candidate' | 'building_handoff'
   | 'complete' | 'partial' | 'auth_required' | 'retrying' | 'failed' | 'canceled' | 'stale';
 
 export type ErrorCode =
@@ -16,12 +17,13 @@ export type ErrorCode =
   | 'AUTH_REQUIRED' | 'CAPTCHA_OR_CHALLENGE' | 'RATE_LIMITED' | 'PUBLISHER_ROUTE_CHANGED'
   | 'DOWNLOAD_NOT_PDF' | 'PDF_INVALID' | 'IDENTITY_MISMATCH' | 'MAIN_ARTICLE_NOT_VERIFIED'
   | 'REQUEST_ID_CONFLICT' | 'JOB_NOT_FOUND' | 'UNSAFE_DOWNLOAD_URL' | 'DOWNLOAD_TOO_LARGE'
-  | 'ZOTERO_PARENT_DOI_REQUIRED';
+  | 'ZOTERO_PARENT_DOI_REQUIRED' | 'BROWSER_LAUNCH_FAILED';
 
 export interface FetchRecord {
   evidenceId: string;
   zoteroItemKey: string;
   doi?: string;
+  pmid?: string;
   arxivId?: string;
   repositoryId?: string;
   title: string;
@@ -36,14 +38,17 @@ export interface FetchRequest {
   records: FetchRecord[];
 }
 
-export type CandidateProvider = 'pmc' | 'unpaywall' | 'arxiv' | 'biorxiv-medrxiv' | 'candidate-oa-url';
+export type CandidateProvider = 'pmc' | 'unpaywall' | 'arxiv' | 'biorxiv-medrxiv' | 'candidate-oa-url' | 'institutional-openurl';
 
-export interface Candidate {
+export interface RetrievalSource {
   provider: CandidateProvider;
-  url: string;
-  accessMode: 'open_access_http' | 'publisher_open_access';
+  accessMode: 'open_access_http' | 'publisher_open_access' | 'direct_entitled_network';
   documentVersion: DocumentVersion;
   fileRole: FileRole;
+}
+
+export interface Candidate extends RetrievalSource {
+  url: string;
 }
 
 export interface DownloadedPdf {
@@ -66,14 +71,14 @@ export interface VerifiedRecord {
   zoteroItemKey: string;
   doi: string;
   title: string;
-  candidate: Candidate;
+  source: RetrievalSource;
   verification: PdfVerification;
 }
 
 export interface JobRecord {
   schemaVersion: 1;
   jobId: string;
-  request: FetchRequest;
+  request: Pick<FetchRequest, 'requestId' | 'routePolicy'>;
   state: JobState;
   createdAt: string;
   updatedAt: string;
@@ -106,4 +111,4 @@ export interface FulltextAdapter {
   drainRateLimitWarnings?(): string[];
 }
 
-export const TERMINAL_JOB_STATES = new Set<JobState>(['complete', 'partial', 'failed', 'canceled', 'stale']);
+export const TERMINAL_JOB_STATES = new Set<JobState>(['complete', 'partial', 'auth_required', 'failed', 'canceled', 'stale']);

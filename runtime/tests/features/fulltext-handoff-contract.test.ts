@@ -3,6 +3,7 @@ import {
   canonicalFulltextHandoffHash,
   fulltextFetchRequestSchema,
   fulltextJobSchema,
+  fulltextJobStateSchema,
   validateFulltextHandoff,
 } from '../../src/features/fulltext/handoff-contract.js';
 
@@ -22,6 +23,23 @@ function handoff() {
 }
 
 describe('Fulltext handoff contract', () => {
+  it('accepts PMID for resolution while requiring DOI and title for handoff', () => {
+    const request = fulltextFetchRequestSchema.parse({
+      request_id: 'e'.repeat(64), route_policy: 'oa_then_institutional', records: [{
+        evidence_id: 'pmid:123', zotero_item_key: 'ABCD1234', pmid: '123', title: 'Example article', item_type: 'journalArticle',
+      }],
+    });
+    expect(request.records[0]).toMatchObject({ pmid: '123' });
+    const invalid = handoff();
+    expect(() => validateFulltextHandoff({
+      ...invalid,
+      records: [{ ...invalid.records[0], expected_parent: { pmid: '123', title: 'Example article' } }],
+    })).toThrow();
+    expect(fulltextJobStateSchema.parse('retrieving_institutional_pdf')).toBe('retrieving_institutional_pdf');
+    expect(fulltextJobStateSchema.parse('validating_institutional_candidate')).toBe('validating_institutional_candidate');
+    expect(fulltextJobStateSchema.safeParse('visible_browser_ready').success).toBe(false);
+  });
+
   it('requires a canonical verified-main-article handoff', () => {
     expect(validateFulltextHandoff(handoff())).toMatchObject({ handoff_id: 'fth-12345678' });
     const tampered = handoff();
