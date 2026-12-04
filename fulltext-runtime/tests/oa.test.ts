@@ -5,7 +5,7 @@ import type { FetchRecord } from '../src/domain.js';
 
 /**
  * All HTTP in these tests is a fake fetch: no live Unpaywall/PMC/arXiv
- * network, and the fake DNS resolver keeps assertSafeUrl offline too.
+ * network, and the fake DNS resolver keeps address checks offline too.
  */
 function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
@@ -203,6 +203,34 @@ describe('OaAdapter.download', () => {
     const warnings = h.adapter.drainRateLimitWarnings();
     expect(warnings.join(' ')).toContain('denied.example.org');
     expect(warnings.join(' ')).toContain('HTTP 403');
+  });
+
+  it('charges each redirect hop and only cools down the publisher that returned 429', async () => {
+    const h = harness({
+      'example.edu': (url) => url.pathname === '/redirect'
+        ? new Response(null, { status: 302, headers: { location: 'https://publisher.example/article.pdf' } })
+        : pdf(),
+      'publisher.example': () => new Response('slow down', { status: 429 }),
+      'other.example': () => pdf(),
+    }, { rateLimit: { minIntervalMs: 0, hourlyCapTotal: 4 } });
+    const institutional = (url: string) => ({
+      ...candidate(url), provider: 'institutional-openurl' as const, accessMode: 'direct_entitled_network' as const,
+    });
+    await expect(h.adapter.download(institutional('https://example.edu/redirect'))).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    await expect(h.adapter.download(institutional('https://publisher.example/second.pdf'))).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    await expect(h.adapter.download(institutional('https://example.edu/another.pdf'))).resolves.toBeDefined();
+    await expect(h.adapter.download(candidate('https://other.example/first.pdf'))).resolves.toBeDefined();
+    await expect(h.adapter.download(candidate('https://other.example/second.pdf'))).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(h.requests.map(({ url }) => new URL(url).hostname)).toEqual(['example.edu', 'publisher.example', 'example.edu', 'other.example']);
+    expect(h.adapter.drainRateLimitWarnings().join(' ')).toMatch(/publisher\.example returned HTTP 429/);
+  });
+
+  it('rechecks the final PDF URL for supplementary material', async () => {
+    const h = harness({
+      'resolver.example': () => new Response(null, { status: 302, headers: { location: 'https://publisher.example/%73upplement.pdf' } }),
+      'publisher.example': () => pdf(),
+    });
+    await expect(h.adapter.download(candidate('https://resolver.example/article.pdf'))).rejects.toMatchObject({ code: 'MAIN_ARTICLE_NOT_VERIFIED' });
   });
 
   it('spaces requests to the same host by the configured interval', async () => {

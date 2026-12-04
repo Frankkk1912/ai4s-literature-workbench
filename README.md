@@ -183,7 +183,7 @@ Do not add steps of your own. When it's done, tell me in plain language what wor
 
 **Claude desktop Code tab:** In this tab, `/plugin` opens Plugins settings, not the terminal installer. Upload and recognition of four skills and two local servers were verified on Mac with v0.2.0, but that published zip has broken relative MCP paths; MCP startup with the path fix is not yet desktop-verified or in that published asset. The **Add marketplace** route is unverified.
 
-**Claude desktop Chat:** The zip provides four skills only (verified on Mac with v0.2.0). Chat ignores plugin-local MCP servers, including plugin-declared `.mcpb` bundles; Code loads them. Nothing works until the user installs the two extensions. Fulltext provides OA-first fetch and PDF verification, not Zotero credentials or institutional login. Both extensions are CI-built/validated (not live-verified) and use Claude Desktop's bundled Node.js (version unverified; requires ≥ 22.13). Uploaded plugins sync across Chat, Cowork, and Code on the claude.ai account; tool support differs by entry point. Never paste API keys into chat, and never ask an agent to edit files under `~/Library/Application Support/Claude/` (Mac protects that directory and agent access was denied). Manual config is a user-only last resort in [INSTALL.md](INSTALL.md).
+**Claude desktop Chat:** The zip provides four skills only (verified on Mac with v0.2.0). Chat ignores plugin-local MCP servers, including plugin-declared `.mcpb` bundles; Code loads them. Nothing works until the user installs the two extensions. Fulltext verifies PDFs from OA and optional institution-configured HTTP routes. Its gateway shortcut opens in the system browser, with browser cookies kept separate from HTTP jobs. Both extensions are CI-built/validated (not live-verified) and use Claude Desktop's bundled Node.js (version unverified; requires ≥ 22.13). Uploaded plugins sync across Chat, Cowork, and Code on the claude.ai account; tool support differs by entry point. Never paste API keys into chat, and never ask an agent to edit files under `~/Library/Application Support/Claude/` (Mac protects that directory and agent access was denied). Manual config is a user-only last resort in [INSTALL.md](INSTALL.md).
 
 If prompted for permission to access GitHub or the network, select **Allow**.
 
@@ -323,6 +323,19 @@ node --import ./runtime/node_modules/tsx/dist/loader.mjs --test "tests/*.test.mj
 - `SECURITY.md`
 
 </details>
+
+### Attach full text to existing Zotero items
+
+Start with **Find Available PDF (Workbench)** in Zotero’s item context menu or
+call `zotero_find_available_pdf`. For items still missing PDFs, the Fulltext MCP
+tries legal OA first and stages verified main articles for
+`zotero_apply_fulltext_handoff`. You can opt into institution-configured HTTP
+when your campus network or VPN provides access. The optional gateway shortcut
+opens your default browser. For cookie-only access, download in the browser or
+use Zotero’s Find Available PDF. After a possible campus VPN or IP change,
+resubmit only unverified items with a new `request_id`.
+[Installation and configuration](INSTALL.md#configure-institutional-fulltext).
+
 
 ## 🤝 Contributing
 

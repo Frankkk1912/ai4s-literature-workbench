@@ -233,36 +233,37 @@ then approve the exact `plan_hash` before calling `mode: apply`. The MCP writes
 the year-specific payload into `Extra` and synchronizes only current
 `JCR:*`/`CAS:*` tags; it preserves all other tags and user Extra text.
 
-## Open-Access Fulltext Attach
+## OA-First Fulltext Attach
 
 When selected items already exist in Zotero (typically after import or project
 sync) and Frank wants their full texts, attach PDFs in this order:
 
-1. Call `zotero_find_available_pdf` with the selected item keys. It runs
-   Zotero Desktop's own Find Available PDF (Zotero's resolver stack, Frank's
-   configured resolvers, institutional proxy, and subscriptions) through the
-   plugin jobs channel; Zotero shows one confirmation dialog. If Zotero or the
-   add-on is not running, the tool reports `skipped` cleanly — continue with
-   step 2 instead of failing the task.
-2. Call `zotero_fulltext_context` with the keys that still have no PDF to
-   confirm exact parents, DOIs, and existing attachments.
-3. Submit the remaining items to the Fulltext MCP: `fulltext_fetch_submit`
-   with a fresh 64-hex `request_id` and one record per item (`evidence_id`,
-   `zotero_item_key`, `doi`, `title`, `item_type`; add `arxiv_id` or
-   `repository_id` when known). It only tries legal open-access routes —
-   Europe PMC, Unpaywall, arXiv, bioRxiv/medRxiv, and publisher OA links —
-   spacing and capping requests per host. Poll `fulltext_job_status` until a
-   terminal state.
-4. On `complete` or `partial` with a `handoff_id`, call
-   `zotero_apply_fulltext_handoff` with that `handoff_id` and `handoff_hash`;
-   it attaches verified main-article PDFs to their exact DOI-matched parents
-   and skips items that already have one.
+1. Start with Zotero’s **Find Available PDF (Workbench)** item menu or call
+   `zotero_find_available_pdf` with the selected item keys. The tool uses
+   Zotero Desktop’s resolvers and asks for confirmation. If it reports a clean
+   skip because Zotero or the add-on is unavailable, continue with step 2.
+2. Call `zotero_fulltext_context` for items still missing PDFs. Confirm the
+   exact parent DOI and title. A known PMID may help the institutional resolver
+   but cannot qualify a parent for automatic attachment.
+3. Call `fulltext_fetch_submit` with `route_policy: oa_only`, a fresh 64-hex
+   `request_id`, and one record per item (`evidence_id`, `zotero_item_key`,
+   `doi`, `title`, `item_type`; optional `pmid`, `arxiv_id`, or
+   `repository_id`). Poll `fulltext_job_status` until it reaches a terminal
+   state.
+4. If a configured institutional route is needed, check `fulltext_capabilities`.
+   `fulltext_session_open` can open the user’s configured gateway. Report the
+   browser result separately from the job. Sign-in cookies stay in the browser.
+   For cookie-only access, use the browser or Zotero Find Available PDF. If
+   campus VPN or IP access may have changed, submit only the unverified items
+   with a **new** `request_id` and `route_policy: oa_then_institutional`.
+   The same ID returns the existing job.
+5. For any `complete` or `partial` job with a handoff, call
+   `zotero_apply_fulltext_handoff` with the ID and hash from that job status.
+   For a partial job, also report any next action for unverified records.
 
-Never configure, suggest, or describe PDF resolvers for the user; Zotero's
-resolver settings are Frank's own choice. If the job message reports
-rate-limit warnings (a host answered HTTP 403/429 and was paused), say so and
-wait; do not retry that host immediately, and do not treat one paused host as
-a reason to abandon the whole job.
+Use the institution’s own resolver configuration and keep resolver addresses
+out of suggestions. If the job reports a rate-limit warning, report it and
+wait for the host cooldown or request budget to reset.
 
 For Agent Tags, read [semantic-tags.md](references/semantic-tags.md). Call
 `zotero_semantic_tag_context`, reconcile at most four English tags per item
@@ -451,7 +452,7 @@ the `AI4S-Summary` Extra contract.
    skip records without abstracts and never infer from the title alone.
 14. When Frank asks for full texts of selected items, run the Open-Access
    Fulltext Attach sequence: Find Available PDF through the desktop add-on
-   first, then the legal-OA Fulltext MCP job and its reviewed handoff.
+   first, then the OA-first Fulltext MCP job and its reviewed handoff.
 15. Hand `zotero_match.json` or `zotero_sync_plan.json` to `literature-writing`
    when drafting prose.
 

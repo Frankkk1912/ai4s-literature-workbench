@@ -13,3 +13,7 @@ function stable(value: unknown): unknown {
 export function canonicalJson(value: unknown): string { return JSON.stringify(stable(value)); }
 export function sha256(value: string | Uint8Array): string { return createHash('sha256').update(value).digest('hex'); }
 export function md5(value: Uint8Array): string { return createHash('md5').update(value).digest('hex'); }
+
+export function normalizeDoi(value: string): string {
+  return value.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').replace(/[\s.]+$/u, '').toLowerCase();
+}

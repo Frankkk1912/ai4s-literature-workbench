@@ -65,9 +65,6 @@ export const fulltextJobStateSchema = z.enum([
   'queued',
   'resolving_open_access',
   'validating_oa_candidates',
-  'checking_current_entitlement',
-  'institution_auth_required',
-  'visible_browser_ready',
   'retrieving_institutional_pdf',
   'validating_institutional_candidate',
   'building_handoff',
@@ -81,6 +78,7 @@ export const fulltextJobStateSchema = z.enum([
 ]);
 
 const candidateUrl = z.string().url().max(2_048).refine((value) => {
+  if (!URL.canParse(value)) return false;
   const protocol = new URL(value).protocol;
   return protocol === 'https:' || protocol === 'http:';
 }, 'must use http or https');
@@ -90,6 +88,7 @@ export const fulltextFetchRecordSchema = z.object({
   evidence_id: z.string().trim().min(1).max(300),
   zotero_item_key: itemKey,
   doi: z.string().trim().min(1).max(300).optional(),
+  pmid: z.string().trim().regex(/^\d{1,20}$/).optional(),
   arxiv_id: z.string().trim().min(3).max(100).optional(),
   repository_id: z.string().trim().min(3).max(300).optional(),
   title: z.string().trim().min(1).max(2_000),
@@ -97,8 +96,8 @@ export const fulltextFetchRecordSchema = z.object({
   item_type: z.string().trim().min(1).max(100),
   candidate_urls: z.array(candidateUrl).max(20).default([]),
 }).strict().superRefine((record, ctx) => {
-  if (!record.doi && !record.arxiv_id && !record.repository_id) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'requires doi, arxiv_id, or repository_id' });
+  if (!record.doi && !record.pmid && !record.arxiv_id && !record.repository_id) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'requires doi, pmid, arxiv_id, or repository_id' });
   }
 });
 

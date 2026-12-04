@@ -3,9 +3,9 @@
     "literature-metrics@frank-ai4s.local": {
       "updates": [
         {
-          "version": "0.5.0",
-          "update_link": "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/download/v0.5.0/literature-metrics-0.5.0.xpi",
-          "update_hash": "sha256:fad863b8af4565469561771d3b081da7482f2109ae9d4c1d70295736a43dfaf1",
+          "version": "0.6.0",
+          "update_link": "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/download/v0.6.0/literature-metrics-0.6.0.xpi",
+          "update_hash": "sha256:827d98363ad249a51049ccb7ae5d292bbbfbe056fce158d73c84f48ac9a338a1",
           "applications": {
             "zotero": {
               "strict_min_version": "7.0",

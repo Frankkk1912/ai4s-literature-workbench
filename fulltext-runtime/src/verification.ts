@@ -3,15 +3,11 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FulltextError } from './errors.js';
-import { md5, sha256 } from './lib/canonical.js';
+import { md5, normalizeDoi, sha256 } from './lib/canonical.js';
 import { loadPdfjs } from './lib/pdfjs-loader.js';
 import type { PdfVerification } from './domain.js';
 
 const DOI_PATTERN = /10\.\d{4,9}\/[\w.()/:;-]+/gi;
-
-function normalizeDoi(value: string): string {
-  return value.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').replace(/[\s.]+$/u, '').toLowerCase();
-}
 
 function tokens(value: string): Set<string> {
   return new Set(value.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ')

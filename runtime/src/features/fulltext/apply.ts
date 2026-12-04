@@ -15,6 +15,9 @@ function dataOf(item: any): Record<string, any> { return item?.data ?? item ?? {
 function normalizeDoi(value: unknown): string {
   return String(value ?? '').trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').replace(/[\s.]+$/u, '').toLowerCase();
 }
+function normalizeTitle(value: unknown): string {
+  return String(value ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ');
+}
 function regularBibliographicItem(item: any): boolean {
   return !['attachment', 'note', 'annotation'].includes(String(dataOf(item).itemType ?? ''));
 }
@@ -142,7 +145,10 @@ export async function executeFulltextHandoff(
       if (receiptResult.status === 'skip_existing' || receiptResult.status === 'conflict') continue;
 
       const parent = await ctx.web.getItem(library, record.zotero_item_key);
-      if (!regularBibliographicItem(parent) || normalizeDoi(dataOf(parent).DOI) !== normalizeDoi(record.expected_parent.doi)) {
+      const parentData = dataOf(parent);
+      if (!regularBibliographicItem(parent)
+        || normalizeDoi(parentData.DOI) !== normalizeDoi(record.expected_parent.doi)
+        || normalizeTitle(parentData.title) !== normalizeTitle(record.expected_parent.title)) {
         receiptResult.status = 'conflict';
         receiptResult.error_code = 'ZOTERO_PARENT_CONFLICT';
         await saveReceipt(ctx.config.fulltextExchangeRoot, receipt);

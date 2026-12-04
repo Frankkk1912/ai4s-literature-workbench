@@ -1,6 +1,7 @@
 import { chmod, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import type { BrokerIndex, JobRecord } from './domain.js';
+import type { BrokerIndex, Candidate, JobRecord } from './domain.js';
 import { sha256 as hashSha256 } from './lib/canonical.js';
 
 const FILE_MODE = 0o600;
@@ -44,7 +45,7 @@ async function withWindowsReplaceRetry(operation: () => Promise<void>): Promise<
 
 async function writeJson(path: string, value: unknown): Promise<void> {
   await ensurePrivateDirectory(dirname(path));
-  const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
+  const temporary = `${path}.${randomUUID()}.tmp`;
   const payload = `${JSON.stringify(value, null, 2)}\n`;
   await withWindowsReplaceRetry(() => writeFile(temporary, payload, { encoding: 'utf8', mode: FILE_MODE }));
   await withWindowsReplaceRetry(() => rename(temporary, path));
@@ -56,6 +57,23 @@ async function readJson<T>(path: string): Promise<T> {
 }
 
 function defaultIndex(): BrokerIndex { return { schemaVersion: 1, requestIds: {} }; }
+
+/** Older jobs stored the complete request and candidate. Keep their outcomes and dedupe IDs. */
+export function compactLegacyJob(job: JobRecord): boolean {
+  if (!('records' in job.request)) return false;
+  const { requestId, routePolicy } = job.request;
+  job.request = { requestId, routePolicy };
+  job.message = 'Reported the stored outcome of an earlier Fulltext job.';
+  for (const record of job.records) {
+    delete record.message;
+    const verified = record.verified;
+    if (!verified || !('candidate' in verified)) continue;
+    const { provider, accessMode, documentVersion, fileRole } = verified.candidate as Candidate;
+    verified.source = { provider, accessMode, documentVersion, fileRole };
+    delete (verified as { candidate?: unknown }).candidate;
+  }
+  return true;
+}
 
 function safeSha256(value: string): string {
   if (!/^[a-f0-9]{64}$/i.test(value)) throw new Error('Expected SHA-256 hex digest.');
@@ -135,6 +153,7 @@ export class FulltextStore {
       job_id: job.jobId,
       request_id: job.request.requestId,
       state: job.state,
+      user_action_required: job.userActionRequired,
       handoff_id: job.handoffId ?? null,
       handoff_hash: job.handoffHash ?? null,
       records: job.records.map((record) => ({
@@ -158,7 +177,7 @@ export class FulltextStore {
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-    const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
+    const temporary = `${target}.${randomUUID()}.tmp`;
     await withWindowsReplaceRetry(() => writeFile(temporary, bytes, { mode: FILE_MODE }));
     await withWindowsReplaceRetry(() => rename(temporary, target));
     await chmod(target, FILE_MODE).catch(() => undefined);

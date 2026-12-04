@@ -1,77 +1,6 @@
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
-import { FulltextError } from '../errors.js';
-import { DEFAULT_RATE_LIMIT_POLICY, HostRateLimiter, type RateLimitPolicy } from '../lib/rate-limit.js';
 import type { Candidate, CandidateProvider, DownloadedPdf, DocumentVersion, FetchRecord, FulltextAdapter } from '../domain.js';
-
-function privateAddress(address: string): boolean {
-  if (isIP(address) === 4) {
-    const [a, b] = address.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254)
-      || (a === 172 && b !== undefined && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 100 && b !== undefined && b >= 64 && b <= 127);
-  }
-  const lower = address.toLowerCase();
-  return lower === '::1' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd');
-}
-
-type LookupLike = (hostname: string) => Promise<Array<{ address: string }>>;
-
-async function assertSafeUrl(value: string, lookupImpl: LookupLike): Promise<URL> {
-  const url = new URL(value);
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || !url.hostname) {
-    throw new FulltextError('UNSAFE_DOWNLOAD_URL', 'Candidate URL must be an unauthenticated http(s) URL.');
-  }
-  if (url.hostname.toLowerCase() === 'localhost') throw new FulltextError('UNSAFE_DOWNLOAD_URL', 'Localhost is not a permitted download target.');
-  if (isIP(url.hostname)) {
-    if (privateAddress(url.hostname)) throw new FulltextError('UNSAFE_DOWNLOAD_URL', 'Private-network download targets are not permitted.');
-    return url;
-  }
-  const addresses = await lookupImpl(url.hostname);
-  if (!addresses.length || addresses.some((entry) => privateAddress(entry.address))) {
-    throw new FulltextError('UNSAFE_DOWNLOAD_URL', 'Candidate host resolves to an unsafe network address.');
-  }
-  return url;
-}
-
-type FetchLike = (input: URL, init?: RequestInit) => Promise<Response>;
-
-async function fetchWithRedirects(value: string, timeoutMs: number, maxBytes: number, accept: string, fetchImpl: FetchLike, lookupImpl: LookupLike): Promise<Response> {
-  let url = await assertSafeUrl(value, lookupImpl);
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const signal = AbortSignal.timeout(timeoutMs);
-    const response = await fetchImpl(url, {
-      method: 'GET', redirect: 'manual', signal,
-      headers: { Accept: accept, 'User-Agent': 'AI4S-Literature-Fulltext-MCP/0.1' },
-    });
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-      const location = response.headers.get('location');
-      if (!location) throw new FulltextError('PUBLISHER_ROUTE_CHANGED', 'Download redirect did not provide a target.');
-      url = await assertSafeUrl(new URL(location, url).toString(), lookupImpl);
-      continue;
-    }
-    const length = Number(response.headers.get('content-length'));
-    if (Number.isFinite(length) && length > maxBytes) {
-      throw new FulltextError('DOWNLOAD_TOO_LARGE', `PDF response exceeds the configured ${Math.floor(maxBytes / 1024 / 1024)} MiB limit.`);
-    }
-    if (response.status === 429 || response.status === 403) {
-      // 403/429 usually mean the publisher is throttling or blocking this
-      // network address; treat both as a per-host backoff instead of trying
-      // harder, so the workstation IP is not burned.
-      throw new FulltextError('RATE_LIMITED', `OA host ${url.hostname} returned HTTP ${response.status}; this host is being paused to protect the local network address.`);
-    }
-    if (!response.ok) throw new FulltextError('NO_OPEN_ACCESS_COPY', `OA provider returned HTTP ${response.status}.`);
-    return response;
-  }
-  throw new FulltextError('PUBLISHER_ROUTE_CHANGED', 'Download exceeded the safe redirect limit.');
-}
-
-function classifyUrl(value: string): Candidate['fileRole'] {
-  const path = new URL(value).pathname.toLowerCase();
-  if (/supplement|supporting[-_]?info|supp[-_]/.test(path)) return 'supplement';
-  if (/correction|erratum|corrigendum/.test(path)) return 'correction';
-  return 'main_article';
-}
+import { DEFAULT_RATE_LIMIT_POLICY } from '../lib/rate-limit.js';
+import { classifyUrl, SafeHttpClient, type SafeHttpOptions } from '../lib/safe-fetch.js';
 
 function normalizeDoi(value: string): string { return value.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').toLowerCase(); }
 
@@ -115,8 +44,7 @@ function unpaywallVersion(value: unknown): DocumentVersion {
   }
 }
 
-export interface OaAdapterOptions {
-  timeoutMs: number;
+export interface OaAdapterOptions extends SafeHttpOptions {
   maxBytes: number;
   /**
    * Unpaywall documents a required contact email on its public API. When no
@@ -124,13 +52,7 @@ export interface OaAdapterOptions {
    * legal OA sources still run) instead of calling it anonymously.
    */
   unpaywallEmail?: string;
-  /** Overrides for the default outbound rate-limit policy. */
-  rateLimit?: Partial<RateLimitPolicy>;
-  /** Optional DNS resolver override so unit tests never touch the network. */
-  lookupImpl?: LookupLike;
-  fetchImpl?: FetchLike;
-  now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
+
 }
 
 /**
@@ -142,17 +64,10 @@ export interface OaAdapterOptions {
  * other host.
  */
 export class OaAdapter implements FulltextAdapter {
-  private readonly limiter: HostRateLimiter;
-  private readonly fetchImpl: FetchLike;
-  private readonly lookupImpl: LookupLike;
+  private readonly http: SafeHttpClient;
 
   constructor(private readonly opts: OaAdapterOptions) {
-    this.limiter = new HostRateLimiter({ policy: opts.rateLimit, now: opts.now, sleep: opts.sleep });
-    // The default is the global fetch itself; every call site passes a URL
-    // that has already cleared assertSafeUrl (protocol, no credentials, no
-    // localhost, no private-network targets, re-checked on every redirect).
-    this.fetchImpl = opts.fetchImpl ?? fetch;
-    this.lookupImpl = opts.lookupImpl ?? ((hostname) => lookup(hostname, { all: true, verbatim: true }));
+    this.http = new SafeHttpClient(opts);
   }
 
   providerNames(): string[] {
@@ -165,17 +80,17 @@ export class OaAdapter implements FulltextAdapter {
   rateLimitPolicy(): Record<string, unknown> {
     return {
       per_host: {
-        min_interval_ms: this.limiter.policy.minIntervalMs,
-        hourly_cap: this.limiter.policy.hourlyCapPerHost,
-        daily_cap: this.limiter.policy.dailyCapPerHost,
+        min_interval_ms: this.http.limiter.policy.minIntervalMs,
+        hourly_cap: this.http.limiter.policy.hourlyCapPerHost,
+        daily_cap: this.http.limiter.policy.dailyCapPerHost,
       },
-      total: { hourly_cap: this.limiter.policy.hourlyCapTotal, daily_cap: this.limiter.policy.dailyCapTotal },
-      blocked_host_cooldown_ms: this.limiter.policy.blockedHostCooldownMs,
+      total: { hourly_cap: this.http.limiter.policy.hourlyCapTotal, daily_cap: this.http.limiter.policy.dailyCapTotal },
+      blocked_host_cooldown_ms: this.http.limiter.policy.blockedHostCooldownMs,
       on_http_403_or_429: 'pause that host for the cooldown window and continue with other hosts',
     };
   }
 
-  drainRateLimitWarnings(): string[] { return this.limiter.drainWarnings(); }
+  drainRateLimitWarnings(): string[] { return this.http.limiter.drainWarnings(); }
 
   async resolveCandidates(record: FetchRecord): Promise<Candidate[]> {
     const candidates: Candidate[] = [];
@@ -192,7 +107,7 @@ export class OaAdapter implements FulltextAdapter {
     for (const url of record.candidateUrls) {
       candidates.push({
         provider: 'candidate-oa-url', url, accessMode: 'open_access_http',
-        documentVersion: 'unknown', fileRole: classifyUrl(url),
+        documentVersion: 'unknown', fileRole: classifyUrl(new URL(url)),
       });
     }
     const seen = new Set<string>();
@@ -204,26 +119,15 @@ export class OaAdapter implements FulltextAdapter {
   }
 
   async download(candidate: Candidate): Promise<DownloadedPdf> {
-    const url = new URL(candidate.url);
-    try {
-      const response = await this.limiter.run(url.hostname, () => fetchWithRedirects(candidate.url, this.opts.timeoutMs, this.opts.maxBytes, 'application/pdf,application/octet-stream;q=0.8,*/*;q=0.1', this.fetchImpl, this.lookupImpl));
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > this.opts.maxBytes) throw new FulltextError('DOWNLOAD_TOO_LARGE', 'Downloaded PDF exceeds the configured size limit.');
-      return { bytes, contentType: response.headers.get('content-type') };
-    } catch (error) {
-      if (error instanceof FulltextError && error.code === 'RATE_LIMITED') {
-        // Pause the offending host only; other hosts keep working.
-        this.limiter.reportBlocked(url.hostname, `Host ${url.hostname} was paused after a rate-limit or access-denied response (${error.message})`);
-      }
-      throw error;
-    }
+    return this.http.get(candidate.url, 'application/pdf,application/octet-stream;q=0.8,*/*;q=0.1', this.opts.maxBytes, {
+      pdf: true, institutional: candidate.accessMode === 'direct_entitled_network',
+    });
   }
 
-  /** Runs one rate-limited JSON GET and parses the response body. */
+  /** Runs a bounded, rate-limited JSON request. */
   private async getJson(url: string): Promise<any> {
-    const host = new URL(url).hostname;
-    const response = await this.limiter.run(host, () => fetchWithRedirects(url, this.opts.timeoutMs, 1_000_000, 'application/json', this.fetchImpl, this.lookupImpl));
-    return response.json();
+    const { bytes } = await this.http.get(url, 'application/json', 1_000_000);
+    return JSON.parse(new TextDecoder().decode(bytes));
   }
 
   private arxivCandidate(arxivId: string): Candidate {
@@ -250,13 +154,13 @@ export class OaAdapter implements FulltextAdapter {
     const payload: any = await this.getJson(`https://api.unpaywall.org/v2/${encodeURIComponent(doi)}?email=${encodeURIComponent(this.opts.unpaywallEmail)}`);
     const locations: any[] = Array.isArray(payload?.oa_locations) ? payload.oa_locations : [];
     return locations
-      .filter((location) => typeof location?.url_for_pdf === 'string' && location.url_for_pdf.trim())
+      .filter((location) => typeof location?.url_for_pdf === 'string' && URL.canParse(location.url_for_pdf))
       .map((location) => ({
         provider: 'unpaywall' as const,
         url: String(location.url_for_pdf).trim(),
         accessMode: (location.host_type === 'publisher' ? 'publisher_open_access' : 'open_access_http') as Candidate['accessMode'],
         documentVersion: unpaywallVersion(location.version),
-        fileRole: classifyUrl(String(location.url_for_pdf)),
+        fileRole: classifyUrl(new URL(location.url_for_pdf)),
       }));
   }
 
