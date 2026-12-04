@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INVALID_STYLE, normalizeStyleId } from '../citation/styles.js';
 
 const schemaVersion = z.literal('1.0');
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/i);
@@ -6,6 +7,8 @@ export const attachmentKeySchema = z.string().regex(/^[A-Z0-9]+$/);
 export const reviewSlugSchema = z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const nonBlank = z.string().regex(/\S/);
 export const reviewLanguageSchema = z.enum(['en', 'zh', 'mixed']);
+export const reviewCitationStyleSchema = z.string().trim()
+  .refine((name) => normalizeStyleId(name) !== undefined, INVALID_STYLE);
 export const claimTypeSchema = z.enum(['finding', 'mechanism', 'method', 'clinical', 'contradiction', 'limitation']);
 export const supportTierSchema = z.enum(['full_text', 'abstract']);
 export const createdBySchema = z.enum(['agent', 'user']);

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { BbtClient } from '../api/bbt-client.js';
 import { readReviewFile, reviewDirectory } from '../features/review/project.js';
 import { exportReviewDraft, REVIEW_EXPORT_FORMATS } from '../features/review/render.js';
-import { reviewLibrarySchema } from '../features/review/schemas.js';
+import { reviewCitationStyleSchema, reviewLibrarySchema } from '../features/review/schemas.js';
 import { semanticApplySchema, verifyReviewDraft } from '../features/review/verify.js';
 import { ok, type ToolContext, type ToolDefinition } from '../registry/registry.js';
 import { projectDirectory, reviewProjectArgs } from './review-args.js';
@@ -63,11 +63,12 @@ export const reviewVerifyDraft: ToolDefinition = {
 export const reviewExport: ToolDefinition = {
   name: 'review_export',
   title: 'Export a review with citations and a bibliography audit',
-  description: 'Export styled Markdown, a DOCX with live Zotero citations, Pandoc Markdown with a CSL-JSON bibliography, Zotero RTF Scan, or ODF Scannable Cite Markdown. Style and locale default to project settings. Writes under the local project exports directory.',
+  description: 'Export styled Markdown, a DOCX with live Zotero citations, Pandoc Markdown with a CSL-JSON bibliography, Zotero RTF Scan, or ODF Scannable Cite Markdown. Style and locale default to project settings. Bundled and previously fetched CSL styles are available offline. Writes under the local project exports directory.',
   inputSchema: {
     ...draftArgs,
     format: z.enum(REVIEW_EXPORT_FORMATS),
-    style: z.string().trim().min(1).optional(),
+    style: reviewCitationStyleSchema.optional()
+      .describe('CSL style ID, Zotero style URL (HTTP or HTTPS), or common alias. The style controls citation formatting.'),
     locale: z.enum(['zh-CN', 'en-US']).optional(),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },

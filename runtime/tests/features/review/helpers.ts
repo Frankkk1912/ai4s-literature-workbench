@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { vi } from 'vitest';
 import type { LibraryRef } from '../../../src/api/web-client.js';
+import { StyleResolver } from '../../../src/features/citation/styles.js';
 import { goldFixtureSchema, type ReviewProject } from '../../../src/features/review/schemas.js';
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
 import type { ToolContext } from '../../../src/registry/registry.js';
@@ -54,6 +55,7 @@ export function reviewMock(dataDir: string, options: { local?: boolean; collecti
     local: options.local ? {} : undefined,
     capabilities: { localApi: options.local ?? false, cloud: null },
     config: { dataDir },
+    styles: new StyleResolver(),
   } as unknown as ToolContext;
   async function init(scope: ReviewProject['scope']) {
     await initReviewProject(dataDir, { slug: 'test-review', question: 'What did the fixtures find?', language: 'en', library, scope });

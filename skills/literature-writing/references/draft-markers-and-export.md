@@ -56,9 +56,18 @@ for search-record provenance. Use card citations for full-text evidence.
 | `rtf_scan` | Rich Text Format for Zotero's built-in RTF Scan |
 | `odf_scan` | Markdown text with item-linked Scannable Cite markers for the Zotero add-on |
 
-Style and locale default to `project.json`. Select Vancouver (`vancouver`),
-GB/T 7714-2015 numeric (`china-national-standard-gb-t-7714-2015-numeric`),
-or APA 7 (`apa`), and `en-US` or `zh-CN`. For Pandoc, run the returned
+Style and locale default to `project.json`. The default style is the official
+Zotero Vancouver (`vancouver`); whether citations are superscript, bracketed
+numbers or author-date is decided by the CSL style itself, never by this tool.
+`style` accepts any CSL style ID or Zotero style URL, for example
+`vancouver-superscript`, `apa`, `nature`, or
+`china-national-standard-gb-t-7714-2015-numeric`; aliases such as `gbt7714` and
+`apa7` also work. Vancouver, Vancouver superscript, APA 7 and GB/T 7714 are
+bundled and render offline. Other IDs are fetched from
+`https://www.zotero.org/styles/<id>` (falling back to the CSL styles repository)
+and cached under `<dataDir>/csl-styles/`; offline with no cache, the export fails
+with an error listing the bundled IDs. The Word `ZOTERO_PREF` style is the chosen
+ID, so refreshing in Word keeps that style. Locale is `en-US` or `zh-CN`. For Pandoc, run the returned
 `--citeproc` command from the exports directory with the companion files.
 
 ## Optional Zotero evidence notes
