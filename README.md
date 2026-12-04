@@ -60,7 +60,7 @@
 
 ## 🧰 Core Modules & Architecture
 
-Three specialized skills handle the pipeline: `literature-research` runs retrieval and ranking, `literature-manager` manages Zotero syncing and cleanup, and `literature-writing` handles evidence-traced drafting. On first run, `ai4s-setup` inspects your environment and reports what is ready. Under the hood, the Zotero MCP server exposes 24 tools—12 of which remain active in read-only mode without modifying your library (two of those solely launch the local key setup page or download the search helper).
+Three specialized skills handle the pipeline: `literature-research` runs retrieval and ranking, `literature-manager` manages Zotero syncing and cleanup, and `literature-writing` handles evidence-traced drafting. On first run, `ai4s-setup` inspects your environment and reports what is ready. Under the hood, the Zotero MCP workbench profile exposes 43 tools—28 of which remain active in read-only mode without modifying your library (two of those solely launch the local key setup page or download the search helper).
 
 ### 🔎 Retrieval & Ranking
 
@@ -250,7 +250,7 @@ codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-work
 codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
-**ChatGPT desktop:** Prefer the installation prompt above. For manual setup, use the Codex commands above if the `codex` CLI is installed; otherwise follow the MCP configuration file route in [INSTALL.md](INSTALL.md).
+**ChatGPT desktop:** Prefer the installation prompt above. For manual setup, use the Codex commands above if the `codex` CLI is installed; otherwise follow the MCP configuration file route in [INSTALL.md](INSTALL.md). The repo root also ships a portable Agent Plugins `plugin.json` alongside `mcp.json` and `skills/` for desktop packaging—this is not an official marketplace listing.
 
 **CodeBuddy:** Run inside the application:
 
@@ -289,6 +289,11 @@ ai4s-literature-workbench/
 ├── .claude-plugin/            # Claude Code marketplace and plugin manifest
 ├── .codebuddy-plugin/         # CodeBuddy marketplace and plugin manifest
 ├── .codex-plugin/             # Codex manifest and marketplace
+├── .cursor-plugin/            # Cursor plugin manifest
+├── plugin.json                # Portable Agent Plugins manifest (ChatGPT/Codex-compatible packaging)
+├── mcp.json                   # Portable / Cursor marketplace MCP servers (stdio)
+├── .mcp.json                  # Claude-oriented MCP server paths
+├── assets/                    # Marketplace logos and shared static assets
 ├── docs/                      # Setup and component guides
 ├── release/launchers/         # Setup AI4S.bat and Setup AI4S.command
 ├── scripts/                   # Install, build, and verification

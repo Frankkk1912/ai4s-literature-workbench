@@ -10,7 +10,12 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- Root portable Agent Plugins `plugin.json` (version 0.7.0) alongside existing `mcp.json` and `skills/` for ChatGPT/Codex-compatible desktop packaging. Not an official marketplace listing.
+
 ### Changed
+
+- README (EN/CN) workbench tool counts now match main: 43 tools, 28 in read-only (was stale 24/12).
+- README project-structure trees list `.cursor-plugin/`, root `plugin.json`, `mcp.json`, `.mcp.json`, and `assets/`.
 
 ### Fixed
 
