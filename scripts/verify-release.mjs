@@ -8,7 +8,7 @@
 //      exit 0 (scripts/verify-launchers.mjs); the archive still leaves out the
 //      developer-only scripts/onboard.mjs and scripts/bootstrap.mjs
 //   4. the Zotero .mcpb, started as its manifest says with an unset optional key,
-//      lists the 35 workbench tools; the fulltext .mcpb starts from an unrelated cwd
+//      lists the 43 workbench tools; the fulltext .mcpb starts from an unrelated cwd
 //      and lists the exact six fulltext tools
 //
 //   node scripts/verify-release.mjs <release-dir>
@@ -221,7 +221,7 @@ try {
   process.stdout.write(`${launcherRun.stdout.trimEnd().replace(/^/gm, '  [archive] ')}\n`);
   report('plugin archive launchers run the bundle with --setup', launcherRun.status === 0, launcherRun.stderr || 'see the [archive] lines above');
 
-  await check('Zotero .mcpb starts as its manifest says and lists the 35 workbench tools', async () => {
+  await check('Zotero .mcpb starts as its manifest says and lists the 43 workbench tools', async () => {
     const mcpbDir = join(work, 'mcpb');
     extract(join(releaseDir, zoteroMcpbName), mcpbDir);
     const manifest = JSON.parse(readFileSync(join(mcpbDir, 'manifest.json'), 'utf8'));
@@ -260,8 +260,8 @@ try {
     try {
       await Promise.race([client.connect(transport), new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out after 60s.')), 60_000))]);
       const { tools } = await client.listTools();
-      if (tools.length !== 35) throw new Error(`Expected 35 tools, got ${tools.length}.`);
-      for (const name of ['review_outline_check', 'zotero_apply_review_notes']) {
+      if (tools.length !== 43) throw new Error(`Expected 43 tools, got ${tools.length}.`);
+      for (const name of ['review_outline_check', 'zotero_apply_review_notes', 'close_reading_prepare', 'zotero_apply_close_reading_notes']) {
         if (!tools.some((tool) => tool.name === name)) throw new Error(`Expected the Zotero package to expose ${name}.`);
       }
       const whoami = await client.callTool({ name: 'zotero_whoami', arguments: {} });

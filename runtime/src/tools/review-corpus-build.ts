@@ -4,7 +4,7 @@ import { buildReviewCorpus } from '../features/review/corpus.js';
 import { ok, type ToolDefinition } from '../registry/registry.js';
 import { projectDirectory, reviewProjectArgs } from './review-args.js';
 
-const directoryPath = z.string().max(4_096).refine((path) => isAbsolute(path) && !path.includes('\0'), 'Expected an absolute directory path');
+export const directoryPath = z.string().max(4_096).refine((path) => isAbsolute(path) && !path.includes('\0'), 'Expected an absolute directory path');
 
 const reviewCorpusBuild: ToolDefinition = {
   name: 'review_corpus_build',

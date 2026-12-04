@@ -30,6 +30,13 @@ const { tools } = await client.listTools();
 await client.close();
 
 const expected = [
+  'close_reading_annotations',
+  'close_reading_get',
+  'close_reading_import_notes',
+  'close_reading_prepare',
+  'close_reading_promote',
+  'close_reading_submit',
+  'close_reading_text',
   'install_search_helper',
   'open_setup',
   'review_corpus_build',
@@ -44,6 +51,7 @@ const expected = [
   'zotero_ai_summary_context',
   'zotero_apply_ai_summaries',
   'zotero_apply_citation_plan',
+  'zotero_apply_close_reading_notes',
   'zotero_apply_dedupe_plan',
   'zotero_apply_fulltext_handoff',
   'zotero_apply_import_plan',

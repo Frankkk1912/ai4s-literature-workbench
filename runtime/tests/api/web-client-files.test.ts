@@ -8,6 +8,21 @@ function makeClient(fetchImpl: any) {
 const lib = { type: 'user', id: 19552201 } as const;
 
 describe('WebApiClient files/sync/groups/export', () => {
+  it('bounds PDF downloads by the observed byte count even without Content-Length', async () => {
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    const client = makeClient(async () => new Response(bytes));
+    await expect(client.downloadFileBytes(lib, 'PDFMAIN', { maxBytes: 3 })).rejects.toMatchObject({ status: 413 });
+    const result = await client.downloadFileBytes(lib, 'PDFMAIN', { maxBytes: 4 });
+    expect([...result.bytes]).toEqual([...bytes]);
+
+    const cancel = vi.fn();
+    const oversized = makeClient(async () => new Response(new ReadableStream({ cancel }), {
+      headers: { 'Content-Length': '5' },
+    }));
+    await expect(oversized.downloadFileBytes(lib, 'PDFMAIN', { maxBytes: 4 })).rejects.toMatchObject({ status: 413 });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('lists groups', async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       expect(url).toContain('/users/19552201/groups');

@@ -54,6 +54,7 @@ export interface ReviewAttachment {
   key: string;
   size?: number;
   data: Record<string, unknown>;
+  version: number;
 }
 
 export async function listReviewPdfs(router: ToolContext['router'], library: LibraryRef, parentKey: string) {
@@ -66,10 +67,28 @@ export async function listReviewPdfs(router: ToolContext['router'], library: Lib
         || field(data.contentType)?.toLowerCase().split(';')[0]?.trim() !== 'application/pdf') continue;
     const key = itemKey(child);
     const size = child?.links?.enclosure?.length ?? child?.data?.links?.enclosure?.length;
-    pdfs.set(key, { key, data, size: typeof size === 'number' && size > 0 ? size : undefined });
+    pdfs.set(key, { key, data, version: itemVersion(child), size: typeof size === 'number' && size > 0 ? size : undefined });
   }
   // Stable even if Zotero changes the order of children between calls.
   return [...pdfs.values()].sort((a, b) => (b.size ?? 0) - (a.size ?? 0) || a.key.localeCompare(b.key, 'en'));
+}
+
+export function attachmentAnnotation(child: unknown, key: string) {
+  const data = itemData(child);
+  if (data.itemType !== 'annotation' || data.deleted || data.parentItem !== key) return;
+  return {
+    item_key: itemKey(child),
+    annotation_type: field(data.annotationType),
+    text: field(data.annotationText),
+    comment: field(data.annotationComment),
+    page_label: field(data.annotationPageLabel),
+    position: data.annotationPosition,
+    color: field(data.annotationColor),
+    sort_index: field(data.annotationSortIndex),
+    is_external: typeof data.annotationIsExternal === 'boolean' ? data.annotationIsExternal : undefined,
+    tags: Array.isArray(data.tags) ? data.tags.flatMap((tag) => field(tag?.tag) ?? []) : [],
+    version: itemVersion(child),
+  };
 }
 
 export async function listAttachmentAnnotations(
@@ -78,28 +97,16 @@ export async function listAttachmentAnnotations(
   attachmentKey: string,
 ) {
   const key = attachmentKeySchema.parse(attachmentKey);
-  const annotations = new Map<string, {
-    item_key: string;
-    annotation_type?: string;
-    text?: string;
-    comment?: string;
-    page_label?: string;
-    position?: unknown;
-  }>();
+  type ReviewAnnotation = Pick<NonNullable<ReturnType<typeof attachmentAnnotation>>,
+    'item_key' | 'annotation_type' | 'text' | 'comment' | 'page_label' | 'position'>;
+  const annotations = new Map<string, ReviewAnnotation>();
   for await (const child of zoteroPages((page) => router.getItemChildren(key, {
     library, itemType: 'annotation', ...page,
   }))) {
-    const data = itemData(child);
-    if (data.itemType !== 'annotation' || data.deleted || data.parentItem !== key) continue;
-    const annotationKey = itemKey(child);
-    annotations.set(annotationKey, {
-      item_key: annotationKey,
-      annotation_type: field(data.annotationType),
-      text: field(data.annotationText),
-      comment: field(data.annotationComment),
-      page_label: field(data.annotationPageLabel),
-      position: data.annotationPosition,
-    });
+    const annotation = attachmentAnnotation(child, key);
+    if (!annotation) continue;
+    const { item_key, annotation_type, text, comment, page_label, position } = annotation;
+    annotations.set(item_key, { item_key, annotation_type, text, comment, page_label, position });
   }
   return [...annotations.values()];
 }

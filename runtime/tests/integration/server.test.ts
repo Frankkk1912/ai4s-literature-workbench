@@ -96,11 +96,18 @@ async function connect() {
 }
 
 describe('Literature Zotero MCP server (in-process)', () => {
-  it('lists all fifty-nine tools', async () => {
+  it('lists all sixty-seven tools', async () => {
     const { client } = await connect();
     const { tools: listed } = await client.listTools();
     const names = listed.map((t) => t.name).sort();
     expect(names).toEqual([
+      'close_reading_annotations',
+      'close_reading_get',
+      'close_reading_import_notes',
+      'close_reading_prepare',
+      'close_reading_promote',
+      'close_reading_submit',
+      'close_reading_text',
       'install_search_helper',
       'onboarding_pairing_code',
       'open_setup',
@@ -117,6 +124,7 @@ describe('Literature Zotero MCP server (in-process)', () => {
       'zotero_ai_summary_context',
       'zotero_apply_ai_summaries',
       'zotero_apply_citation_plan',
+      'zotero_apply_close_reading_notes',
       'zotero_apply_dedupe_plan',
       'zotero_apply_fulltext_handoff',
       'zotero_apply_import_plan',

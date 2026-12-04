@@ -55,7 +55,16 @@ export async function readEvidence(directory: string) {
   return { raw, cards, highWater, corrupt_lines };
 }
 
-export async function addReviewEvidence(directory: string, drafts: EvidenceDraft[]) {
+interface VerifiedEvidenceSource {
+  attachment_key: string | null;
+  content_sha256: string;
+  text_source: 'pdf_bytes' | 'abstract';
+  page?: number;
+}
+
+export async function addReviewEvidence(
+  directory: string, drafts: EvidenceDraft[], verifiedSources?: readonly VerifiedEvidenceSource[],
+) {
   return withReviewWrite(directory, async () => {
     const project = await loadReviewProject(directory);
     const corpus = await loadReviewCorpus(directory, project);
@@ -65,7 +74,8 @@ export async function addReviewEvidence(directory: string, drafts: EvidenceDraft
     const newCards: EvidenceCard[] = [];
     const pagesByItem = new Map<string, PdfPage[] | undefined>();
     const results = [];
-    for (const draft of drafts) {
+    for (const [index, draft] of drafts.entries()) {
+      const verifiedSource = verifiedSources?.[index];
       const item_key = draft.item_key;
       const reject = (reason: string) => ({ item_key, status: 'rejected' as const, reason });
       const entry = entries.get(item_key);
@@ -78,8 +88,14 @@ export async function addReviewEvidence(directory: string, drafts: EvidenceDraft
         continue;
       }
       const attachment_key = entry.text_status === 'abstract_only' ? null : entry.attachment_key;
-      if (draft.attachment_key && draft.attachment_key !== attachment_key) {
+      if ((verifiedSource && verifiedSource.attachment_key !== attachment_key)
+          || (draft.attachment_key && draft.attachment_key !== attachment_key)) {
         results.push(reject('attachment_does_not_match_corpus_source'));
+        continue;
+      }
+      if (verifiedSource && (verifiedSource.content_sha256 !== entry.content_sha256
+          || verifiedSource.text_source !== (entry.text_status === 'abstract_only' ? 'abstract' : entry.text_source))) {
+        results.push(reject('content_does_not_match_corpus_source'));
         continue;
       }
       const normalizedQuote = normalizeForMatch(draft.quote);
@@ -94,7 +110,9 @@ export async function addReviewEvidence(directory: string, drafts: EvidenceDraft
         results.push(reject('text_cache_missing_or_invalid_rebuild_corpus'));
         continue;
       }
-      const located = locateQuote(pages, draft.quote, { detectAmbiguity: true, includeUnscoredCandidates: true });
+      const located = locateQuote(pages, draft.quote, {
+        detectAmbiguity: true, includeUnscoredCandidates: true, onlyPage: verifiedSource?.page,
+      });
       const totalChars = pages[0]?.text.length ?? 0;
       if (!located.found) {
         results.push({
@@ -107,10 +125,23 @@ export async function addReviewEvidence(directory: string, drafts: EvidenceDraft
         });
         continue;
       }
+      if (verifiedSource && located.ambiguous_location) {
+        results.push(reject('ambiguous_location_in_corpus'));
+        continue;
+      }
       const quote_norm_sha256 = textHash(normalizedQuote);
       const identity = evidenceIdentity(item_key, quote_norm_sha256, draft.claim);
       const existing = known.get(identity);
       if (existing) {
+        if (verifiedSource && (existing.content_sha256 !== verifiedSource.content_sha256
+            || existing.attachment_key !== verifiedSource.attachment_key)) {
+          results.push({ ...reject('stale_duplicate'), card_id: existing.card_id });
+          continue;
+        }
+        if (verifiedSource?.page !== undefined && existing.page !== verifiedSource.page) {
+          results.push({ ...reject('duplicate_location_differs'), card_id: existing.card_id });
+          continue;
+        }
         results.push({ item_key, status: 'duplicate' as const, card_id: existing.card_id });
         continue;
       }

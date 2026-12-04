@@ -61,6 +61,32 @@ export interface WebApiClientOptions {
 
 const DEFAULT_BASE = 'https://api.zotero.org';
 
+async function limitedFileBytes(res: Response, maxBytes: number): Promise<Uint8Array> {
+  const tooLarge = () => new ZoteroApiError({ status: 413, message: `Zotero attachment exceeds the ${maxBytes}-byte limit.` });
+  if (Number(res.headers.get('content-length')) > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    throw tooLarge();
+  }
+  if (!res.body) return new Uint8Array();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return Buffer.concat(chunks, length);
+      length += value.byteLength;
+      if (length > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export class WebApiClient {
   private readonly apiKey?: string;
   private readonly baseUrl: string;
@@ -447,6 +473,7 @@ export class WebApiClient {
   async downloadFileBytes(
     lib: LibraryRef,
     key: string,
+    options: { maxBytes?: number } = {},
   ): Promise<{ bytes: Uint8Array; contentType?: string; etag?: string }> {
     const res = await this.fetcher.fetch(`${this.baseUrl}${this.prefix(lib)}/items/${key}/file`, {
       method: 'GET',
@@ -461,7 +488,7 @@ export class WebApiClient {
       });
     }
     return {
-      bytes: new Uint8Array(await res.arrayBuffer()),
+      bytes: options.maxBytes === undefined ? new Uint8Array(await res.arrayBuffer()) : await limitedFileBytes(res, options.maxBytes),
       contentType: res.headers.get('content-type') ?? undefined,
       etag: res.headers.get('etag') ?? undefined,
     };

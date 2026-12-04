@@ -53,14 +53,15 @@ export function* pageOffsets(pages: readonly PdfPage[]) {
 export function locateQuote(
   pages: readonly PdfPage[],
   quote: string,
-  options: { detectAmbiguity?: boolean; includeUnscoredCandidates?: boolean } = {},
+  options: { detectAmbiguity?: boolean; includeUnscoredCandidates?: boolean; onlyPage?: number; allowShortText?: boolean } = {},
 ): QuoteLocation {
-  if (!hasPageText(pages)) return { found: false, reason: 'no_text', candidates: [] };
+  if (!options.allowShortText && !hasPageText(pages)) return { found: false, reason: 'no_text', candidates: [] };
   const needle = normalizeForMatch(quote);
   if (!needle) return { found: false, reason: 'not_found', candidates: [] };
 
   let first: Extract<QuoteLocation, { found: true }> | undefined;
   for (const { page, offset } of pageOffsets(pages)) {
+    if (options.onlyPage !== undefined && page.page !== options.onlyPage) continue;
     const normalized = normalizeForMatchWithOffsets(page.text);
     for (let i = normalized.text.indexOf(needle); i !== -1; i = normalized.text.indexOf(needle, i + 1)) {
       const start = normalized.starts[i]!;
@@ -84,6 +85,7 @@ export function locateQuote(
   const candidates: Omit<QuoteCandidate, 'score'>[] = [];
   const index = new BM25Index();
   for (const { page, offset } of pageOffsets(pages)) {
+    if (options.onlyPage !== undefined && page.page !== options.onlyPage) continue;
     for (const p of page.paragraphs) {
       const text = page.text.slice(p.char_start, p.char_end);
       index.addDoc(String(candidates.length), normalizeForMatch(text));

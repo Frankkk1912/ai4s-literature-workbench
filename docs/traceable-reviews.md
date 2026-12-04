@@ -88,3 +88,42 @@ appears in the receipt, along with outcomes for the other items. Rerun the
 approved plan after a retryable failure to resume from the Zotero state.
 Generate a fresh preview if the evidence or expected Zotero version changed.
 The tool is hidden in read-only mode.
+
+## Close-read an item and reuse verified quotes
+
+1. Call `close_reading_prepare` with the Zotero `item_key` and copy its
+   `revision` into `close_reading_text` and `close_reading_submit`. Page
+   through the prepared text with `attachment_key`, physical `page`,
+   `offset`, and `limit`. For a local or linked PDF, the prepare and import
+   tools accept `zotero_data_dir` and `linked_attachment_base_dir`.
+2. Submit `ai_excerpt` units with a caller-chosen `ref`, the verbatim
+   `quote`, and its PDF `attachment_key`. Use those refs, saved unit IDs,
+   or the annotation refs from `close_reading_annotations` in `sections`
+   and in an `ai_synthesis` unit's `supports`. The current reading is stored
+   in `reading.json` under
+   `<dataDir>/close-readings/<user|group>-<library_id>/<item_key>/`, alongside
+   its own `pages/` cache. Use `close_reading_get` to read the saved document.
+3. Preview `zotero_apply_close_reading_notes` with the item key. Review the
+   plan and apply with `dry_run: false` and `confirm_plan_hash`. Each item
+   has one managed child note. If the note changed since the last write or
+   this machine has no baseline, inspect it before using `takeover: true`
+   in a fresh preview.
+4. On another machine, sync the Zotero child note, then run
+   `close_reading_import_notes` with the same item key. The tool checks each
+   saved quote against the identified attachment and content hash, or the
+   current abstract. Inspect any rejected units before reusing the reading.
+5. With the item in a built review corpus, call `close_reading_promote`
+   with the item key, review `slug`, and `units` containing each selected
+   `unit_id`, `claim`, and `claim_type`. Verified highlights, underlines,
+   and AI excerpts can become evidence cards when their source still
+   matches the project corpus. Claims still require semantic review.
+
+A reading labeled **仅有摘要** uses the abstract and has no PDF page numbers.
+Its evidence cards have abstract support. Close reading uses existing PDF
+text layers and can save annotations or comments from scanned PDFs. It uses
+Zotero's annotation records, so annotations from external PDF readers become
+visible after Zotero imports them. Zotero 6 and group libraries use the cloud
+API for annotation reads. Cloud reads can omit unsynced annotations.
+
+Writing-skill auto display, `review_passages` integration, and a browsing
+interface for promotion are deferred.

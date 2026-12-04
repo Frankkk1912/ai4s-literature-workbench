@@ -69,6 +69,14 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'review_verify_draft',
   'review_export',
   'zotero_apply_review_notes',
+  'close_reading_annotations',
+  'close_reading_prepare',
+  'close_reading_text',
+  'close_reading_submit',
+  'close_reading_get',
+  'close_reading_import_notes',
+  'close_reading_promote',
+  'zotero_apply_close_reading_notes',
 ]);
 
 /**
@@ -86,10 +94,17 @@ const LOCAL_ONLY_TOOLS = new Set([
   'review_outline_check',
   'review_verify_draft',
   'review_export',
+  'close_reading_annotations',
+  'close_reading_prepare',
+  'close_reading_text',
+  'close_reading_submit',
+  'close_reading_get',
+  'close_reading_import_notes',
+  'close_reading_promote',
 ]);
 
 function isLocalOnlyTool(name: string): boolean {
-  return LOCAL_ONLY_TOOLS.has(name) || name === 'zotero_apply_review_notes';
+  return LOCAL_ONLY_TOOLS.has(name) || name === 'zotero_apply_review_notes' || name === 'zotero_apply_close_reading_notes';
 }
 
 export function selectActiveTools(config: ZoteusConfig): ToolDefinition[] {

@@ -39,7 +39,7 @@ export function reviewMock(dataDir: string, options: { local?: boolean; collecti
       page(inCollection.get(query.collectionKey) ?? [], query)),
     listCollections: vi.fn(async (query: { start?: number; limit?: number }) => page(options.collections ?? [], query)),
     getItemChildren: vi.fn(async (key: string, query: { start?: number; limit?: number }) =>
-      page(children.get(key) ?? [], query)),
+      ({ ...page(children.get(key) ?? [], query), source: options.local ? 'local' as const : 'cloud' as const })),
   };
   const web = {
     getFullText: vi.fn(async (_lib: LibraryRef, key: string) => cloudText.get(key) ?? null),
