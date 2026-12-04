@@ -211,18 +211,18 @@ describe('setup_status tool', () => {
 
   it('reports the add-on as active with its version when the heartbeat is fresh and clean, without pinging', async () => {
     addonPresence.active = true;
-    addonPresence.version = '0.5.0';
+    addonPresence.version = '0.6.0';
     const result = await setupStatus.handler({}, ctx());
     const body = result.structuredContent as {
       works_now: Array<{ id: string; detail: { zh: string; en: string } }>;
       diagnostics: { addon: string; addon_version: string | null };
     };
     const item = body.works_now.find((entry) => entry.id === 'partition_columns')!;
-    expect(item.detail.en).toBe('The add-on is loaded and running (version 0.5.0).');
-    expect(item.detail.zh).toContain('版本 0.5.0');
+    expect(item.detail.en).toBe('The add-on is loaded and running (version 0.6.0).');
+    expect(item.detail.zh).toContain('版本 0.6.0');
     expect(body.diagnostics.addon).toBe('active');
-    expect(body.diagnostics.addon_version).toBe('0.5.0');
-    expect(result.content[0]!.text).toContain('版本 0.5.0');
+    expect(body.diagnostics.addon_version).toBe('0.6.0');
+    expect(result.content[0]!.text).toContain('版本 0.6.0');
     // The silent path reads the heartbeat only: no confirmatory ping job, so
     // no dialog can appear in Zotero.
     expect(addonPresence.pingAttempts).toBe(0);

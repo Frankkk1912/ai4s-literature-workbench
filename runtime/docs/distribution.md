@@ -1,6 +1,6 @@
 # Distribution status
 
-`literature-zotero-mcp` 0.5.0 is a private, locally built derivative package.
+`literature-zotero-mcp` 0.6.0 is a private, locally built derivative package.
 Public npm, MCP Registry, GHCR, DXT release, and hosted deployment are disabled.
 The MCP initialize handshake name is `ai4s-literature-zotero`. `server.json`
 and `package.json` `mcpName` use `io.github.frankkk1912/ai4s-literature-zotero`.

@@ -71,12 +71,12 @@ for (const agrees of [true, false]) {
 
 for (const agrees of [true, false]) {
   test(`ping receipts carry the add-on version${agrees ? "" : " even when declined"}`, async () => {
-    const f = fixture(agrees, { version: "0.5.0" });
+    const f = fixture(agrees, { version: "0.6.0" });
     const job = ping();
     f.add(job);
     await f.channel.start();
     const receipt = f.records.get(`${job.job_id}.ack.json`);
-    assert.equal(receipt.addon_version, "0.5.0");
+    assert.equal(receipt.addon_version, "0.6.0");
     assert.equal(receipt.status, agrees ? "completed" : "rejected");
     await f.channel.stop();
   });
@@ -94,7 +94,7 @@ test("ping receipts omit the version when the manifest version is not clean", as
   }
 });
 
-for (const version of ["0.5.0", "0.5.0-beta.1"]) {
+for (const version of ["0.6.0", "0.6.0-beta.1"]) {
   test(`heartbeat presence carries the clean add-on version ${version} without any dialog`, async () => {
     const f = fixture(true, { version });
     await f.channel.start();
@@ -123,7 +123,7 @@ test("heartbeat presence omits a dirty or missing manifest version, never echoin
 });
 
 test("non-ping receipts never carry the add-on version", async () => {
-  const f = fixture(true, { version: "0.5.0" });
+  const f = fixture(true, { version: "0.6.0" });
   const job = { ...ping(), job_type: "native-merge", payload: { plan_path: "/tmp/plan.json", plan_hash: "sha256:" + "0".repeat(64), collection_key: "ABCD1234" } };
   job.plan_hash = createHash("sha256").update(JSON.stringify([job.schema_version, job.job_id, job.job_type, job.created_at, job.payload])).digest("hex");
   f.add(job);
@@ -426,9 +426,9 @@ test("bootstrap starts metrics first, then the channel, then the menu; shutdown 
 
 test("onMainWindowLoad re-runs metrics start so columns can recover after the item tree exists", async () => {
   const { scope, calls, errors } = bootstrapHarness({ globals: { IOUtils: {}, PathUtils: {} } });
-  await scope.startup({ rootURI: "fake/", id: "literature-metrics@frank-ai4s.local", version: "0.5.0" });
+  await scope.startup({ rootURI: "fake/", id: "literature-metrics@frank-ai4s.local", version: "0.6.0" });
   assert.equal(typeof scope.onMainWindowLoad, "function");
-  await scope.onMainWindowLoad({ rootURI: "fake/", id: "literature-metrics@frank-ai4s.local", version: "0.5.0" });
+  await scope.onMainWindowLoad({ rootURI: "fake/", id: "literature-metrics@frank-ai4s.local", version: "0.6.0" });
   assert.deepEqual(calls, ["metrics start", "channel start", "menu start", "metrics start"]);
   assert.deepEqual(errors, []);
 });

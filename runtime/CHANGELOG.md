@@ -12,6 +12,21 @@ All notable changes to Zoteus are documented here. The format is based on
 
 ### Fixed
 
+## [0.6.0] - 2026-12-04
+
+### Added
+
+- Fulltext tries a user-configured OpenURL or EZproxy template after legal open-access routes are exhausted. `fulltext_session_open` opens the gateway in the visible system browser, where sign-in cookies stay separate from the HTTP client.
+- The literature-metrics add-on adds **Find Available PDF (Workbench)** to Zotero's item context menu, using Zotero's configured PDF resolvers.
+
+### Changed
+
+- Fulltext enforces destination checks and rate limits on every HTTP redirect hop, keeps expanded institutional URLs in memory, and returns fixed failure messages.
+
+### Fixed
+
+- Windows browser launch uses a fixed PowerShell command that bypasses `cmd /c start`.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added

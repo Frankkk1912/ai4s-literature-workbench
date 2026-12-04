@@ -14,6 +14,22 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Fixed
 
+## [0.6.0] - 2026-12-04
+
+### Added
+
+- Fulltext can try a user-configured OpenURL or EZproxy URL template after exhausting legal open-access sources.
+- `fulltext_session_open` opens the configured gateway in the visible system browser. Sign-in cookies stay in the browser, separate from the Fulltext HTTP client.
+- Zotero's literature-metrics add-on adds **Find Available PDF (Workbench)** to the item context menu. It uses Zotero's configured PDF resolvers.
+
+### Changed
+
+- Fulltext validates the destination and applies rate limits at every HTTP redirect hop. Expanded institutional URLs stay in memory, and failures use fixed messages.
+
+### Fixed
+
+- Windows browser launch uses a fixed PowerShell command that bypasses `cmd /c start`.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
