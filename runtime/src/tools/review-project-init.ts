@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { initReviewProject } from '../features/review/project.js';
-import { attachmentKeySchema, reviewLanguageSchema } from '../features/review/schemas.js';
+import { attachmentKeySchema, reviewCitationStyleSchema, reviewLanguageSchema } from '../features/review/schemas.js';
 import { ok, type ToolDefinition } from '../registry/registry.js';
 import { reviewLibrary, reviewProjectArgs } from './review-args.js';
 
@@ -18,7 +18,8 @@ const reviewProjectInit: ToolDefinition = {
       item_keys: z.array(attachmentKeySchema).max(1_000).optional(),
     }).strict(),
     citation: z.object({
-      style: z.string().trim().min(1).max(200).optional(),
+      style: reviewCitationStyleSchema.optional()
+        .describe('CSL style ID, Zotero style URL (HTTP or HTTPS), or common alias. Default vancouver (numeric in parentheses).'),
       locale: z.string().trim().min(1).max(40).optional(),
     }).strict().optional(),
     overwrite: z.boolean().optional().describe('Replace conflicting project settings.'),

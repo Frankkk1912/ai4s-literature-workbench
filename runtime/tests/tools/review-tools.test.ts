@@ -22,6 +22,7 @@ const init = { slug, question: 'What did the fixture find?', language: 'en', sco
 describe('review tool handlers', () => {
   it.each([
     ['review_project_init', { ...init, slug: '../escape' }],
+    ['review_project_init', { ...init, citation: { style: 'https://example.com/styles/nature' } }],
     ['review_corpus_build', { slug, zotero_data_dir: './relative' }],
     ['review_passages', { slug, query: 'test', limit: 31 }],
     ['review_outline_check', { slug, outline_file: '../outline.json' }],
@@ -29,6 +30,7 @@ describe('review tool handlers', () => {
     ['review_evidence_list', { slug, support_tier: 'search_record' }],
     ['review_verify_draft', { project_dir: './relative', draft_text: '# Draft' }],
     ['review_export', { slug, draft_text: '# Draft', format: 'pdf' }],
+    ['review_export', { slug, draft_text: '# Draft', format: 'docx', style: '../nature' }],
     ['zotero_apply_review_notes', { slug, dry_run: false, confirm_plan_hash: 'wrong' }],
   ])('validates input for %s', async (name, args) => {
     await expect(call(name, args, reviewMock(dataDir).ctx)).rejects.toBeInstanceOf(z.ZodError);
@@ -58,11 +60,17 @@ describe('review tool handlers', () => {
     } });
     expect(existing.structuredContent).toMatchObject({ status: 'existing', project: created.structuredContent?.project });
     await expect(call('review_project_init', { ...init, question: 'A conflicting question' }, ctx)).rejects.toThrow('overwrite: true');
-    const overwritten = await call('review_project_init', { ...init, language: 'zh', overwrite: true, citation: { style: 'apa' } }, ctx);
+    const overwritten = await call('review_project_init', {
+      ...init, language: 'zh', overwrite: true, citation: { style: 'http://www.zotero.org/styles/apa' },
+    }, ctx);
     expect(overwritten.structuredContent).toMatchObject({ status: 'overwritten', project: { citation: { style: 'apa', locale: 'zh-CN' } } });
     const directory = reviewDirectory(dataDir, library, slug);
     expect(JSON.parse(await readFile(join(directory, 'project.json'), 'utf8'))).toEqual(overwritten.structuredContent?.project);
     await expect(call('review_project_init', { ...init, slug: 'empty-review', scope: {} }, ctx)).rejects.toThrow('collection_key');
+    const custom = await call('review_project_init', {
+      ...init, slug: 'nature-review', citation: { style: 'https://www.zotero.org/styles/nature' },
+    }, ctx);
+    expect(custom.structuredContent).toMatchObject({ status: 'created', project: { citation: { style: 'nature' } } });
   });
 
   it('builds, searches, verifies, and lists through the registered handlers', async () => {
@@ -116,8 +124,15 @@ describe('review tool handlers', () => {
     mock.items.get('ENITEM01').csljson = JSON.stringify([{ type: 'article-journal', title: 'Calibration study' }]);
     const exported = await call('review_export', { project_dir: directory, draft_file: 'manuscript.md', format: 'markdown' }, mock.ctx);
     expect(exported.structuredContent).toMatchObject({
-      style: 'vancouver', path: join(directory, 'exports', 'draft.vancouver.md'),
-      content: expect.stringContaining('The chamber recorded a plateau (1:1187).'),
+      style: 'vancouver', style_id: 'vancouver', path: join(directory, 'exports', 'draft.vancouver.md'),
+      content: expect.stringContaining('The chamber recorded a plateau (1).'),
+      bibliography_audit: [{ citation_locators: '1187', evidence_page_labels: '1187' }],
+    });
+    const exportAudit = await readFile(join(directory, 'exports', 'draft.vancouver.md.audit.md'), 'utf8');
+    expect(exportAudit).toContain('| Citation locators | Exact evidence pages |');
+    expect(exportAudit).toContain('| supported | 1187 | 1187 |');
+    expect(JSON.parse(await readFile(join(directory, 'evidence.jsonl'), 'utf8'))).toMatchObject({
+      page: 1, page_label: '1187', page_source: 'exact',
     });
 
     await call('review_project_init', { ...init, question: 'Different question', overwrite: true }, mock.ctx);

@@ -28,3 +28,7 @@ Asks Zotero to render a bibliography for library `item_keys` in a CSL style (`fo
 ### Which bibliography tool?
 - Items **in your library**, quick render → `zotero_bibliography`.
 - **Arbitrary** CSL-JSON, items not in the library, or full control of output format → `zotero_format_bibliography`.
+
+## Review export styles
+
+`review_project_init` and `review_export` accept any CSL style ID or Zotero style URL. The default is the official Zotero `vancouver` style; citation appearance (superscript, bracketed, author-date) comes from the CSL style itself. Bundled and offline: `vancouver`, `vancouver-superscript`, `apa`, `china-national-standard-gb-t-7714-2015-numeric`. Other IDs are fetched from `https://www.zotero.org/styles/<id>` (fallback: the CSL styles repository), dependent styles are resolved to their parent, and the result is cached in `<dataDir>/csl-styles/`. If a non-bundled style cannot be fetched and is not cached, the error lists the bundled IDs.

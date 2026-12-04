@@ -144,7 +144,7 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
   const capabilities = await probeCapabilities(config, { web, local, logger });
   const router = new LibraryRouter({ config, capabilities, web, local });
   const schema = new SchemaService({ web });
-  const styles = new StyleResolver();
+  const styles = new StyleResolver({ cacheDir: join(config.dataDir, 'csl-styles') });
   const translation = new TranslationServerClient(config.translationServerUrl, fetcher);
   const search = new SearchIndex({ embedder: createEmbeddingProvider(config, logger), logger });
 

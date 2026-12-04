@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { crc32, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BbtClient } from '../../../src/api/bbt-client.js';
+import { StyleResolver } from '../../../src/features/citation/styles.js';
 import { buildReviewCorpus } from '../../../src/features/review/corpus.js';
 import { addReviewEvidence } from '../../../src/features/review/evidence-store.js';
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
@@ -12,6 +13,7 @@ import { verifyReviewDraft } from '../../../src/features/review/verify.js';
 import { article, itemsScope, reviewMock } from './helpers.js';
 
 const gb = 'china-national-standard-gb-t-7714-2015-numeric';
+const superscript = 'vancouver-superscript';
 const metadata = (title: string, family: string, given: string, year: number, language: string) => ({
   id: 'translator-id', type: 'article-journal', title, author: [{ family, given }],
   issued: { 'date-parts': [[year]] }, 'container-title': 'Fixture Journal',
@@ -20,7 +22,7 @@ const metadata = (title: string, family: string, given: string, year: number, la
 
 let dataDir: string;
 beforeEach(async () => { dataDir = await mkdtemp(join(tmpdir(), 'ai4s-review-export-')); });
-afterEach(async () => { await rm(dataDir, { recursive: true, force: true }); vi.unstubAllGlobals(); });
+afterEach(async () => { await rm(dataDir, { recursive: true, force: true }); });
 
 async function project(type: 'user' | 'group' = 'user', local = false) {
   const mock = reviewMock(dataDir, { local });
@@ -74,33 +76,76 @@ function citationFields(xml: string) {
 
 describe('review export', () => {
   it.each([
-    ['vancouver', 'en-US', /\(1:12\)/u],
-    ['vancouver', 'zh-CN', /\(1:12\)/u],
-    [gb, 'en-US', /<sup>\[1:12\]<\/sup>/u],
-    [gb, 'zh-CN', /<sup>\[1:12\]<\/sup>/u],
-    ['APA 7', 'en-US', /\(Garcia, 2021, p\. 12\)/u],
-    ['apa', 'zh-CN', /Garcia.+2021.+12/u],
-  ] as const)('renders %s in %s offline with stable numbering and a bibliography', async (style, locale, citation) => {
+    [undefined, 'en-US', 'vancouver', /First \(1\)/u],
+    [superscript, 'zh-CN', superscript, /First <sup>1<\/sup>/u],
+    ['nlm-citation-sequence', 'en-US', 'nlm-citation-sequence', /First \(1\)/u],
+    [`https://www.zotero.org/styles/${gb}`, 'en-US', gb, /First <sup>\[1\]<\/sup>/u],
+    ['gbt7714', 'zh-CN', gb, /First <sup>\[1\]<\/sup>/u],
+    ['APA 7', 'en-US', 'apa', /\(Garcia, 2021, p\. 12\)/u],
+    ['apa', 'zh-CN', 'apa', /Garcia.+2021.+12/u],
+  ] as const)('renders %s in %s offline with stable numbering and a bibliography', async (style, locale, styleId, citation) => {
     const mock = await project();
-    const fetch = vi.fn(() => { throw new Error('Export must use embedded CSL assets'); });
-    vi.stubGlobal('fetch', fetch);
-    const draft = '# Review\n\nFirst [@item:ENITEM01, p. 12]. 第二项［@ZHITEM01］。 Again [@ENITEM01].';
+    const fetchImpl = vi.fn(async () => { throw new Error('Export must use embedded CSL assets'); });
+    mock.ctx.styles = new StyleResolver({ fetchImpl });
+    const draft = '# Review\n\nFirst [@item:ENITEM01, p. 12]. 第二项［@ZHITEM01］。 Again [@ENITEM01]. Both [@ENITEM01; @ZHITEM01].';
     const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown', style, locale }, mock.ctx);
-    expect(result).toMatchObject({ format: 'markdown', locale, citation_count: 3, reference_count: 2 });
+    expect(result).toMatchObject({ format: 'markdown', style: styleId, style_id: styleId, locale, citation_count: 4, reference_count: 2 });
     expect(result.content).toMatch(citation);
     expect(result.content).toContain(locale === 'zh-CN' ? '## 参考文献' : '## References');
     expect(result.content).toContain('模拟对照研究');
     expect(result.content).toContain('Fixture Journal');
     expect(result.content).not.toContain('[@');
-    if (style === 'vancouver') expect(result.content).toContain('Again (1).');
-    if (style === gb) expect(result.content).toContain('Again <sup>[1]</sup>.');
+    if (styleId === 'vancouver') expect(result.content).toContain('Again (1). Both (1,2).');
+    if (styleId === superscript) expect(result.content).toContain('Again <sup>1</sup>. Both <sup>1,2</sup>.');
+    if (styleId === gb) expect(result.content).toContain('Again <sup>[1]</sup>.');
     expect(result.path).toBe(join(mock.directory, 'exports', `draft.${result.style}.md`));
     expect(await readFile(result.path, 'utf8')).toBe(result.content);
     expect(mock.router.getItem.mock.calls).toEqual([
       ['ENITEM01', { library: mock.library, include: 'data,csljson' }],
       ['ZHITEM01', { library: mock.library, include: 'data,csljson' }],
     ]);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('reports bundled choices for an unknown style when offline', async () => {
+    const mock = await project();
+    const fetchImpl = vi.fn(async () => { throw new Error('fixture offline'); });
+    mock.ctx.styles = new StyleResolver({ fetchImpl });
+    await expect(exportReviewDraft(mock.directory, 'First [@ENITEM01].',
+      { format: 'markdown', style: 'unknown-style' }, mock.ctx)).rejects.toThrow(
+      /Could not fetch CSL style "unknown-style".*Bundled offline styles:.*vancouver.*vancouver-superscript.*apa.*china-national-standard-gb-t-7714-2015-numeric/u,
+    );
+    expect(mock.router.getItem).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalled();
+  });
+
+  it('caches a fetched dependent style for offline exports and keeps the chosen DOCX ID', async () => {
+    const mock = await project();
+    const cacheDir = join(dataDir, 'csl-styles');
+    const style = 'nature-biotechnology';
+    const xml = (body: string) => `<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text">${body}</style>`;
+    const parent = xml('<citation><layout prefix="[" suffix="]"><text variable="citation-number"/></layout></citation>');
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url === `https://www.zotero.org/styles/${style}`) {
+        return new Response(xml('<info><link href="http://www.zotero.org/styles/nature" rel="independent-parent"/></info>'));
+      }
+      if (url === 'https://www.zotero.org/styles/nature') return new Response(parent);
+      return new Response(null, { status: 404 });
+    });
+    mock.ctx.styles = new StyleResolver({ fetchImpl, cacheDir });
+    const draft = 'First [@ENITEM01, p. 12].';
+    const first = await exportReviewDraft(mock.directory, draft, { format: 'markdown', style }, mock.ctx);
+    expect(first.content).toBe('First [1].\n');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    const offlineFetch = vi.fn(async () => { throw new Error('fixture offline'); });
+    mock.ctx.styles = new StyleResolver({ fetchImpl: offlineFetch, cacheDir });
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'docx', style }, mock.ctx);
+    const parts = unzip(await readFile(result.path));
+    expect(result.style_id).toBe(style);
+    expect(unescapeXml(parts['docProps/custom.xml']!)).toContain(`id="http://www.zotero.org/styles/${style}"`);
+    expect(citationFields(parts['word/document.xml']!)[0].properties.plainCitation).toBe('[1]');
+    expect(offlineFetch).not.toHaveBeenCalled();
   });
 
   it('updates earlier APA citations when later ones need disambiguation', async () => {
@@ -132,6 +177,7 @@ describe('review export', () => {
     expect(document).toContain('Fixture Journal');
     expect(document).toContain('A &amp; B &lt; C');
     expect(document).toContain('(Garcia, 2021, p. 12)');
+    expect(document).not.toContain('<w:vertAlign');
     for (const token of ['begin', 'separate', 'end']) {
       expect(document.match(new RegExp(`w:fldCharType="${token}"`, 'gu'))).toHaveLength(3);
     }
@@ -154,14 +200,50 @@ describe('review export', () => {
     }
   });
 
-  it('uses the desktop personal-library alias for unsynced items, and keeps numeric locators in the live field', async () => {
+  it.each([
+    { style: undefined, styleId: 'vancouver', citations: ['(1)', '(1,2)'], superscriptRuns: false },
+    { style: superscript, styleId: superscript, citations: ['1', '1,2'], superscriptRuns: true },
+  ])('writes $styleId Word runs and Zotero fields with hidden page locators', async ({ style, styleId, citations, superscriptRuns }) => {
     const mock = await project('user', true);
-    const result = await exportReviewDraft(mock.directory, 'First [@ENITEM01, p. 12].', { format: 'docx' }, mock.ctx);
-    const document = unzip(await readFile(result.path))['word/document.xml']!;
-    expect(citationFields(document)[0].citationItems[0]).toMatchObject({
-      uris: ['http://zotero.org/users/0/items/ENITEM01'], locator: '12', suffix: ':12',
-    });
-    expect(document).toContain('(1:12)');
+    const first = {
+      ...metadata('A & B < C', 'Garcia', 'Julia', 2021, 'en-US'),
+      DOI: '10.1234/example', URL: 'https://example.org/article',
+    };
+    const second = { ...metadata('模拟对照研究', '王', '芳', 2022, 'zh-CN'), PMID: '23456789' };
+    mock.items.get('ENITEM01').csljson = [first];
+    mock.items.get('ENITEM01').data.extra = 'PMID: 12345678';
+    mock.items.get('ZHITEM01').csljson = [second];
+    const draft = 'First [@ENITEM01, p. 12]. Both [@ENITEM01, pp. 12–14; @ZHITEM01].';
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'docx', style }, mock.ctx);
+    const parts = unzip(await readFile(result.path));
+    const document = parts['word/document.xml']!;
+    const prefs = [...parts['docProps/custom.xml']!.matchAll(/name="ZOTERO_PREF_(\d+)"><vt:lpwstr>(.+?)<\/vt:lpwstr>/gu)];
+    expect(prefs.map((match) => match[1])).toEqual(['1', '2']);
+    const chunks = prefs.map((match) => unescapeXml(match[2]!));
+    expect(chunks[0]).toHaveLength(255);
+    expect(chunks.join('')).toMatch(
+      /^<data data-version="3" zotero-version="7\.0"><session id="[0-9a-f-]+"\/><style id="http:\/\/www\.zotero\.org\/styles\/[a-z-]+" locale="en-US" hasBibliography="1" bibliographyStyleHasBeenSet="0"\/><prefs><pref name="fieldType" value="Field"\/><\/prefs><\/data>$/u,
+    );
+    expect(chunks.join('')).toContain(`id="http://www.zotero.org/styles/${styleId}"`);
+    expect(unescapeXml(document)).toContain('ADDIN ZOTERO_BIBL {"uncited":[],"omitted":[],"custom":[]} CSL_BIBLIOGRAPHY');
+
+    const cites = citationFields(document);
+    const english = {
+      id: 1, uris: ['http://zotero.org/users/0/items/ENITEM01'], itemData: { ...first, id: 1, PMID: '12345678' },
+    };
+    expect(cites.map((cite) => cite.citationItems)).toEqual([
+      [{ ...english, locator: '12', label: 'page' }],
+      [{ ...english, locator: '12–14', label: 'page' }, {
+        id: 2, uris: ['http://zotero.org/users/0/items/ZHITEM01'], itemData: { ...second, id: 2 },
+      }],
+    ]);
+    expect(cites.map((cite) => cite.properties.plainCitation)).toEqual(citations);
+    for (const cite of cites) expect(cite.properties.formattedCitation.includes('\\super')).toBe(superscriptRuns);
+
+    const fallbacks = [...document.matchAll(/ADDIN ZOTERO_ITEM CSL_CITATION [^<]+<\/w:instrText><\/w:r><w:r><w:fldChar w:fldCharType="separate"\/><\/w:r>(.*?)<w:r><w:fldChar w:fldCharType="end"\/><\/w:r>/gu)];
+    const runProperties = superscriptRuns ? '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' : '';
+    expect(fallbacks.map((match) => match[1])).toEqual(citations.map((citation) =>
+      `<w:r>${runProperties}<w:t xml:space="preserve">${citation}</w:t></w:r>`));
   });
 
   it('fails before reading Zotero metadata or writing when a citation cannot resolve', async () => {

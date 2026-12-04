@@ -31,3 +31,14 @@ Material changes in this derivative include:
 The complete original MIT license is preserved in `licenses/ZOTEUS-LICENSE`.
 This derivative is independently maintained and is not affiliated with or
 endorsed by Zoteus or Zotero.
+
+## Citation Style Language
+
+The embedded `vancouver` style is the official
+[Zotero Vancouver style](https://github.com/citation-style-language/styles/blob/5e762f4/vancouver.csl)
+(`http://www.zotero.org/styles/vancouver`), unmodified. The embedded
+`vancouver-superscript` style adapts the upstream
+[NLM citation-sequence style](https://github.com/citation-style-language/styles/blob/master/nlm-citation-sequence.csl)
+to use unbracketed superscript citations. Attribution and the
+[CC BY-SA 3.0 license](https://creativecommons.org/licenses/by-sa/3.0/) of each
+style are preserved in `src/features/citation/embedded-csl.json`.

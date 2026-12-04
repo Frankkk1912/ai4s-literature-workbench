@@ -2,8 +2,7 @@ import { basename, join } from 'node:path';
 import type { BbtClient } from '../../api/bbt-client.js';
 import type { LibraryRef } from '../../api/web-client.js';
 import { cslJsonItems, formatCitationClusters, type ClusterItem } from '../citation/citeproc-engine.js';
-import embedded from '../citation/embedded-csl.json' with { type: 'json' };
-import { StyleResolver } from '../citation/styles.js';
+import { BUNDLED_LOCALES } from '../citation/styles.js';
 import type { ToolContext } from '../../registry/registry.js';
 import { bibliographyAuditTable, reviewBibliographyAudit } from './bibliography-audit.js';
 import { createReviewDocx } from './docx.js';
@@ -11,16 +10,7 @@ import { parseDraftMarkers, type DraftMarker } from './draft-markers.js';
 import { loadDraftSources, resolveDraftReference } from './draft-sources.js';
 import { encodeScanRtf, odfScanMarker, pandocCitekeys, rtfScanCitation } from './export-markers.js';
 import { withReviewWrite, writeReviewFile } from './project.js';
-import { field, itemData, literatureItem } from './zotero-items.js';
-
-const STYLES = {
-  vancouver: 'nlm-citation-sequence',
-  'china-national-standard-gb-t-7714-2015-numeric': 'china-national-standard-gb-t-7714-2015-numeric',
-  apa: 'apa',
-} as const;
-
-const LOCALES = { 'en-US': embedded['en-US'].xml, 'zh-CN': embedded['zh-CN'].xml };
-const styleResolver = new StyleResolver();
+import { field, itemData, literatureItem, pubmedId } from './zotero-items.js';
 
 export const REVIEW_EXPORT_FORMATS = ['markdown', 'docx', 'pandoc', 'rtf_scan', 'odf_scan'] as const;
 
@@ -30,18 +20,9 @@ export interface ExportOptions {
   locale?: string;
 }
 
-type ExportContext = Pick<ToolContext, 'router' | 'capabilities'> & { bbt?: BbtClient };
+type ExportContext = Pick<ToolContext, 'router' | 'capabilities' | 'styles'> & { bbt?: BbtClient };
 
-function styleKey(name: string): keyof typeof STYLES {
-  const requested = name.trim().toLowerCase();
-  const id = styleResolver.resolveId(requested);
-  if (id === 'vancouver' || id === STYLES.vancouver) return 'vancouver';
-  if (id === 'apa' || requested === 'apa 7') return 'apa';
-  if (id === STYLES['china-national-standard-gb-t-7714-2015-numeric']) return id;
-  throw new Error('Supported review export styles are vancouver, china-national-standard-gb-t-7714-2015-numeric, and apa (APA 7).');
-}
-
-function citationLocale(name: string): keyof typeof LOCALES {
+function citationLocale(name: string): keyof typeof BUNDLED_LOCALES {
   const locale = name.trim().toLowerCase();
   if (locale === 'zh-cn') return 'zh-CN';
   if (locale === 'en-us') return 'en-US';
@@ -71,7 +52,7 @@ function renderMarkers(draft: string, markers: DraftMarker[], citations: string[
 export async function exportReviewDraft(directory: string, draft: string, options: ExportOptions, ctx: ExportContext) {
   return withReviewWrite(directory, async () => {
     const sources = await loadDraftSources(directory);
-    const style = styleKey(options.style ?? sources.project.citation.style);
+    const styleId = ctx.styles.resolveId(options.style ?? sources.project.citation.style);
     const locale = citationLocale(options.locale ?? sources.project.citation.locale);
     const markers = parseDraftMarkers(draft);
     const clusters: ClusterItem[][] = markers.map((marker) => {
@@ -84,14 +65,13 @@ export async function exportReviewDraft(directory: string, draft: string, option
         const id = result.item.item_key;
         const locator = reference.locator;
         const item: ClusterItem = locator ? { id, locator, label: 'page' } : { id };
-        // The numeric styles omit the locator from their layouts. A suffix
-        // preserves it in the export and after refreshing the field in Zotero.
-        if (locator && style !== 'apa') item.suffix = ':' + locator;
         cluster.set(JSON.stringify([id, locator]), item);
       }
       return [...cluster.values()];
     });
 
+    const isScan = options.format === 'rtf_scan' || options.format === 'odf_scan';
+    const styleXml = isScan ? undefined : await ctx.styles.fetchStyle(styleId);
     const library = sources.project.library;
     const keys = new Set(clusters.flatMap((cluster) => cluster.map((item) => item.id)));
     const items = new Map<string, Record<string, unknown>>();
@@ -107,20 +87,21 @@ export async function exportReviewDraft(directory: string, draft: string, option
       if (!metadata || typeof metadata !== 'object' || !('type' in metadata) || typeof metadata.type !== 'string') {
         throw new Error(`Zotero returned no CSL-JSON metadata for ${key}.`);
       }
-      items.set(key, { ...metadata, id: key });
-      data.set(key, itemData(item));
+      const raw = itemData(item);
+      const pmid = pubmedId(metadata, raw);
+      items.set(key, { ...metadata, id: key, ...(pmid ? { PMID: pmid } : {}) });
+      data.set(key, raw);
       libraryName ??= field(item.library?.name);
       if (options.format === 'docx' || options.format === 'odf_scan') uris.set(key, zoteroItemUri(library, key, item, ctx));
     }
 
-    const styleId = STYLES[style];
     const extension = { markdown: 'md', docx: 'docx', pandoc: 'pandoc.md', rtf_scan: 'rtf', odf_scan: 'odf-scan.md' }[options.format];
-    const base = join(directory, 'exports', `draft.${style}`);
+    const base = join(directory, 'exports', `draft.${styleId}`);
     const path = `${base}.${extension}`;
     const audit_path = `${path}.audit.md`;
     const bibliography_audit = await reviewBibliographyAudit(directory, draft, sources, markers, clusters, items, data);
     const summary = {
-      path, format: options.format, style, style_id: styleId, locale,
+      path, format: options.format, style: styleId, style_id: styleId, locale,
       citation_count: markers.length, reference_count: keys.size, audit_path, bibliography_audit,
     };
     const writeAudit = () => writeReviewFile(audit_path, bibliographyAuditTable(bibliography_audit));
@@ -135,13 +116,13 @@ export async function exportReviewDraft(directory: string, draft: string, option
       const content = renderMarkers(draft, markers, citations).trimEnd() + `\n\n<!-- From this directory, run: ${command} -->\n`;
       const bibliography = [...items].map(([key, metadata]) => ({ ...metadata, id: citekeys.get(key) }));
       await writeReviewFile(bibliography_path, JSON.stringify(bibliography, null, 2) + '\n');
-      await writeReviewFile(csl_path, embedded[styleId].xml);
+      await writeReviewFile(csl_path, styleXml!);
       await writeAudit();
       await writeReviewFile(path, content);
       return { ...summary, content, bibliography_path, csl_path, command, citekeys: Object.fromEntries(citekeys) };
     }
 
-    if (options.format === 'rtf_scan' || options.format === 'odf_scan') {
+    if (isScan) {
       const rtf = options.format === 'rtf_scan';
       const citations = clusters.map((cluster) => rtf
         ? '{' + cluster.map((item) => rtfScanCitation(item, items.get(item.id)!)).join('; ') + '}'
@@ -153,7 +134,7 @@ export async function exportReviewDraft(directory: string, draft: string, option
       return { ...summary, content };
     }
 
-    const engineOptions = { items, clusters, styleXml: embedded[styleId].xml, locales: LOCALES, locale };
+    const engineOptions = { items, clusters, styleXml: styleXml!, locales: BUNDLED_LOCALES, locale };
     const rendered = formatCitationClusters({ ...engineOptions, format: 'html' });
     const heading = locale === 'zh-CN' ? '参考文献' : 'References';
     if (options.format === 'docx') {

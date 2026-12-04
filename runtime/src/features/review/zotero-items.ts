@@ -34,6 +34,11 @@ export function field(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
+export function pubmedId(csl: Record<string, unknown>, data: Record<string, unknown>): string | undefined {
+  return String(csl.PMID ?? data.PMID ?? data.pmid ?? '').match(/^\d+$/u)?.[0]
+    ?? field(data.extra)?.match(/^\s*PMID\s*:\s*(\d+)\b/imu)?.[1];
+}
+
 export function itemVersion(item: any): number {
   const version = item?.version ?? itemData(item).version;
   return typeof version === 'number' && Number.isSafeInteger(version) && version >= 0 ? version : 0;

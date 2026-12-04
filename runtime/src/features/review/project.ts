@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { LibraryRef } from '../../api/web-client.js';
+import { INVALID_STYLE, normalizeStyleId } from '../citation/styles.js';
 import { reviewLibrarySchema, reviewProjectSchema, reviewSlugSchema, type ReviewProject } from './schemas.js';
 
 export function reviewDirectory(dataDir: string, library: LibraryRef, slug: string): string {
@@ -68,12 +69,14 @@ type ProjectInput = Omit<ReviewProject, 'schema_version' | 'created_at' | 'citat
 };
 
 export async function initReviewProject(dataDir: string, input: ProjectInput, overwrite = false) {
+  const style = normalizeStyleId(input.citation?.style ?? 'vancouver');
+  if (!style) throw new Error(INVALID_STYLE);
   const project = reviewProjectSchema.parse({
     ...input,
     question: input.question.trim(),
     scope: { ...input.scope, item_keys: [...new Set(input.scope.item_keys)].sort() },
     citation: {
-      style: input.citation?.style ?? 'vancouver',
+      style,
       locale: input.citation?.locale ?? (input.language === 'zh' ? 'zh-CN' : 'en-US'),
     },
     schema_version: '1.0',
@@ -88,7 +91,10 @@ export async function initReviewProject(dataDir: string, input: ProjectInput, ov
     const raw = await readReviewFile(path);
     if (raw !== undefined) {
       const existing = reviewProjectSchema.parse(JSON.parse(raw));
-      if (JSON.stringify({ ...existing, created_at: project.created_at }) === JSON.stringify(project)) {
+      const existingStyle = normalizeStyleId(existing.citation.style);
+      // Compare equivalent spellings without changing the saved project hash.
+      const comparable = { ...existing, citation: { ...existing.citation, style: existingStyle }, created_at: project.created_at };
+      if (JSON.stringify(comparable) === JSON.stringify(project)) {
         return { project: existing, status: 'existing' as const };
       }
       if (!overwrite) throw new Error('Review project already exists with different parameters. Pass overwrite: true to replace its settings.');
