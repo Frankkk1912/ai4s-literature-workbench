@@ -10,6 +10,14 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [0.5.0] - 2026-12-03
+
+### Added
+
 - Traceable review foundation (v0.5 M0 + M1): evidence-card contract and Zod schemas, four redistributable synthetic PDF fixtures with gold-standard quotes, CJK unigram + bigram tokenization, `normalizeForMatch`, pdfjs CMap/standard-font extraction with `getPageLabels()`, a `content_sha256` page-text cache, and `locateQuote`. Bundles now ship `cmaps/` and `standard_fonts/`. Gold quotes hit 15/15 pages on the text fixtures; the scanned fixture returns `no_text`.
 - Traceable review corpus and evidence cards (v0.5 M2 + M3): five workbench tools (`review_project_init`, `review_corpus_build`, `review_passages`, `review_evidence_add`, `review_evidence_list`) write under `<dataDir>/reviews/<libType>-<libId>/<slug>/`. Corpus build paginates collections, prefers local Zotero storage and linked (ZotFile) PDFs when a data directory is supplied, then Web PDF bytes, cloud fulltext, and `.zotero-ft-cache`; missing-PDF items with a DOI are returned as suggestions only. Evidence cards are stored in `evidence.jsonl`, verified verbatim after `normalizeForMatch`, rejected with the top 3 BM25 candidates on mismatch, and idempotent on `card_id`. Read-only PDF annotation counts are recorded on corpus entries.
 - Traceable review draft audit and export (v0.5 M4 + M5): `review_verify_draft` parses Markdown citation markers (`[@EC-ITEMKEY-0001]`, `[@EC-ITEMKEY-0001, p. 1187]`, `[@A; @B]`, full-width brackets, and `[@item:KEY]` / `[@KEY]` corpus items), then audits them against `project.json`, `corpus.json`, and `evidence.jsonl`. It flags fabricated or unknown keys, stale content hashes, page/locator mismatches, quotes that no longer locate, numeric claim mismatches, uncited claim-like sentences, abstract-only support, and single-source claims, and can write `verification.json` plus a semantic skeleton. `review_export` renders in-text citations and a bibliography offline with citeproc (bundled CSL for official Vancouver, `vancouver-superscript`, GB/T 7714-2015 numeric, and APA 7, plus `zh-CN` and `en-US` locales) and writes Markdown or a Word `.docx` under `exports/`. The `.docx` contains `ADDIN ZOTERO_ITEM CSL_CITATION` and `ADDIN ZOTERO_BIBL` fields with formatted fallback text and Zotero document preferences so the Zotero Word plugin can refresh or restyle the citations.

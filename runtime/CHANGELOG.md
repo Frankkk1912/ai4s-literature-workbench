@@ -8,11 +8,24 @@ All notable changes to Zoteus are documented here. The format is based on
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [0.5.0] - 2026-12-03
+
+### Added
+
 - Traceable review foundation (v0.5 M0 + M1): Zod contracts under `features/review/`, synthetic PDF fixtures, CJK tokenization, quote normalization and location, pdfjs CMap and standard-font extraction with page labels, and a `content_sha256` page-text cache. Bundles now include `cmaps/` and `standard_fonts/`.
+- Traceable review corpus and evidence cards (v0.5 M2 + M3): `review_project_init`, `review_corpus_build`, `review_passages`, `review_evidence_add`, and `review_evidence_list` write under `<dataDir>/reviews/<libType>-<libId>/<slug>/`, with verbatim evidence cards, BM25 passages, and local/cloud PDF text sources.
+- Traceable review draft audit and export (v0.5 M4 + M5): `review_verify_draft` and `review_export` (Markdown / Word `.docx` with Zotero live fields, offline citeproc, bundled official Vancouver / vancouver-superscript / GB/T 7714 / APA 7).
+- `review_outline_check`, Pandoc / RTF Scan / ODF Scannable Cite export formats, bibliography audit, annotation-backed `review_passages`, and `zotero_apply_review_notes` (dry-run by default). Workbench profile exposes 35 tools (21 read-only).
 
 ### Changed
 
 ### Fixed
+
+- Review export defaults to the official Zotero `vancouver` CSL with no formatting overrides. `review_project_init` / `review_export` accept any CSL style ID or Zotero style URL; non-bundled IDs are fetched and cached under `<dataDir>/csl-styles/`. Numeric styles no longer append a visible `:page` suffix; PMID is included in Word `itemData`.
 
 ## [0.4.0] - 2026-12-03
 
