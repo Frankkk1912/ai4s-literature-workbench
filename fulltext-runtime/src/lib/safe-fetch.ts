@@ -109,6 +109,22 @@ function institutionalGate(response: HttpResponse, url: URL, bytes: Uint8Array):
   ))) throw new FulltextError('AUTH_REQUIRED');
 }
 
+/**
+ * Some hosts (PMC among them) answer a PDF URL with an HTML page such as
+ * "Preparing to download..." that only a browser can complete. Fail that
+ * candidate early with a clear reason instead of handing HTML to the parser.
+ */
+function rejectHtmlInsteadOfPdf(response: HttpResponse, bytes: Uint8Array): void {
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 2048));
+  if (head.trimStart().startsWith('%PDF-') || head.includes('%PDF-')) return;
+  const html = /(?:text\/html|application\/xhtml)/i.test(response.headers.get('content-type') ?? '')
+    || /<(?:!doctype\s+html|html\b|head\b|body\b)/i.test(head);
+  if (html) {
+    throw new FulltextError('DOWNLOAD_NOT_PDF',
+      'The PDF URL returned an HTML page (for example a "preparing to download" interstitial) instead of a PDF.');
+  }
+}
+
 export interface SafeHttpOptions extends Omit<HostRateLimiterOptions, 'policy'> {
   timeoutMs: number;
   rateLimit?: HostRateLimiterOptions['policy'];
@@ -161,6 +177,7 @@ export class SafeHttpClient {
           if (options.pdf && classifyUrl(url) !== 'main_article') throw new FulltextError('MAIN_ARTICLE_NOT_VERIFIED');
           const bytes = await readBytes(response, maxBytes);
           if (options.institutional) institutionalGate(response, url, bytes);
+          if (options.pdf) rejectHtmlInsteadOfPdf(response, bytes);
           return { bytes, contentType: response.headers.get('content-type') };
         } finally {
           await response?.body?.cancel().catch(() => undefined);
