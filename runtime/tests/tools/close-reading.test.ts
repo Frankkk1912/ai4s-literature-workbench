@@ -2,6 +2,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { RateLimitedFetcher } from '../../src/api/http.js';
 import { LocalWebClient } from '../../src/api/local-writer.js';
 import { WebApiClient } from '../../src/api/web-client.js';
@@ -10,12 +11,14 @@ import type { Reading } from '../../src/features/close-reading/schemas.js';
 import { buildReviewCorpus } from '../../src/features/review/corpus.js';
 import { readEvidence } from '../../src/features/review/evidence-store.js';
 import { closeReadingTools } from '../../src/tools/close-reading.js';
+import reviewPassages from '../../src/tools/review-passages.js';
 import { article, fixture, gold, itemsScope, pdf, reviewMock } from '../features/review/helpers.js';
 
 const item_key = 'PARENT1';
 const attachment_key = 'PDFMAIN';
 const supplement = 'PDFOTHER';
 const quote = gold['en-single-column.pdf'].quotes[0]!.quote;
+const methodQuote = gold['en-single-column.pdf'].quotes[1]!.quote;
 const supplementQuote = gold['en-two-column.pdf'].quotes[0]!.quote;
 const abstract = 'The abstract reports a repeatable silver plateau during the fixture experiment.';
 const previewTool = 'zotero_apply_close_reading_notes';
@@ -53,12 +56,16 @@ async function fixtureReading(options: { scanned?: boolean; abstract?: string; n
     return submit(revision, { units: [{ kind: 'ai_excerpt', ref: 'paper', quote: excerpt, ...extra }] });
   };
   const apply = (confirm_plan_hash: string) => call(previewTool, { dry_run: false, confirm_plan_hash });
-  const initReview = async () => {
-    const directory = await mock.init(itemsScope([item_key]));
+  const initReview = async (itemKeys = [item_key]) => {
+    const directory = await mock.init(itemsScope(itemKeys));
     await buildReviewCorpus(directory, mock.ctx);
     return directory;
   };
-  return { ...mock, call, prepare, submit, makeExcerpt, apply, initReview };
+  const browse = async (args: Record<string, unknown> = {}, ctx = mock.ctx): Promise<any> => {
+    const input = z.object(reviewPassages.inputSchema).parse({ slug, source: 'close_reading', ...args });
+    return (await reviewPassages.handler(input, ctx)).structuredContent;
+  };
+  return { ...mock, call, prepare, submit, makeExcerpt, apply, initReview, browse };
 }
 
 type Mock = Awaited<ReturnType<typeof fixtureReading>>;
@@ -406,8 +413,11 @@ describe('close-reading note sync and import', () => {
     expect(imported.reading.units[0]).toMatchObject({ quote, quote_status: 'verified', page: 1, attachment_key });
     await mock.initReview();
     await cp(join(dataDir, 'reviews'), join(secondDir, 'reviews'), { recursive: true });
+    const { candidates } = await mock.browse({}, secondCtx);
+    expect(candidates).toMatchObject([{ unit_id: imported.reading.units[0].unit_id, revision: imported.revision, quote }]);
     const promoted = await mock.call('close_reading_promote', {
-      slug, units: [{ unit_id: imported.reading.units[0].unit_id, claim: 'Imported verified quote', claim_type: 'finding' }],
+      slug, revision: candidates[0].revision,
+      units: [{ unit_id: candidates[0].unit_id, claim: 'Imported verified quote', claim_type: 'finding' }],
     }, secondCtx);
     expect(promoted.results[0]).toMatchObject({ status: 'accepted' });
     const noBaseline = await mock.call(previewTool, {}, secondCtx);
@@ -427,10 +437,68 @@ describe('close-reading note sync and import', () => {
     const mismatched = await mock.call('close_reading_import_notes', {}, secondCtx);
     expect(mismatched.results).toMatchObject([{ status: 'rejected', reason: 'text_hash_mismatch' }]);
     expect(mismatched.reading.units[0]).toMatchObject({ quote_status: 'unverified' });
+    expect(await mock.browse({}, secondCtx)).toMatchObject({ total: 0, reading_count: 1, candidates: [] });
     mock.children.set(item_key, []);
     expect((await mock.call('close_reading_import_notes', {}, secondCtx)).results).toMatchObject([
       { status: 'rejected', reason: 'attachment_missing' },
     ]);
+  });
+});
+
+describe('review_passages close-reading source', () => {
+  it('browses eligible units by item and section without changing the annotations source', async () => {
+    const mock = await fixtureReading();
+    mock.children.set(attachment_key, [
+      annotation('HIGHLITE', 'highlight', quote, { annotationComment: 'Private comment.' }),
+      annotation('UNDERLIN', 'underline', methodQuote),
+      annotation('NOTE2020', 'note', quote, { annotationComment: 'Sticky note.' }),
+      annotation('NOTFOUND', 'highlight', 'This selection is absent from the PDF.'),
+    ]);
+    const directory = await mock.initReview();
+    const highlightRef = `annotation:${attachment_key}:HIGHLITE:user_highlight`;
+    const excerpt = gold['en-single-column.pdf'].quotes[2]!.quote;
+    const reading = await mock.submit((await mock.prepare()).revision, {
+      sections: { results: [highlightRef, 'analysis', 'excerpt'], methods: [`annotation:${attachment_key}:UNDERLIN:user_underline`] },
+      units: [
+        { kind: 'ai_excerpt', ref: 'excerpt', quote: excerpt, attachment_key },
+        { kind: 'ai_synthesis', ref: 'analysis', claim: 'A plateau occurred.', supports: [highlightRef] },
+      ],
+    });
+    expect(reading.units.find(({ annotation_key }) => annotation_key === 'NOTFOUND')?.quote_status).toBe('not_found');
+    const reads = mock.router.getItemChildren.mock.calls.length;
+    const result = await mock.browse({ item_keys: [item_key], section: 'results', limit: 1 });
+    expect(result).toMatchObject({
+      total: 2, reading_count: 1, item_total: 1,
+      items: [{ item_key, reading_status: 'available', pdf_status: 'present' }],
+      candidates: [{
+        item_key, revision: reading.revision, kind: 'user_highlight', sections: ['results'], quote_status: 'verified',
+        quote, attachment_key, page: 1, page_label: '1187', page_source: 'exact', support_tier: 'full_text',
+      }],
+    });
+    expect((await mock.browse({ section: 'results', offset: 1 })).candidates).toMatchObject([{ kind: 'ai_excerpt', quote: excerpt }]);
+    expect((await mock.browse({ section: 'methods', query: 'INTERFEROMETRY' })).candidates).toMatchObject([{ kind: 'user_underline' }]);
+    expect((await mock.browse()).candidates.map(({ kind }: { kind: string }) => kind)).toEqual(['user_highlight', 'user_underline', 'ai_excerpt']);
+    expect(await mock.browse({ item_keys: ['OUTSIDE'] })).toMatchObject({ total: 0, item_total: 0, reading_count: 0 });
+    expect(await mock.browse({ item_offset: 1 })).toMatchObject({ total: 3, item_total: 1, items: [] });
+    expect(mock.router.getItemChildren).toHaveBeenCalledTimes(reads);
+    expect((await readEvidence(directory)).cards).toEqual([]);
+    expect(await mock.browse({ source: 'annotations', limit: 1 })).toMatchObject({
+      total: 2, candidates: [{ annotation_key: 'HIGHLITE', comment: 'Private comment.', corpus_source: true }],
+    });
+  });
+
+  it('reports whether an empty candidate list has missing readings and PDFs', async () => {
+    const mock = await fixtureReading({ scanned: true, abstract });
+    const withoutPdf = 'NOPDF';
+    mock.items.set(withoutPdf, article(withoutPdf, { abstractNote: abstract }));
+    await mock.initReview([item_key, withoutPdf]);
+    expect(await mock.browse()).toMatchObject({
+      total: 0, reading_count: 0, item_total: 2,
+      items: [
+        { item_key: withoutPdf, reading_status: 'missing', pdf_status: 'missing', corpus_text_status: 'abstract_only', text_notice: '仅有摘要' },
+        { item_key, reading_status: 'missing', pdf_status: 'present', corpus_text_status: 'abstract_only', text_notice: '仅有摘要' },
+      ],
+    });
   });
 });
 
@@ -447,34 +515,45 @@ describe('close-reading evidence promotion', () => {
     }] });
     const id = (kind: Reading['units'][number]['kind']) => reading.units.find((unit) => unit.kind === kind)!.unit_id;
     const highlight = id('user_highlight');
-    const promote = (units: ReturnType<typeof request>[]) => mock.call('close_reading_promote', { slug, units });
+    const listed = await mock.browse();
+    expect(listed.candidates).toMatchObject([{ unit_id: highlight, revision: reading.revision }]);
+    const promote = (units: ReturnType<typeof request>[], revision?: number) => mock.call('close_reading_promote', { slug, units, revision });
     expect((await promote([
-      request(highlight), request(id('user_comment')), request(id('ai_synthesis')), request(id('user_underline')),
-    ])).results).toMatchObject([
+      request(listed.candidates[0].unit_id), request(id('user_comment')), request(id('ai_synthesis')), request(id('user_underline')),
+    ], listed.candidates[0].revision)).results).toMatchObject([
       { status: 'accepted' },
       { status: 'rejected', reason: 'unit_is_not_an_eligible_verified_quote' },
       { status: 'rejected', reason: 'unit_is_not_an_eligible_verified_quote' },
       { status: 'rejected', reason: 'attachment_does_not_match_corpus_source' },
     ]);
+    await expect(promote([request(highlight, 'Stale selection')], reading.revision)).rejects.toThrow('revision changed');
     expect((await promote([request(highlight)])).results).toMatchObject([{ status: 'duplicate' }]);
     const newContents = Buffer.concat([mock.pdfFiles.get(attachment_key)!, Buffer.from('\n ')]);
     mock.pdfFiles.set(attachment_key, newContents);
     await mock.submit((await mock.prepare()).revision);
+    expect(await mock.browse()).toMatchObject({ total: 0, reading_count: 1, candidates: [] });
     expect((await promote([request(highlight)])).results).toMatchObject([{ status: 'rejected', reason: 'content_does_not_match_corpus_source' }]);
     await buildReviewCorpus(directory, mock.ctx, { force: true });
     expect((await promote([request(highlight)])).results).toMatchObject([{ status: 'rejected', reason: 'stale_duplicate' }]);
     const saved = await mock.call('close_reading_get');
     const [card] = (await readEvidence(directory)).cards;
+    expect(card).toMatchObject({ schema_version: '1.0', quote, attachment_key, support_tier: 'full_text' });
     expect(saved.reading.units.find(({ unit_id }: any) => unit_id === highlight).promoted_in).toEqual([
       { library: mock.library, slug, card_id: card!.card_id, content_sha256: card!.content_sha256 },
     ]);
   });
 
   it('promotes verified abstract quotes at the abstract support tier', async () => {
-    const mock = await fixtureReading({ scanned: true, abstract });
+    const mock = await fixtureReading({ noPdf: true, abstract });
     const directory = await mock.initReview();
     const reading = await mock.makeExcerpt(abstract, {});
-    const result = await mock.call('close_reading_promote', { slug, units: [request(reading.units[0]!.unit_id)] });
+    const listed = await mock.browse();
+    expect(listed.candidates).toMatchObject([{
+      unit_id: reading.units[0]!.unit_id, quote: abstract, quote_status: 'verified', text_notice: '仅有摘要',
+      attachment_key: null, text_source: 'abstract', page_source: 'none', support_tier: 'abstract',
+    }]);
+    expect(listed.candidates[0].page).toBeUndefined();
+    const result = await mock.call('close_reading_promote', { slug, units: [request(listed.candidates[0].unit_id)] });
     expect(result.results).toMatchObject([{ status: 'accepted' }]);
     expect((await readEvidence(directory)).cards).toMatchObject([{
       schema_version: '1.0', support_tier: 'abstract', attachment_key: null, page_source: 'none', page: null,

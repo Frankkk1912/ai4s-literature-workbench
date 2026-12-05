@@ -5,20 +5,39 @@ sections from `literature-research` and Zotero handoff artifacts.
 
 ## Inputs
 
-Require saved evidence before writing:
+Use a built local review project scoped to the relevant Zotero collection or
+item keys. Use `ranked_all.json` or ranked CSV for selection and `report.md`
+for search provenance when starting from a literature search. Zotero matches
+or sync receipts can supply item keys and library scope.
 
-- `literature-research` ranked evidence JSON/CSV, usually `ranked_all.json`.
-- `literature-research` search record `report.md` (queries, counts, selected
-  papers). It is not a draft synthesis.
-- Optional `literature-manager` match/sync JSON for citation keys,
-  collection status, tags, and item provenance.
-- Verified full text or abstracts when the claim depends on details beyond
-  title/metadata.
+## Evidence Order
 
-Do not write conclusions from memory, topic familiarity, or Zotero presence
-alone. Zotero is a library-management layer, not a search-completeness proof.
-An `AI4S-Summary` sentence is navigation metadata derived from an abstract; it
-must not replace the saved abstract/full text or independently support a claim.
+1. For reviews and introductions, always call `review_passages` with
+   `source: "close_reading"` to display eligible verified units before outlining.
+   Filter by item or reading section and page through relevant candidates.
+   `items` reports local reading, corpus text, and PDF status independently
+   of candidate filters. Use `close_reading_import_notes` for missing local
+   readings with synced managed notes, then browse the re-verified units.
+2. Use the displayed close-reading units as the primary pool for selection.
+   Call `close_reading_promote` for the chosen units in the specified review
+   project. It checks the corpus source and quote and returns card IDs for
+   accepted and current duplicate selections. Build the outline and draft
+   from saved cards retrieved through `review_evidence_list`. Raw units,
+   comments, sticky notes, `ai_synthesis`, and `AI4S-Summary` are excluded as
+   manuscript citations.
+3. For gaps with PDFs available, prepare and save close readings or verify
+   quotes from cached full text with `review_evidence_add`. If a reading is
+   invalid, out of date, or has no eligible units, address the source problem
+   or record the gap. An empty candidate list alone gives no basis for fallback.
+4. Only when there is no close reading and no PDF in the writing scope, label
+   the output **仅有摘要 · Title/abstract-only fallback**. Check for synced notes
+   and confirm PDF absence before taking this branch. An unreadable PDF or
+   unknown attachment status is an evidence gap. Use saved titles and ranked
+   abstracts for framing and to identify candidates. For any substantive
+   claim, verify a quote in the project's saved abstract through
+   `review_evidence_add` and cite the abstract card. If the sources lack
+   Zotero matches or verified abstracts, limit the output to a provisional
+   outline and evidence gaps until cards can be saved.
 
 ## Outputs
 
@@ -35,15 +54,17 @@ to a document skill for DOCX rendering and visual QA.
 
 ## Claim Traceability
 
-Every scientific claim must trace to at least one saved evidence record:
+Every substantive scientific claim must trace to at least one saved evidence card.
 
-- Use inline citation placeholders such as `[EV:12]` while drafting.
+- Use `[@EC-…]` in outlines and drafts. Reserve `[EV:12]` for search provenance.
 - Preserve DOI/PMID/Zotero key metadata in a reference table.
-- Label abstract-only claims explicitly when full text was not checked.
+- Keep **仅有摘要** visible for `abstract_only` readings and claims supported by
+  abstract-tier cards, including readings that could only use an abstract
+  because the attached PDF had no usable text.
 - Separate established findings, mechanistic hypotheses, and speculative
   interpretation.
 
-If a paragraph has no evidence IDs, either add evidence or remove the paragraph.
+If a substantive paragraph has no card IDs, add evidence or remove the paragraph.
 
 ## Bilingual Style
 

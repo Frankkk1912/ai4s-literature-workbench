@@ -4,7 +4,8 @@ Use this reference when managing citations in literature-writing outputs.
 
 ## Placeholder Format
 
-Use evidence placeholders during drafting:
+Use `[@EC-…]` for substantive claims backed by saved evidence cards. Use the
+following placeholders for search provenance and bibliographic metadata:
 
 - `[EV:<index>]` for records from ranked evidence JSON.
 - `[ZOT:<itemKey>]` only when Zotero match metadata is available.
@@ -32,7 +33,7 @@ Every draft should end with a compact reference audit table:
 `Verification` examples:
 
 - full text checked
-- abstract only
+- 仅有摘要 (abstract only)
 - metadata only, do not cite for scientific claim
 
 ## No Evidence, No Conclusion

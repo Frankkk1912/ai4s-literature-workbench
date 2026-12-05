@@ -10,6 +10,8 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- Reviews and introductions now start by displaying verified local close-reading quotes. Browse by item or section with `review_passages` (`source: "close_reading"`) and promote selected units into the review project's evidence cards. Abstract-only support stays labeled 仅有摘要.
+
 ### Changed
 
 ### Fixed
