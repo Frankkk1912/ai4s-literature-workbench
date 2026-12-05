@@ -159,7 +159,7 @@ Nothing else needs manual installation. On your first search, the workbench asks
 **Claude desktop Code tab:** Choose one method, then run `/reload-plugins` or start a new session.
 
 - **Upload release zip:** Download `ai4s-literature-workbench-<version>.zip` from [Latest Release](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest), check `SHA256SUMS.txt`, and choose **Settings → Plugins → Add → Upload plugin**.
-- **Alternative:** Choose **Add → Add marketplace**, enter `Frankkk1912/ai4s-literature-workbench`, and build the source once.
+- **Alternative:** Choose **Add → Add marketplace**, and enter `Frankkk1912/ai4s-literature-workbench`. No build is needed: the plugin downloads its two tool servers from the release.
 
 **Claude desktop Chat:**
 1. **Install skills:** Upload the same zip via **Settings → Plugins → Add → Upload plugin**.
@@ -242,6 +242,8 @@ Use the exact same three commands on Windows.
 claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
 claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
+
+Claude Code needs no clone or build: the plugin downloads its two tool servers (the release `.mcpb` files) on first load. Node.js 22.13 or later must be installed.
 
 On Claude Code v2.1.292 or later, one command does both:
 

@@ -136,7 +136,7 @@
 **Claude 桌面版 Code 标签**：任选一种方式安装，然后执行 `/reload-plugins` 或新开会话。
 
 - **上传发布包**：从 [Latest Release](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest) 下载 `ai4s-literature-workbench-<版本号>.zip`，核对 `SHA256SUMS.txt`，在 **设置 → Plugins → Add → Upload plugin** 中上传。
-- **备选方式**：选择 **Add → Add marketplace**，填入 `Frankkk1912/ai4s-literature-workbench`，通过源码安装后需构建一次。
+- **备选方式**：选择 **Add → Add marketplace**，填入 `Frankkk1912/ai4s-literature-workbench`。无需构建：插件会从 Release 下载两个工具服务。
 
 **Claude 桌面版 Chat**：
 1. **安装技能**：在 **设置 → Plugins → Add → Upload plugin** 上传上述同一个 zip。
@@ -219,6 +219,8 @@ Windows 环境同样执行上述三条命令。
 claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
 claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
+
+Claude Code 无需克隆或构建：插件首次加载时会自动下载两个工具服务（Release 里的 `.mcpb` 文件）。需要已安装 Node.js 22.13 及以上。
 
 Claude Code v2.1.292 及以上可一条命令完成：
 

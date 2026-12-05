@@ -12,6 +12,8 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Changed
 
+- Claude Code: the plugin manifest now loads the Zotero and fulltext tool servers from this release's `.mcpb` files by URL, so installing from the GitHub marketplace needs no clone or build (Node.js 22.13+ on PATH is still required). The release zip keeps launching its own bundled copies, offline. The `.mcpb` bundles now also declare Linux support.
+
 ### Fixed
 
 ## [0.9.1] - 2026-12-05
