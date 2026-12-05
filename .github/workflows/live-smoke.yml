@@ -1,0 +1,50 @@
+# Live source smoke: real network requests to the full-text sources (PMC cloud bucket
+# via Europe PMC, the PMC website route, arXiv, bioRxiv, and Unpaywall when the
+# AI4S_UNPAYWALL_EMAIL secret is set). Workbench CI is offline by design, so a source
+# that changes its routes (PMC did in late 2026) only shows up here.
+#
+# Runs weekly, on demand, and on PRs that touch the full-text providers. A scheduled
+# failure notifies the repository owner through GitHub's usual workflow emails.
+
+name: Live source smoke
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'fulltext-runtime/src/providers/**'
+      - 'fulltext-runtime/src/lib/safe-fetch.ts'
+      - 'fulltext-runtime/src/verification.ts'
+      - 'fulltext-runtime/tests/live/**'
+      - '.github/workflows/live-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: live sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js 22.13
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22.13'
+
+      - name: Install
+        working-directory: fulltext-runtime
+        run: npm ci --no-audit --no-fund
+
+      - name: Run live smoke tests
+        working-directory: fulltext-runtime
+        env:
+          AI4S_LIVE_TESTS: '1'
+          AI4S_UNPAYWALL_EMAIL: ${{ secrets.AI4S_UNPAYWALL_EMAIL }}
+        run: npx vitest run tests/live --reporter=verbose

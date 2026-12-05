@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { FetchRecord } from '../../src/domain.js';
+import { OaAdapter } from '../../src/providers/oa.js';
+import { verifyPdf } from '../../src/verification.js';
+
+/**
+ * Live smoke test against the real full-text sources. Off by default; runs only
+ * with AI4S_LIVE_TESTS=1 (the "Live source smoke" workflow sets it on a weekly
+ * schedule, on demand, and on PRs that touch the providers).
+ *
+ * It exists because the PMC website changed its PDF route in late 2026 and
+ * every offline test stayed green while real downloads failed. Each source is a
+ * separate test so the run shows exactly which one broke.
+ */
+const live = process.env.AI4S_LIVE_TESTS === '1';
+const d = live ? describe : describe.skip;
+const unpaywallEmail = process.env.AI4S_UNPAYWALL_EMAIL?.trim() || undefined;
+
+const adapter = new OaAdapter({ timeoutMs: 60_000, maxBytes: 80 * 1024 * 1024, unpaywallEmail });
+
+function record(doi: string, title: string, extra: Partial<FetchRecord> = {}): FetchRecord {
+  return { evidenceId: `doi:${doi}`, zoteroItemKey: 'SMOKE000', doi, title, itemType: 'journalArticle', candidateUrls: [], ...extra };
+}
+
+/** An open-access PMC article whose metadata lists a PDF in the PMC cloud bucket. */
+const PMC = record('10.1016/j.idm.2020.02.001', 'An updated estimation of the risk of transmission of the novel coronavirus (2019-nCov)');
+const ARXIV = record('10.48550/arXiv.1706.03762', 'Attention Is All You Need');
+
+d('live full-text sources', { timeout: 120_000 }, () => {
+  it('PMC: Europe PMC maps the DOI and the cloud bucket PDF verifies', async () => {
+    const candidates = (await adapter.resolveCandidates(PMC)).filter((c) => c.provider === 'pmc');
+    expect(candidates[0]?.url).toMatch(/^https:\/\/pmc-oa-opendata\.s3\.amazonaws\.com\/PMC7029158\.\d+\/PMC7029158\.\d+\.pdf$/);
+    const download = await adapter.download(candidates[0]!);
+    const result = await verifyPdf(download.bytes, { doi: PMC.doi!, title: PMC.title });
+    expect(result).toMatchObject({ level: 'strong_identifier', doiMatch: true, titleMatch: true });
+  });
+
+  it('PMC website PDF route: either a PDF or a clean DOWNLOAD_NOT_PDF, never a parser error', async () => {
+    const website = { provider: 'pmc' as const, url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7029158/pdf/', accessMode: 'open_access_http' as const, documentVersion: 'unknown' as const, fileRole: 'main_article' as const };
+    const outcome = await adapter.download(website).then(
+      (download) => verifyPdf(download.bytes, { doi: PMC.doi!, title: PMC.title }).then((v) => v.level),
+      (error: { code?: string }) => error.code,
+    );
+    // Informational: records what the website does today without failing on it.
+    console.info(`PMC website PDF route outcome: ${outcome}`);
+    expect(['strong_identifier', 'DOWNLOAD_NOT_PDF', 'RATE_LIMITED', 'NO_OPEN_ACCESS_COPY']).toContain(outcome);
+  });
+
+  it('arXiv: the PDF downloads and its title is found', async () => {
+    const candidate = (await adapter.resolveCandidates(ARXIV)).find((c) => c.provider === 'arxiv');
+    expect(candidate?.url).toBe('https://arxiv.org/pdf/1706.03762');
+    const download = await adapter.download(candidate!);
+    const result = await verifyPdf(download.bytes, { doi: ARXIV.doi!, title: ARXIV.title });
+    expect(result.pageCount).toBeGreaterThan(5);
+    expect(result.titleMatch).toBe(true);
+  });
+
+  it('bioRxiv: the details API resolves a recent preprint and its PDF verifies', async () => {
+    const response = await fetch('https://api.biorxiv.org/details/biorxiv/2024-06-03/2024-06-03/0');
+    expect(response.ok).toBe(true);
+    const payload: any = await response.json();
+    const entry = payload?.collection?.[0];
+    expect(entry?.doi).toMatch(/^10\.1101\//);
+    const preprint = record(entry.doi, entry.title);
+    const candidate = (await adapter.resolveCandidates(preprint)).find((c) => c.provider === 'biorxiv-medrxiv');
+    expect(candidate?.url).toMatch(/^https:\/\/www\.biorxiv\.org\/content\/10\.1101\/.+v\d+\.full\.pdf$/);
+    const download = await adapter.download(candidate!);
+    const result = await verifyPdf(download.bytes, { doi: preprint.doi!, title: preprint.title });
+    expect(result.pageCount).toBeGreaterThan(0);
+    expect(result.doiMatch || result.titleMatch).toBe(true);
+  });
+
+  it.skipIf(!unpaywallEmail)('Unpaywall: returns at least one PDF location for an OA article', async () => {
+    const candidates = (await adapter.resolveCandidates(PMC)).filter((c) => c.provider === 'unpaywall');
+    expect(candidates.length).toBeGreaterThan(0);
+  });
+});
