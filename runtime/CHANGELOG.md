@@ -12,6 +12,12 @@ All notable changes to Zoteus are documented here. The format is based on
 
 ### Fixed
 
+## [0.9.0] - 2026-12-05
+
+### Changed
+
+- Version aligned with the ai4s-literature-workbench 0.9.0 release (no 0.8.0 release). See the root CHANGELOG for workbench changes.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added
