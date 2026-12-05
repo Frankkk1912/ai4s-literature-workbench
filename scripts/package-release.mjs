@@ -25,6 +25,7 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnCommand } from './spawn-command.mjs';
+import { claudeMcpbUrls } from './claude-mcpb-urls.mjs';
 
 const { checkFeed } = await import(pathToFileURL(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'literature-metrics', 'scripts', 'update-feed.mjs')).href);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -130,10 +131,9 @@ for (const file of [
 }
 
 // Rewrite every host's source entries to bundles. Keep the root .mcp.json relative
-// for other hosts; Claude and CodeBuddy expand their own plugin-root variables.
+// for other hosts; CodeBuddy expands its own plugin-root variable.
 for (const [file, prefix] of [
   ['.mcp.json', '.'],
-  ['.claude-plugin/plugin.json', '${CLAUDE_PLUGIN_ROOT}'],
   ['.codebuddy-plugin/plugin.json', '${CODEBUDDY_PLUGIN_ROOT}'],
 ]) {
   const config = readJson(file);
@@ -151,6 +151,26 @@ for (const [file, prefix] of [
   }
   if (JSON.stringify(config).includes('database-browser')) fail(`${file} must not start a database-browser runtime.`);
   if (rewritten !== rewrites.size) fail(`${file} no longer has the expected dist entries (rewrote ${rewritten} of ${rewrites.size}).`);
+  writeFileSync(join(pluginRoot, file), `${JSON.stringify(config, null, 2)}\n`);
+}
+
+// In the repository, the Claude plugin manifest points at this release's .mcpb
+// files by URL, so a marketplace install from GitHub needs no build. The archive
+// already holds the bundles, so its copy launches them in place instead and works
+// offline: the same servers as the archive's .mcp.json, under ${CLAUDE_PLUGIN_ROOT}.
+{
+  const file = '.claude-plugin/plugin.json';
+  const config = readJson(file);
+  const expectedUrls = claudeMcpbUrls(version);
+  if (JSON.stringify(config.mcpServers) !== JSON.stringify(expectedUrls)) {
+    fail(`${file} mcpServers must be exactly ${JSON.stringify(expectedUrls)} for release ${version}.`);
+  }
+  const project = JSON.parse(readFileSync(join(pluginRoot, '.mcp.json'), 'utf8')).mcpServers;
+  config.mcpServers = Object.fromEntries(Object.entries(project).map(([name, server]) => [name, {
+    ...server,
+    args: server.args.map((arg) => arg.replace(/^\.\//, '${CLAUDE_PLUGIN_ROOT}/')),
+    cwd: '${CLAUDE_PLUGIN_ROOT}',
+  }]));
   writeFileSync(join(pluginRoot, file), `${JSON.stringify(config, null, 2)}\n`);
 }
 

@@ -9,8 +9,9 @@ import { test } from 'node:test';
 const readJson = (file) => JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
 const projectMcp = readJson('.mcp.json').mcpServers;
 
+// The Claude manifest loads release .mcpb files by URL instead (see
+// claude-plugin-mcpb.test.mjs); its release archive copy is checked by verify-release.
 for (const [host, variable] of [
-  ['claude', '${CLAUDE_PLUGIN_ROOT}'],
   ['codebuddy', '${CODEBUDDY_PLUGIN_ROOT}'],
 ]) {
   const file = `.${host}-plugin/plugin.json`;

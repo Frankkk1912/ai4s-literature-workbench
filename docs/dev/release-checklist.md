@@ -44,6 +44,8 @@ in 10 minutes or less, for three beginners on the release candidate.
 
 ## 3. After publishing
 
+- **Publish the draft right after the tag.** `.claude-plugin/plugin.json` loads the tool servers from `releases/download/v<version>/*.mcpb`, so until the release is published, a Claude Code marketplace install of the new version cannot download them.
+
 - Download the release assets on a fresh machine and run `sha256sum -c SHA256SUMS.txt` (or `Get-FileHash`).
 - Check that `releases/latest/download/literature-metrics.xpi` downloads.
 - **First update check:** install an older add-on build, publish the next release, and confirm

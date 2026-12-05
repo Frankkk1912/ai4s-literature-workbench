@@ -14,7 +14,7 @@ test('the standalone fulltext manifest uses relocatable Node startup and automat
   assert.equal(manifest.server.mcp_config.command, 'node');
   assert.deepEqual(manifest.server.mcp_config.args, ['${__dirname}/server/index.mjs']);
   assert.equal(manifest.compatibility.runtimes.node, '>=22.13.0');
-  assert.deepEqual(manifest.compatibility.platforms, ['darwin', 'win32']);
+  assert.deepEqual(manifest.compatibility.platforms, ['darwin', 'win32', 'linux']);
   const fields = ['institutional_resolver_url_template', 'institutional_resolver_name', 'institutional_login_url'];
   assert.deepEqual(Object.keys(manifest.user_config), fields);
   assert.deepEqual(manifest.server.mcp_config.env, Object.fromEntries(fields.map((field) => [

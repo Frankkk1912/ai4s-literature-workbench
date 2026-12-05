@@ -62,6 +62,12 @@ claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
 claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
+On Claude Code v2.1.292 or later, this one command does both (use it only when `claude --version` shows that version or later):
+
+```text
+claude plugin install ai4s-literature-workbench --marketplace Frankkk1912/ai4s-literature-workbench
+```
+
 If the `claude` command is not found or is blocked, ask the user to type these in the terminal Claude Code prompt, one at a time. These `/plugin` install commands are for the terminal, not the desktop Code tab. Do not switch to the Claude Desktop `.mcpb`, which has no skills.
 
 ```text
@@ -69,14 +75,14 @@ If the `claude` command is not found or is blocked, ask the user to type these i
 /plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
-Then build once (source only) and restart Claude Code.
+No build is needed on this route: `.claude-plugin/plugin.json` names the two tool servers as this release's `.mcpb` files, and Claude Code downloads and unpacks them the first time the plugin loads. They start with `node` from PATH, so Node.js 22.13 or later must be installed. Restart Claude Code or run `/reload-plugins`, then run "Check at the end".
 
 ### Claude desktop Code tab
 
-In this tab, `/plugin` opens Settings → Plugins; it does not execute the terminal install commands.
+In this tab, `/plugin` opens Settings → Plugins; it does not execute the terminal install commands. Plugins from added marketplaces also install from the **+** button next to the prompt box (**Add plugins**, or **Plugins → Browse plugins**).
 
-1. Prefer the release zip from "Get the files": download `ai4s-literature-workbench-<version>.zip` and check its checksum. In Settings → Plugins, choose Add → Upload plugin and select the zip. Upload and recognition of both local servers and all four skills are verified on Mac with v0.2.0. That published zip's relative MCP paths fail to start; MCP startup with this repository's path fix is not yet verified in the desktop app. Do not claim the published asset already contains the fix.
-2. Alternative (unverified): choose Add → Add marketplace and enter `Frankkk1912/ai4s-literature-workbench`, then install the plugin. Build once for this GitHub source route.
+1. Prefer the release zip from "Get the files": download `ai4s-literature-workbench-<version>.zip` and check its checksum. In Settings → Plugins, choose Add → Upload plugin and select the zip. Upload and recognition of both local servers and all four skills are verified on Mac with v0.2.0. Release zips from v0.2.1 on carry the MCP path fix, but MCP startup from the zip is not yet verified live in the desktop app, so run "Check at the end" before saying the tools work.
+2. Alternative (unverified): choose Add → Add marketplace and enter `Frankkk1912/ai4s-literature-workbench`, then install the plugin. No build is needed: the plugin downloads its two tool servers from the release, as on the terminal route.
 3. Run `/reload-plugins` or start a new session, then run "Check at the end". The plugin uses `${CLAUDE_PLUGIN_ROOT}` for both servers, so the session's working folder need not be the plugin folder.
 
 ### Codex
