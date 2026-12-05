@@ -60,7 +60,7 @@
 
 ## 🧰 核心模块与机制
 
-工作台由三个核心 Skill 分工协作：`literature-research` 负责检索与排序，`literature-manager` 负责 Zotero 入库与整理，`literature-writing` 负责基于证据起草；首次运行通过 `ai4s-setup` 检查环境与可用能力。底层共封装了 24 个 Zotero MCP 工具（只读模式下开放 12 个不修改文献库的工具，其中 2 个分别用于打开本地配置页和下载检索辅助程序），直接通过自然语言即可调用。
+工作台由三个核心 Skill 分工协作：`literature-research` 负责检索与排序，`literature-manager` 负责 Zotero 入库与整理，`literature-writing` 负责基于证据起草；首次运行通过 `ai4s-setup` 检查环境与可用能力。底层工作台配置共封装了 43 个 Zotero MCP 工具（只读模式下开放 28 个不修改文献库的工具，其中 2 个分别用于打开本地配置页和下载检索辅助程序），直接通过自然语言即可调用。
 
 ### 🔎 文献检索与排序
 
@@ -227,7 +227,7 @@ codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-work
 codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
-**ChatGPT 桌面版**：优先使用上方的安装指令。如需手动配置，已安装 `codex` CLI 时可直接执行上述 Codex 命令；否则请参照 [INSTALL.md](INSTALL.md) 配置 MCP 文件。
+**ChatGPT 桌面版**：优先使用上方的安装指令。如需手动配置，已安装 `codex` CLI 时可直接执行上述 Codex 命令；否则请参照 [INSTALL.md](INSTALL.md) 配置 MCP 文件。仓库根目录另有可移植 Agent Plugins 的 `plugin.json`（配合 `mcp.json` 与 `skills/`），便于桌面端包装；这不是官方插件市场已上架声明。
 
 **CodeBuddy**：在应用内执行：
 
@@ -266,6 +266,11 @@ ai4s-literature-workbench/
 ├── .claude-plugin/            # Claude Code 插件市场与清单配置
 ├── .codebuddy-plugin/         # CodeBuddy 插件市场与插件清单
 ├── .codex-plugin/             # Codex 清单与插件市场配置
+├── .cursor-plugin/            # Cursor 插件清单
+├── plugin.json                # 可移植 Agent Plugins 清单（ChatGPT/Codex 包装用）
+├── mcp.json                   # 可移植 / Cursor 市场用 MCP 服务（stdio）
+├── .mcp.json                  # Claude 路径风格的 MCP 配置
+├── assets/                    # 市场图标与共享静态资源
 ├── docs/                      # 安装指南与各模块说明文档
 ├── release/launchers/         # Setup AI4S.bat 与 Setup AI4S.command 启动器
 ├── scripts/                   # 安装、构建与环境校验脚本

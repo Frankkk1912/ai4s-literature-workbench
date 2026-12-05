@@ -90,6 +90,9 @@ The text after `@` is the marketplace name Codex registered. It registered `ai4s
 
 ### ChatGPT desktop
 
+The repository root includes a portable Agent Plugins `plugin.json` (with existing `mcp.json` and `skills/`). That packaging layout is for desktop/local install paths; it is **not** an official ChatGPT marketplace listing. Root `mcp.json` currently keeps `${CURSOR_PLUGIN_ROOT}` so the Cursor marketplace path added in v0.7.0 keeps working; portable Agent Plugins clients expect `${PLUGIN_ROOT}`—treat dual-placeholder compatibility as follow-up if a ChatGPT desktop native load fails on paths.
+
+
 A Codex-based app. The agent inside it may not be able to run `codex`. Try in order and say which you used.
 
 **1. Codex plugin route (unverified).** If `codex` exists, run the Codex route above. Adding the marketplace worked here once; the plugin install is not confirmed. On any failure go to route 2.

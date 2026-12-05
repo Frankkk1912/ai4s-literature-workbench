@@ -10,11 +10,15 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- Root portable Agent Plugins `plugin.json` (version 0.7.0) alongside existing `mcp.json` and `skills/` for ChatGPT/Codex-compatible desktop packaging. Not an official marketplace listing.
 - Reviews and introductions now start by displaying verified local close-reading quotes. Browse by item or section with `review_passages` (`source: "close_reading"`) and promote selected units into the review project's evidence cards. Abstract-only support stays labeled 仅有摘要.
 - Research question searches now start with a user-reviewable decomposition. `review --decomposition-json` validates concepts and records which terms appear in each PubMed and OpenAlex query in `search_plan.json`, with the decomposition and query coverage displayed in `report.md`.
 - Proposal backgrounds (开题报告背景 / 立项依据) and manuscript introductions (论文引言) now have a delivery checklist and opt-in checks in the existing outline and draft validators for required moves, evidence-card coverage, and visible 仅有摘要 labels.
 
 ### Changed
+
+- README (EN/CN) workbench tool counts now match main: 43 tools, 28 in read-only (was stale 24/12).
+- README project-structure trees list `.cursor-plugin/`, root `plugin.json`, `mcp.json`, `.mcp.json`, and `assets/`.
 
 ### Fixed
 
