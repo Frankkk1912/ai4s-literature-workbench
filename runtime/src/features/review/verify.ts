@@ -1,12 +1,13 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 import { loadCorpusPages } from './corpus-text.js';
-import { segmentDraft, type DraftMarker } from './draft-markers.js';
+import { segmentDraft, type DraftMarker, type DraftSentence } from './draft-markers.js';
 import { loadDraftSources, resolveDraftReference } from './draft-sources.js';
 import { normalizeForMatch } from './match-normalization.js';
 import { readReviewFile, textHash, withReviewWrite, writeReviewFile } from './project.js';
 import type { CorpusEntry, EvidenceCard } from './schemas.js';
 import { locateQuote } from './text-layer.js';
+import { ABSTRACT_ONLY_LABEL, type WritingMode } from './writing-standard.js';
 
 const SEVERITIES = {
   fabricated_key: 'error',
@@ -22,6 +23,9 @@ const SEVERITIES = {
   semantic_unsupported: 'error',
   semantic_partial: 'warning',
 } as const;
+const WRITING_SEVERITIES = {
+  ...SEVERITIES, uncited_claim: 'warning', uncited_paragraph: 'warning', missing_abstract_only_label: 'error',
+} as const;
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 export const semanticVerdictSchema = z.object({
@@ -34,8 +38,8 @@ export const semanticVerdictSchema = z.object({
 export const semanticApplySchema = z.array(semanticVerdictSchema).min(1);
 type SemanticVerdict = z.infer<typeof semanticVerdictSchema>;
 
-type IssueCode = keyof typeof SEVERITIES;
-type IssueSeverity = typeof SEVERITIES[IssueCode];
+type IssueCode = keyof typeof WRITING_SEVERITIES;
+type IssueSeverity = typeof WRITING_SEVERITIES[IssueCode];
 
 interface DraftIssue {
   code: IssueCode;
@@ -111,7 +115,7 @@ async function savedVerdicts(path: string, draftHash: string): Promise<Map<strin
   return verdicts;
 }
 
-async function auditDraft(directory: string, draft: string, path: string, apply?: SemanticVerdict[]) {
+async function auditDraft(directory: string, draft: string, path: string, apply?: SemanticVerdict[], writing_mode?: WritingMode) {
   const sources = await loadDraftSources(directory);
   const draft_sha256 = textHash(draft);
   const previous = await savedVerdicts(path, draft_sha256).catch((error: unknown) => {
@@ -127,6 +131,8 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
   const issues: DraftIssue[] = [];
   const sentences = [];
   const semantic_skeleton = [];
+  const severities: Partial<Record<IssueCode, IssueSeverity>> = writing_mode ? WRITING_SEVERITIES : SEVERITIES;
+  const paragraphs = new Map<number, { first?: DraftSentence; hasCard: boolean }>();
   const cachedPages = new Map<string, ReturnType<typeof loadCorpusPages>>();
   const locatedCards = new Map<string, boolean>();
   const pagesFor = (item: CorpusEntry) => {
@@ -138,8 +144,9 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     return pages;
   };
 
+  const segmentation = writing_mode ? { ignoreComments: true, joinWrappedLines: true } : undefined;
   let marker_count = 0;
-  for (const sentence of segmentDraft(draft)) {
+  for (const sentence of segmentDraft(draft, segmentation)) {
     const firstIssue = issues.length;
     const itemKeys = new Set<string>();
     const cardIds = new Set<string>();
@@ -148,7 +155,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     const add = (code: IssueCode, message: string, marker?: DraftMarker, card_id?: string, item_key?: string) => {
       const { line, column } = marker ?? sentence;
       issues.push({
-        code, severity: SEVERITIES[code], line, column, sentence: sentence.text,
+        code, severity: severities[code]!, line, column, sentence: sentence.text,
         marker: marker?.text ?? null, card_id: card_id ?? null, item_key: item_key ?? null, message,
       });
     };
@@ -172,7 +179,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
         const { item, card } = result;
         itemKeys.add(item.item_key);
         if (!card) {
-          if (item.text_status === 'abstract_only' && item.abstract_text && await pagesFor(item)) {
+          if (!writing_mode && item.text_status === 'abstract_only' && item.abstract_text && await pagesFor(item)) {
             quotes.add(item.abstract_text);
             tiers.add('abstract');
           }
@@ -202,18 +209,29 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
 
     const measures = quantities(sentence.prose);
     const claim_like = measures.size > 0 || CLAIM_WORDS.test(sentence.prose.toLowerCase());
-    if (claim_like && !sentence.markers.length) {
-      add('uncited_claim', 'This claim-like sentence has no citation marker.');
+    if (claim_like && (writing_mode ? !tiers.size : !sentence.markers.length)) {
+      add('uncited_claim', writing_mode ? 'This claim-like sentence needs a verified evidence card.' : 'This claim-like sentence has no citation marker.');
     } else if (measures.size && itemKeys.size) {
       const cited = new Set([...quotes].flatMap((quote) => [...quantities(quote).keys()]));
       const missing = [...measures].filter(([key]) => !cited.has(key)).map(([, display]) => display);
       if (missing.length) add('number_mismatch', `Quantities missing from the cited quotes: ${[...new Set(missing)].join(', ')}.`);
     }
-    if (tiers.size === 1 && tiers.has('abstract')) add('abstract_only_support', 'This sentence is supported only by abstracts.');
+    if (tiers.size === 1 && tiers.has('abstract')) {
+      add('abstract_only_support', 'This sentence is supported only by abstracts.');
+      if (writing_mode && !sentence.prose.includes(ABSTRACT_ONLY_LABEL)) {
+        add('missing_abstract_only_label', `Add ${ABSTRACT_ONLY_LABEL} to this sentence.`);
+      }
+    }
+    if (writing_mode) {
+      const paragraph = paragraphs.get(sentence.paragraph_start) ?? { hasCard: false };
+      if (/[\p{L}\p{N}]/u.test(sentence.prose)) paragraph.first ??= sentence;
+      paragraph.hasCard ||= tiers.size > 0;
+      paragraphs.set(sentence.paragraph_start, paragraph);
+    }
     if (itemKeys.size === 1 && sentence.prose) {
       add('single_source', 'All resolved citations for this sentence come from one item.', undefined, undefined, [...itemKeys][0]);
     }
-    if (sentence.markers.length || claim_like) {
+    if (writing_mode ? tiers.size > 0 : sentence.markers.length > 0 || claim_like) {
       const id = `S-${sentence.line}-${sentence.column}`;
       const currentQuotes = [...quotes];
       const sentence_sha256 = textHash(sentence.text);
@@ -240,29 +258,41 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
       issue_codes: [...new Set(issues.slice(firstIssue).map((issue) => issue.code))],
     });
   }
+  for (const { first, hasCard } of paragraphs.values()) {
+    if (!first || hasCard) continue;
+    issues.push({
+      code: 'uncited_paragraph', severity: WRITING_SEVERITIES.uncited_paragraph,
+      line: first.line, column: first.column, sentence: first.text,
+      marker: null, card_id: null, item_key: null,
+      message: 'This paragraph has no verified evidence card. Cite its substantive claims or confirm it only states an author aim, hypothesis, or transition.',
+    });
+  }
   if (pending.size) throw new Error(`Unknown semantic verdict ID(s): ${[...pending.keys()].join(', ')}.`);
   const summary = {
     sentence_count: sentences.length,
     marker_count,
     semantic,
     errors: 0, warnings: 0, infos: 0,
-    by_code: Object.fromEntries(Object.keys(SEVERITIES).map((code) => [code, 0])) as Record<IssueCode, number>,
+    by_code: Object.fromEntries(Object.keys(severities).map((code) => [code, 0])) as Partial<Record<IssueCode, number>>,
   };
   for (const issue of issues) {
-    summary.by_code[issue.code]++;
+    summary.by_code[issue.code] = (summary.by_code[issue.code] ?? 0) + 1;
     if (issue.severity === 'error') summary.errors++;
     else if (issue.severity === 'warning') summary.warnings++;
     else summary.infos++;
   }
-  return { schema_version: '1.0' as const, draft_sha256, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton };
+  return {
+    schema_version: '1.0' as const, draft_sha256, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton,
+    ...(writing_mode && { writing_mode }),
+  };
 }
 
-export async function verifyReviewDraft(directory: string, draft: string, writeReport = false, applySemantic?: SemanticVerdict[]) {
+export async function verifyReviewDraft(directory: string, draft: string, writeReport = false, applySemantic?: SemanticVerdict[], writingMode?: WritingMode) {
   const report_path = join(directory, 'verification.json');
   const verdicts = applySemantic === undefined ? undefined : semanticApplySchema.parse(applySemantic);
-  if (!writeReport && !verdicts) return auditDraft(directory, draft, report_path);
+  if (!writeReport && !verdicts) return auditDraft(directory, draft, report_path, undefined, writingMode);
   return withReviewWrite(directory, async () => {
-    const report = await auditDraft(directory, draft, report_path, verdicts);
+    const report = await auditDraft(directory, draft, report_path, verdicts, writingMode);
     await writeReviewFile(report_path, JSON.stringify(report, null, 2) + '\n');
     return { ...report, report_path };
   });

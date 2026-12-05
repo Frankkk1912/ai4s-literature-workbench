@@ -20,7 +20,7 @@ the `ai4s-setup` skill, which connects them (and if that skill is missing too,
 follow the route for their app in `INSTALL.md` in the plugin root). Continue
 only once `setup_status` answers.
 
-For a review or introduction, identify the working Zotero collection or item
+For a review, proposal background, or introduction, identify the working Zotero collection or item
 keys and follow the close-reading workflow below. When the starting point is a
 literature search, confirm the saved `ranked_all.json` (or `.csv`) and `report.md`
 exist. Use them for paper selection and search provenance. Use existing Zotero
@@ -53,20 +53,23 @@ verification, and citation export.
 
 ## Writing Modes
 - Review section: synthesize themes across verified evidence and mark conflicts.
-- Proposal background: state problem, knowledge gap, rationale, and hypothesis
-  with explicit evidence IDs.
-- Manuscript introduction: move from field context to mechanism to study gap.
+- Proposal background (开题报告背景 / 立项依据): establish the problem, explain
+  the relevant mechanism, identify the gap, and justify a testable hypothesis
+  or research question. Use `writing_mode: "proposal_background"`.
+- Manuscript introduction (论文引言): move from field context through the
+  relevant mechanism and knowledge gap to the study aim. Use
+  `writing_mode: "manuscript_introduction"`.
 - Discussion support: compare findings against prior evidence and separate
   direct support from speculation.
 - Bilingual report prose: write rigorous English/Chinese sections while
   preserving scientific terminology and evidence traceability.
 
-## Close-Reading-First Workflow for Reviews and Introductions
+## Close-Reading-First Workflow for Reviews, Proposal Backgrounds, and Introductions
 
 1. Resolve the Zotero library and collection or item keys. Call
    `review_project_init` with the review question and scope, then
    `review_corpus_build` to inventory full text, abstracts, and missing PDFs.
-2. On every review or introduction, call `review_passages` with
+2. For each review, proposal background, or introduction, call `review_passages` with
    `source: "close_reading"` and the project slug before outlining. The tool
    automatically displays verified local units that match the current corpus
    source. Browse the returned `candidates` as the primary evidence pool. Use
@@ -92,16 +95,21 @@ verification, and citation export.
    `references/writing-contract.md`.
 5. Draft `outline.json` or a Markdown bullet outline with evidence card
    citations. Run `review_outline_check` to find errors, gaps in coverage,
-   single-source claims, and abstract-only support before drafting.
+   single-source claims, and abstract-only support before drafting. For
+   proposal backgrounds and introductions, pass `writing_mode` and mark the
+   required moves using the IDs in `references/writing-contract.md`.
 6. Cite substantive claims with `[@EC-…]` markers. Use `[@item:…]` for
    bibliographic references. Use verified evidence cards for findings,
    mechanisms, and other substantive claims.
-7. Run `review_verify_draft`. Read each skeleton sentence with its quotes.
+7. Run `review_verify_draft` with the same `writing_mode` when using the
+   deliverable standard. Read each skeleton sentence with its quotes.
    Submit a verdict and rationale with its ID and both hashes in
    `apply_semantic`. Revise unsupported claims, address partial support, and
    finish the pending verdicts before exporting.
-8. Call `review_export` in the requested format and include the bibliography
-   audit alongside the manuscript. If the user requests Zotero evidence notes,
+8. For a proposal background or introduction, run and report the
+   **交付前检查 / Pre-delivery checklist** in `references/writing-contract.md`.
+   Call `review_export` in the requested format once the checks pass and
+   include the bibliography audit. If the user requests Zotero evidence notes,
    use `zotero_apply_review_notes` to preview them and apply only the confirmed
    plan hash. Report any conflicts from the receipt.
 
