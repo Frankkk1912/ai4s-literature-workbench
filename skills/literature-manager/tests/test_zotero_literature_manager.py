@@ -559,12 +559,16 @@ class TestMetricsPlanning(unittest.TestCase):
                 {"key": "TITLE001", "version": 1, "data": {"title": "By title", "publicationTitle": "The Good Journal"}},
                 {"key": "ABBR0001", "version": 2, "data": {"title": "By abbreviation", "journalAbbreviation": "Good J."}},
                 {"key": "AMBIG001", "version": 3, "data": {"title": "Ambiguous", "publicationTitle": "Shared Journal"}},
+                {"key": "AMBIG002", "version": 4, "data": {"title": "Ambiguous ISSN in CSV", "publicationTitle": "Shared and Colliding"}},
             ]}), encoding="utf-8")
             csv_file.write_text(
                 "Journal,Abbreviation,Impact Factor,JCR-zone,ISSN\n"
                 "The Good Journal,Good J.,9.1,Q1,1111-1111\n"
                 "Shared Journal,Shared J.,2.0,Q3,2222-2222\n"
-                "Shared Journal,Shared Journal,3.0,Q2,3333-3333\n",
+                "Shared Journal,Shared Journal,3.0,Q2,3333-3333\n"
+                "Shared & Colliding,Shared Coll.,2.0,Q3,4444-4444\n"
+                "Shared-and-Colliding,Other Coll.,3.0,Q2,5555-5555\n"
+                "Other Journal,Other J.,4.0,Q1,5555-5555\n",
                 encoding="utf-8",
             )
             args = argparse.Namespace(
@@ -573,13 +577,14 @@ class TestMetricsPlanning(unittest.TestCase):
             )
             zlm.command_plan_metrics_backfill(args)
             plan = zlm.load_json(output)
-            self.assertEqual(plan["summary"], {"selected": 3, "update": 2, "skip": 1})
+            self.assertEqual(plan["summary"], {"selected": 4, "update": 2, "skip": 2})
             for key in ("TITLE001", "ABBR0001"):
                 action = next(action for action in plan["actions"] if action["item_key"] == key)
                 self.assertEqual(action["reason_codes"], ["unique-journal-name-match"])
                 self.assertEqual(action["metric"]["impact_factor"], 9.1)
-            ambiguous = next(action for action in plan["actions"] if action["item_key"] == "AMBIG001")
-            self.assertEqual(ambiguous["reason_codes"], ["ambiguous-journal-name-match"])
+            for key in ("AMBIG001", "AMBIG002"):
+                ambiguous = next(action for action in plan["actions"] if action["item_key"] == key)
+                self.assertEqual(ambiguous["reason_codes"], ["ambiguous-journal-name-match"])
 
     def test_missing_issn_matches_by_journal_name_and_eissn(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -636,6 +641,8 @@ class TestMetricsPlanning(unittest.TestCase):
                 {"key": "ADVSCI01", "version": 3, "data": {"title": "Advanced", "journalAbbreviation": "Adv. Sci."}},
                 {"key": "MOLCAN01", "version": 4, "data": {"title": "Molecular", "publicationTitle": "Molecular Cancer"}},
                 {"key": "NATCAN01", "version": 5, "data": {"title": "Cancer", "publicationTitle": "Nature Cancer"}},
+                {"key": "CHFNAME1", "version": 6, "data": {"title": "CHF by name", "journalAbbreviation": "Circ Heart Fail", "ISSN": "1941-3297"}},
+                {"key": "CHFLINK1", "version": 7, "data": {"title": "CHF by ISSN-L", "ISSN": "1941-3297", "ISSN-L": "1941-3289"}},
             ]}), encoding="utf-8")
             args = argparse.Namespace(
                 zotero_items=str(snapshot), journal_metrics=str(csv_file), metrics_year=2025,
@@ -652,6 +659,9 @@ class TestMetricsPlanning(unittest.TestCase):
             self.assertEqual(by_key["ADVSCI01"]["metric"]["impact_factor"], 14.1)
             self.assertEqual(by_key["MOLCAN01"]["metric"]["impact_factor"], 42.2)
             self.assertEqual(by_key["NATCAN01"]["metric"]["impact_factor"], 28.0)
+            self.assertEqual(by_key["CHFNAME1"]["reason_codes"], ["unique-journal-name-match"])
+            self.assertEqual(by_key["CHFLINK1"]["reason_codes"], ["unique-issn-l-match"])
+            self.assertEqual(by_key["CHFNAME1"]["metric"]["impact_factor"], by_key["CHFLINK1"]["metric"]["impact_factor"])
 
 
 class TestEasyscholarMetricMapping(unittest.TestCase):
