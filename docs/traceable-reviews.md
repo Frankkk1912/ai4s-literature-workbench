@@ -126,6 +126,11 @@ key, DOI, PMID, citation count, support tier, and verification verdict.
 Citation counts count each item once per citation cluster. Plain Markdown and
 live-Zotero Word output use the selected citeproc style and locale.
 
+- `docx` cleans common LaTeX markup in draft prose and preserves evidence-gap
+  sections, visible **仅有摘要** labels, live Zotero citations, and the reference
+  list. The Word export fixture checks that content, ZIP integrity, well-formed
+  XML, and the required OOXML parts and relationships. For the supported markup
+  and test details, see the [Word export check](../skills/literature-writing/references/draft-markers-and-export.md#word-export-check).
 - `pandoc` writes Markdown with `[@citekey]` markers, a CSL-JSON bibliography with
   matching IDs, and the selected CSL style file. It uses available Better BibTeX
   keys and deterministic Zotero-based keys for missing or ambiguous matches.
