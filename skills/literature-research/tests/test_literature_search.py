@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
@@ -680,6 +682,90 @@ class TestReportWithConclusions(unittest.TestCase):
         finally:
             Path(input_path).unlink(missing_ok=True)
             Path(output_path).unlink(missing_ok=True)
+
+
+class TestJournalMetricsMatching(unittest.TestCase):
+    def test_review_keeps_pubmed_eissn_records_with_q1_filter(self) -> None:
+        with ls.DEFAULT_JOURNAL_METRICS.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        by_abbr = {row["Abbreviation"]: row for row in rows}
+        csv_issns = {row["ISSN"] for row in rows}
+        examples = [
+            ("CIRC-HEART FAIL", "1941-3297", "issn_l"),
+            ("J AM COLL CARDIOL", "1558-3597", "iso"),
+            ("EUR J HEART FAIL", "1879-0844", "title"),
+            ("BASIC RES CARDIOL", "1435-1803", "medline"),
+        ]
+        root = ET.Element("PubmedArticleSet")
+        expected = {}
+        for i, (abbreviation, eissn, match_via) in enumerate(examples, start=1):
+            row = by_abbr[abbreviation]
+            self.assertNotIn(eissn, csv_issns)
+            pmid = str(i)
+            citation = ET.SubElement(ET.SubElement(root, "PubmedArticle"), "MedlineCitation")
+            ET.SubElement(citation, "PMID").text = pmid
+            article = ET.SubElement(citation, "Article")
+            ET.SubElement(article, "ArticleTitle").text = f"A heart failure study {i}"
+            journal = ET.SubElement(article, "Journal")
+            ET.SubElement(journal, "ISSN", IssnType="Electronic").text = eissn
+            info = ET.SubElement(citation, "MedlineJournalInfo")
+            if match_via == "issn_l":
+                self.assertEqual(row["ISSN"], "1941-3289")
+                ET.SubElement(journal, "Title").text = "Circulation. Heart failure"
+                ET.SubElement(info, "ISSNLinking").text = row["ISSN"]
+            elif match_via == "iso":
+                ET.SubElement(journal, "Title").text = "Journal of the American College of Cardiology"
+                ET.SubElement(journal, "ISOAbbreviation").text = ". ".join(abbreviation.title().split()) + "."
+            elif match_via == "medline":
+                ET.SubElement(info, "MedlineTA").text = abbreviation.title()
+            else:
+                ET.SubElement(journal, "Title").text = row["Journal"].title()
+            expected[pmid] = (row, "issn_l" if match_via == "issn_l" else "name")
+
+        with tempfile.TemporaryDirectory() as output_dir, patch.object(
+            ls, "pubmed_esearch_ids", return_value=(list(expected), len(expected))
+        ), patch.object(ls, "request_text", return_value=ET.tostring(root, encoding="unicode")), patch.object(
+            ls, "get_pubmed_api_key", return_value=None
+        ), patch.object(ls, "get_openalex_api_key", return_value=None):
+            args = ls.build_parser().parse_args([
+                "review", "--question", "heart failure", "--limit", "30", "--top-n", "15",
+                "--output", output_dir, "--no-verify", "--jcr-zones", "Q1", "--filter-journals",
+            ])
+            args.func(args)
+            records = ls.load_json(Path(output_dir) / "ranked_all.json")["records"]
+
+        self.assertEqual({record["pmid"] for record in records}, set(expected))
+        for record in records:
+            row, basis = expected[record["pmid"]]
+            self.assertEqual(record["journal_metrics"]["match_basis"], basis)
+            self.assertEqual(record["journal_metrics"]["journal"], row["Journal"])
+            self.assertEqual(record["journal_metrics"]["jcr_zone"], "Q1")
+            self.assertEqual(record["journal_metrics"]["impact_factor"], row["Impact Factor"])
+            if basis == "issn_l":
+                self.assertEqual(record["issns"], ["1941-3297", row["ISSN"]])
+
+    def test_quality_filter_does_not_disambiguate_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ranked, metrics, output = (Path(tmp) / name for name in ("ranked.json", "metrics.csv", "out.json"))
+            ls.write_json(ranked, {"records": [
+                {"id": "ambiguous", "journal": "Heart and Lung"},
+                {"id": "unknown", "journal": "Heart and Lung Review"},
+                {"id": "electronic", "journal": "Heart and Lung Review", "issns": ["3333-3333"]},
+            ]})
+            metrics.write_text(
+                "Journal,Abbreviation,ISSN,EISSN,Impact Factor,JCR-zone\n"
+                "Heart & Lung,HL,1111-1111,3333-3333,6,Q1\n"
+                "Another Journal,Heart-and-Lung,2222-2222,,2,Q2\n",
+                encoding="utf-8",
+            )
+            args = ls.build_parser().parse_args([
+                "enrich-journal-metrics", "--ranked-json", str(ranked), "--journal-metrics", str(metrics),
+                "--jcr-zones", "Q1", "--filter-to-matches", "--output", str(output),
+            ])
+            args.func(args)
+            records = ls.load_json(output)["records"]
+        self.assertEqual([record["id"] for record in records], ["electronic"])
+        self.assertEqual(records[0]["journal_metrics"]["match_basis"], "issn")
 
 
 class TestWorkflowPlanning(unittest.TestCase):
@@ -1575,9 +1661,9 @@ class TestEnrichEasyscholarEndToEnd(unittest.TestCase):
             ls.write_json(input_path, ranked_data)
 
             def fake_fetch(publication_name: str, api_key: str | None, min_interval: float = 1.0) -> dict[str, Any] | None:
-                if publication_name == "Nature Medicine":
+                if publication_name == "NATURE MEDICINE":
                     return {
-                        "publication_name": "Nature Medicine",
+                        "publication_name": "NATURE MEDICINE",
                         "official_rank": {"all": {"sci": "1区"}, "select": {}},
                         "custom_rank": [],
                         "fetched_at": "2026-07-14T10:00:00",
@@ -2692,6 +2778,22 @@ class TestEnrichEasyScholarJournalMatching(unittest.TestCase):
         self.assertEqual(captured, ["Unknown journal"])
         self.assertEqual(data["records"][0]["easyscholar"]["query_source"], "name")
         self.assertEqual(data["records"][0]["easyscholar"]["query_name"], "Unknown journal")
+
+    def test_bundled_csv_resolves_official_names_by_linking_issn_and_abbreviation(self) -> None:
+        records = [
+            ls.parse_openalex_work({"primary_location": {"source": {
+                "issn": ["1941-3297"],
+                "issn_l": "1941-3289",
+            }}}),
+            {"journal": "Journal of the American College of Cardiology", "journal_abbreviations": ["J Am Coll Cardiol"]},
+        ]
+        official_names = ["Circulation-Heart Failure", "JACC-Journal of the American College of Cardiology"]
+        data, captured, _cache = self.run_enrich(
+            records, {name: easyscholar_rank_result(name) for name in official_names},
+            journal_metrics=str(ls.DEFAULT_JOURNAL_METRICS),
+        )
+        self.assertEqual(captured, official_names)
+        self.assertEqual([r["easyscholar"]["query_source"] for r in data["records"]], ["issn_l", "name"])
 
     def test_legacy_cache_key_still_hits(self) -> None:
         record = {"journal": "Cellular and molecular life sciences : CMLS", "issns": []}

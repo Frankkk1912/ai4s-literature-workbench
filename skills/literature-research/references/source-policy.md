@@ -9,6 +9,11 @@
 - Versioned bundled `jcr_journals_2025.csv` for ISSN, JCR zone, and
   impact-factor matching. A user-provided reviewed CSV is an explicit override,
   not a prerequisite. The bundled table does not supply CAS zones.
+- Local annotation and filtering check print, electronic, and linking ISSNs
+  (PubMed `ISSNLinking` and OpenAlex `issn_l`). If none matches, they compare
+  normalized journal titles and abbreviations, including PubMed
+  `ISOAbbreviation` and `MedlineTA`. Exact name matches with conflicting
+  metrics are skipped. Ranked JSON records the basis in `journal_metrics.match_basis`.
 
 ## Optional Sources
 
