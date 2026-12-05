@@ -23,3 +23,13 @@ describe('PDF verification', () => {
       .rejects.toMatchObject({ code: 'DOWNLOAD_NOT_PDF' });
   });
 });
+
+describe('PDF verification input types', () => {
+  it('accepts a Node Buffer, which is what the downloader returns', async () => {
+    const bytes = Buffer.from(MINIMAL_PDF, 'latin1');
+    const result = await verifyPdf(bytes, { doi: '10.1000/example', title: 'Hello PDF' });
+    expect(result).toMatchObject({ pageCount: 1, titleMatch: true, bytes: bytes.byteLength });
+    // The caller's bytes stay usable afterwards (hashing, writing the artifact).
+    expect(bytes.byteLength).toBe(MINIMAL_PDF.length);
+  });
+});

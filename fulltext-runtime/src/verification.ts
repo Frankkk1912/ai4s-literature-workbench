@@ -43,7 +43,9 @@ export async function verifyPdf(
       ? besideModule
       : dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
     const loadingTask = pdfjs.getDocument({
-      data: bytes,
+      // pdfjs rejects a Node Buffer (the downloader returns one) and may detach
+      // the array it is given, so pass a plain Uint8Array copy.
+      data: new Uint8Array(bytes),
       cMapUrl: `${join(assetRoot, 'cmaps')}/`,
       cMapPacked: true,
       standardFontDataUrl: `${join(assetRoot, 'standard_fonts')}/`,

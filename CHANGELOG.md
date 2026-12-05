@@ -14,6 +14,9 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Fixed
 
+- Fulltext: PMC PDFs are fetched again. The PMC website now answers non-browser clients with a "preparing to download" HTML page, so PMC PDFs are now taken from NCBI's public PMC cloud bucket (`pmc-oa-opendata`, newest article version, only when the license includes a PDF), with the website URL kept as a fallback. An HTML page returned for a PDF URL now fails that candidate as `DOWNLOAD_NOT_PDF` with a clear reason.
+- Fulltext: PDF verification passed the downloader's Node `Buffer` to pdfjs, which rejects it, so every valid PDF was reported as `PDF_INVALID`. It now passes a plain `Uint8Array` copy.
+
 ## [0.9.0] - 2026-12-05
 
 This release also ships the planned 0.8 wrap-up. There was no 0.8.0 release.

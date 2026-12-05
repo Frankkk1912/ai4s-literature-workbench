@@ -23,6 +23,21 @@ function arxivIdFromRepository(repositoryId: string): string | null {
   return match ? normalizeArxivId(match[1] ?? '') : null;
 }
 
+const PMCID = /^PMC\d+$/;
+const PMC_BUCKET = 'https://pmc-oa-opendata.s3.amazonaws.com';
+
+/**
+ * Converts the metadata's `s3://pmc-oa-opendata/<key>?md5=...` pdf_url into
+ * the bucket's public HTTPS URL. Only a PDF inside the expected article
+ * version prefix is accepted.
+ */
+function pmcBucketHttpsUrl(value: unknown, versionPrefix: string): string | null {
+  const match = /^s3:\/\/pmc-oa-opendata\/([^?#]+)/.exec(String(value ?? '').trim());
+  const key = match?.[1] ?? '';
+  if (!key.startsWith(`${versionPrefix}/`) || !/^[\w.-]+\/[\w.-]+\.pdf$/i.test(key)) return null;
+  return `${PMC_BUCKET}/${key}`;
+}
+
 type RxivServer = 'biorxiv' | 'medrxiv';
 
 /** bioRxiv/medRxiv DOIs are always 10.1101/<digits-dots-dashes>; the strict charset keeps the URL interpolation safe. */
@@ -57,7 +72,7 @@ export interface OaAdapterOptions extends SafeHttpOptions {
 
 /**
  * Legal-OA-only resolver/downloader. Sources, per record: Europe PMC (DOI to
- * PMCID to PMC PDF), Unpaywall oa_locations (when a contact email is
+ * PMCID, then the PMC cloud bucket PDF, then the PMC website PDF), Unpaywall oa_locations (when a contact email is
  * configured), arXiv, bioRxiv/medRxiv, then caller-supplied candidate URLs.
  * Every outbound request goes through the shared HostRateLimiter, so hosts
  * are spaced, capped, and paused after HTTP 403/429 without disabling any
@@ -126,8 +141,12 @@ export class OaAdapter implements FulltextAdapter {
 
   /** Runs a bounded, rate-limited JSON request. */
   private async getJson(url: string): Promise<any> {
-    const { bytes } = await this.http.get(url, 'application/json', 1_000_000);
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.parse(await this.getText(url, 'application/json'));
+  }
+
+  private async getText(url: string, accept: string): Promise<string> {
+    const { bytes } = await this.http.get(url, accept, 1_000_000);
+    return new TextDecoder().decode(bytes);
   }
 
   private arxivCandidate(arxivId: string): Candidate {
@@ -137,14 +156,41 @@ export class OaAdapter implements FulltextAdapter {
     };
   }
 
+  /**
+   * PMC. The pmc.ncbi.nlm.nih.gov `/pdf/` route now answers non-browser
+   * clients with a "preparing to download" HTML page, so it can no longer be
+   * the primary route. NCBI's own distribution channel for PMC files is the
+   * public `pmc-oa-opendata` S3 bucket (the OA Web Service was retired in
+   * August 2026): list the PMCID's versions, read the newest version's
+   * metadata JSON and use its `pdf_url` when the license allows a PDF. The
+   * website URL stays as a last-resort fallback behind it.
+   */
   private async pmcCandidates(doi: string): Promise<Candidate[]> {
     const endpoint = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(`DOI:${doi}`)}&format=json&pageSize=1`;
     const payload: any = await this.getJson(endpoint);
-    const pmcid = String(payload?.resultList?.result?.[0]?.pmcid ?? '').trim();
-    if (!/^PMC\d+$/i.test(pmcid)) return [];
-    return [{
+    const pmcid = String(payload?.resultList?.result?.[0]?.pmcid ?? '').trim().toUpperCase();
+    if (!PMCID.test(pmcid)) return [];
+    const candidates: Candidate[] = await this.pmcCloudCandidates(pmcid).catch(() => []);
+    candidates.push({
       provider: 'pmc', url: `https://pmc.ncbi.nlm.nih.gov/articles/${pmcid}/pdf/`,
       accessMode: 'open_access_http', documentVersion: 'unknown', fileRole: 'main_article',
+    });
+    return candidates;
+  }
+
+  private async pmcCloudCandidates(pmcid: string): Promise<Candidate[]> {
+    const listing = await this.getText(`${PMC_BUCKET}/?list-type=2&delimiter=%2F&prefix=${encodeURIComponent(`${pmcid}.`)}`, 'application/xml');
+    const versions = [...listing.matchAll(/<Prefix>PMC\d+\.(\d+)\/<\/Prefix>/g)]
+      .map((match) => Number(match[1])).filter((version) => Number.isInteger(version) && version >= 1);
+    if (!versions.length) return [];
+    const latest = Math.max(...versions);
+    const meta: any = await this.getJson(`${PMC_BUCKET}/metadata/${pmcid}.${latest}.json`);
+    const url = pmcBucketHttpsUrl(meta?.pdf_url, `${pmcid}.${latest}`);
+    if (!url || meta?.is_retracted === true) return [];
+    return [{
+      provider: 'pmc', url, accessMode: 'open_access_http',
+      documentVersion: meta?.is_manuscript === true ? 'accepted_manuscript' : 'version_of_record',
+      fileRole: 'main_article',
     }];
   }
 
