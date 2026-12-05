@@ -158,9 +158,9 @@ https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INS
 <details>
 <summary>说明</summary>
 
-**Claude 桌面版 Code 标签：** 此标签页中的 `/plugin` 仅打开插件设置，不执行终端安装命令。Mac 上已验证 v0.2.0 上传成功并识别四个技能与两个本地服务，但该已发布 zip 的相对 MCP 路径会启动失败；本次路径修复尚未包含在该已发布产物中，也尚未在桌面版验证启动。**Add marketplace** 备选方式尚未验证。
+**Claude 桌面版 Code 标签：** 此标签页中的 `/plugin` 仅打开插件设置，不执行终端安装命令；已添加插件市场里的插件也可从输入框旁的 **+** 按钮安装（**Add plugins**，或 **Plugins → Browse plugins**）。Mac 上已验证 v0.2.0 上传成功并识别四个技能与两个本地服务。MCP 路径修复自 v0.2.1 起已包含在每个发布 zip 中，但尚未在桌面版重新实测从 zip 启动 MCP。**Add marketplace** 备选方式尚未验证。
 
-**Claude 桌面版 Chat：** 上传 zip 只能获得四个技能（Mac 已验证 v0.2.0）。Chat 忽略插件内的本地 MCP 服务（包括插件声明的 `.mcpb`），而 Code 会加载它们。用户完成两个扩展的安装前，工具不会生效。fulltext 提供 OA 优先全文拉取与 PDF 校验，不涉及 Zotero 凭据或机构登录。两个扩展均由 CI 构建校验（尚未做真实 Chat 安装验证），并使用 Claude Desktop 内置的 Node.js（版本未验证，要求 ≥ 22.13）。上传的插件保存在 claude.ai 账号上，在 Chat、Cowork、Code 间同步，但各入口的工具支持不同。切勿将 API 密钥贴进聊天，也不要让 Agent 编辑 `~/Library/Application Support/Claude/` 下的配置（Mac 保护此目录，实测拒绝访问）。[INSTALL.md](INSTALL.md) 中的手动配置路线仅供用户自行粘贴、作为最后备选。
+**Claude 桌面版 Chat：** 上传 zip 只能获得四个技能（Mac 已验证 v0.2.0）。Chat 忽略插件内的本地 MCP 服务（包括插件声明的 `.mcpb`），而 Code 会加载它们。用户完成两个扩展的安装前，工具不会生效。fulltext 提供 OA 优先全文拉取与 PDF 校验，不涉及 Zotero 凭据或机构登录。两个扩展均由 CI 构建校验（尚未做真实 Chat 安装验证），并使用 Claude Desktop 内置的 Node.js（版本未验证，要求 ≥ 22.13）。上传的插件保存在 claude.ai 账号上，在 Chat、Cowork、Code 间同步，但各入口的工具支持不同。按 Anthropic 官方文档，插件内的本地 MCP 服务在 Claude Code 和本机运行的 Cowork 会话中可用，Chat 中不可用；本插件尚未在 Cowork 实测。切勿将 API 密钥贴进聊天，也不要让 Agent 编辑 `~/Library/Application Support/Claude/` 下的配置（Mac 保护此目录，实测拒绝访问）。[INSTALL.md](INSTALL.md) 中的手动配置路线仅供用户自行粘贴、作为最后备选。
 
 若客户端请求访问 GitHub 或网络权限，请选择**允许**。
 
@@ -220,6 +220,12 @@ claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
 claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
+Claude Code v2.1.292 及以上可一条命令完成：
+
+```bash
+claude plugin install ai4s-literature-workbench --marketplace Frankkk1912/ai4s-literature-workbench
+```
+
 **Codex**
 
 ```bash
@@ -248,9 +254,9 @@ node scripts/install-host.mjs --host qoder --target /path/to/project
 
 首次检索会自动下载检索辅助组件，无需手动安装 `uv`。请直接通过 `node` 运行构建脚本，切勿使用 `.ps1` 或 `.sh` 包装脚本。
 
-`/plugin` 安装命令仅在终端输入，切勿在桌面版 Code 标签页执行。
+`/plugin` 安装命令仅在终端输入。桌面版 Code 标签页请改用 **+ → Add plugins**。
 
-ChatGPT 的 MCP 配置文件方式仅连接工具，不加载技能。ChatGPT 桌面版已在 Windows 11 验证，macOS 尚未实测。CodeBuddy 尚未在 CodeBuddy 上实测。
+ChatGPT 的 MCP 配置文件方式仅连接工具，不加载技能。ChatGPT 桌面版已在 Windows 11 验证，macOS 尚未实测。CodeBuddy 尚未实测。
 
 </details>
 

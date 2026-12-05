@@ -181,9 +181,9 @@ Do not add steps of your own. When it's done, tell me in plain language what wor
 <details>
 <summary>Notes</summary>
 
-**Claude desktop Code tab:** In this tab, `/plugin` opens Plugins settings, not the terminal installer. Upload and recognition of four skills and two local servers were verified on Mac with v0.2.0, but that published zip has broken relative MCP paths; MCP startup with the path fix is not yet desktop-verified or in that published asset. The **Add marketplace** route is unverified.
+**Claude desktop Code tab:** In this tab, `/plugin` opens Plugins settings, not the terminal installer; plugins from your marketplaces also install from the **+** button next to the prompt box (**Add plugins**, or **Plugins → Browse plugins**). Upload and recognition of four skills and two local servers were verified on Mac with v0.2.0. The MCP path fix has been in every release zip since v0.2.1, but MCP startup from the zip has not been re-verified live in the desktop app. The **Add marketplace** route is unverified.
 
-**Claude desktop Chat:** The zip provides four skills only (verified on Mac with v0.2.0). Chat ignores plugin-local MCP servers, including plugin-declared `.mcpb` bundles; Code loads them. Nothing works until the user installs the two extensions. Fulltext verifies PDFs from OA and optional institution-configured HTTP routes. Its gateway shortcut opens in the system browser, with browser cookies kept separate from HTTP jobs. Both extensions are CI-built/validated (not live-verified) and use Claude Desktop's bundled Node.js (version unverified; requires ≥ 22.13). Uploaded plugins sync across Chat, Cowork, and Code on the claude.ai account; tool support differs by entry point. Never paste API keys into chat, and never ask an agent to edit files under `~/Library/Application Support/Claude/` (Mac protects that directory and agent access was denied). Manual config is a user-only last resort in [INSTALL.md](INSTALL.md).
+**Claude desktop Chat:** The zip provides four skills only (verified on Mac with v0.2.0). Chat ignores plugin-local MCP servers, including plugin-declared `.mcpb` bundles; Code loads them. Nothing works until the user installs the two extensions. Fulltext verifies PDFs from OA and optional institution-configured HTTP routes. Its gateway shortcut opens in the system browser, with browser cookies kept separate from HTTP jobs. Both extensions are CI-built/validated (not live-verified) and use Claude Desktop's bundled Node.js (version unverified; requires ≥ 22.13). Uploaded plugins sync across Chat, Cowork, and Code on the claude.ai account; tool support differs by entry point. Per Anthropic's docs, a plugin's local MCP servers run in Claude Code and in a Cowork session on your computer, but not in Chat; Cowork has not been tested with this plugin. Never paste API keys into chat, and never ask an agent to edit files under `~/Library/Application Support/Claude/` (Mac protects that directory and agent access was denied). Manual config is a user-only last resort in [INSTALL.md](INSTALL.md).
 
 If prompted for permission to access GitHub or the network, select **Allow**.
 
@@ -243,6 +243,12 @@ claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
 claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
+On Claude Code v2.1.292 or later, one command does both:
+
+```bash
+claude plugin install ai4s-literature-workbench --marketplace Frankkk1912/ai4s-literature-workbench
+```
+
 **Codex**
 
 ```bash
@@ -271,9 +277,9 @@ node scripts/install-host.mjs --host qoder --target /path/to/project
 
 The first search automatically downloads the search helper—do not install `uv` manually. Invoke the bootstrap script directly via `node`; do not use `.ps1` or `.sh` wrappers.
 
-Type `/plugin` install commands only in the terminal, not the desktop Code tab.
+Type `/plugin` install commands only in the terminal. In the desktop Code tab, use **+ → Add plugins** instead.
 
-The ChatGPT MCP file route connects tools without loading skills. ChatGPT desktop is verified on Windows 11; not yet tested on macOS. CodeBuddy has not yet been tested on CodeBuddy.
+The ChatGPT MCP file route connects tools without loading skills. ChatGPT desktop is verified on Windows 11; not yet tested on macOS. CodeBuddy has not been tested yet.
 
 </details>
 
