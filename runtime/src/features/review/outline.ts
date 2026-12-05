@@ -1,8 +1,9 @@
 import { join } from 'node:path';
 import { z } from 'zod';
-import { maskCode, parseDraftMarkers, type DraftReference } from './draft-markers.js';
+import { maskCode, maskComments, parseDraftMarkers, type DraftReference } from './draft-markers.js';
 import { loadDraftSources, resolveDraftReference } from './draft-sources.js';
 import { readReviewFile } from './project.js';
+import { ABSTRACT_ONLY_LABEL, requiredMoves, type WritingMode } from './writing-standard.js';
 
 const outlineSchema = z.object({
   schema_version: z.literal('1.0').optional(),
@@ -25,21 +26,24 @@ interface OutlineClaim {
 }
 interface OutlineSection {
   title: string;
+  move_id?: string;
   claims: OutlineClaim[];
   children: OutlineSection[];
 }
 
-function jsonSections(raw: string): OutlineSection[] {
+function jsonSections(raw: string, ignoreComments: boolean): OutlineSection[] {
   return outlineSchema.parse(JSON.parse(raw)).sections.map((section, index) => ({
     title: section.title || section.section_id || `Section ${index + 1}`,
+    move_id: section.section_id,
     children: [],
-    claims: section.claims.map(({ card_ids, ...claim }) => ({
-      ...claim, references: card_ids.map((key) => ({ kind: 'card', key })),
+    claims: section.claims.map(({ claim_id, text, card_ids }) => ({
+      claim_id, text: ignoreComments ? maskComments(maskCode(text)) : text,
+      references: card_ids.map((key) => ({ kind: 'card', key })),
     })),
   }));
 }
 
-function markdownSections(raw: string): OutlineSection[] {
+function markdownSections(raw: string, ignoreComments: boolean): OutlineSection[] {
   const sections: OutlineSection[] = [];
   const stack: Array<{ level: number; section: OutlineSection }> = [];
   let section: OutlineSection | undefined;
@@ -60,14 +64,17 @@ function markdownSections(raw: string): OutlineSection[] {
     });
     bullet = undefined;
   };
-  for (const [index, line] of maskCode(raw).split(/\r\n?|\n/u).entries()) {
+  const codeMasked = maskCode(raw);
+  const visible = ignoreComments ? maskComments(codeMasked) : codeMasked;
+  for (const [index, line] of visible.split(/\r\n?|\n/u).entries()) {
     const heading = /^ {0,3}(#{1,6})[ \t]+(.*)$/u.exec(line);
     const list = /^\s*(?:[-+*]|\d+[.)])(?:[ \t]+|$)/u.exec(line);
     if (heading) {
       flush();
       const level = heading[1]!.length;
       while (stack.length && stack.at(-1)!.level >= level) stack.pop();
-      section = { title: heading[2]!.replace(/\s+#+\s*$/u, '').trim(), claims: [], children: [] };
+      const title = heading[2]!.replace(/\s+#+\s*$/u, '').trim();
+      section = { title, move_id: title.split(/\s+/u, 1)[0], claims: [], children: [] };
       (stack.at(-1)?.section.children ?? sections).push(section);
       stack.push({ level, section });
     } else if (list) {
@@ -93,8 +100,10 @@ const SEVERITY = {
   fabricated_key: 'error', unsupported_claim: 'error', unsupported_section: 'error',
   abstract_only_support: 'warning', single_source: 'info', coverage_gap: 'info',
 } as const;
+const STANDARD_SEVERITY = { missing_required_move: 'error', missing_abstract_only_label: 'error' } as const;
+const ALL_SEVERITIES = { ...SEVERITY, ...STANDARD_SEVERITY };
 interface OutlineIssue {
-  code: keyof typeof SEVERITY;
+  code: keyof typeof ALL_SEVERITIES;
   message: string;
   section?: string;
   claim_id?: string;
@@ -102,16 +111,20 @@ interface OutlineIssue {
   reference_key?: string;
 }
 
-export async function checkReviewOutline(directory: string, options: { outline_text?: string; outline_file?: string } = {}) {
+export async function checkReviewOutline(directory: string, options: {
+  outline_text?: string; outline_file?: string; writing_mode?: WritingMode;
+} = {}) {
+  const { writing_mode } = options;
   const filename = options.outline_file ?? 'outline.json';
   const raw = options.outline_text ?? await readReviewFile(join(directory, filename));
   if (raw === undefined) throw new Error(`Outline file not found: ${filename}.`);
   const format = options.outline_text !== undefined || /\.(?:md|markdown)$/iu.test(filename) ? 'markdown' : 'json';
-  const sections = format === 'json' ? jsonSections(raw) : markdownSections(raw);
+  const sections = format === 'json' ? jsonSections(raw, !!writing_mode) : markdownSections(raw, !!writing_mode);
   const sources = await loadDraftSources(directory);
   const issues: OutlineIssue[] = [];
   const cited = new Set<string>();
   const claimIds = new Set<string>();
+  const supportedMoves = new Set<string>();
 
   let section_count = 0;
   let claim_count = 0;
@@ -146,10 +159,16 @@ export async function checkReviewOutline(directory: string, options: { outline_t
       else if (nonEmpty) {
         supported = true;
         supported_claims++;
-        if (support.size === 1 && support.has('abstract')) add('abstract_only_support', 'Only abstracts support this claim.');
+        if (support.size === 1 && support.has('abstract')) {
+          add('abstract_only_support', 'Only abstracts support this claim.');
+          if (writing_mode && !claim.text.includes(ABSTRACT_ONLY_LABEL)) {
+            add('missing_abstract_only_label', `Add ${ABSTRACT_ONLY_LABEL} to this claim.`);
+          }
+        }
         if (itemKeys.size === 1) add('single_source', 'All supporting cards come from one item.');
       }
     }
+    if (supported && section.move_id) supportedMoves.add(section.move_id);
     for (const child of section.children) {
       if (checkSection(child)) supported = true;
     }
@@ -158,18 +177,29 @@ export async function checkReviewOutline(directory: string, options: { outline_t
   }
   for (const section of sections) checkSection(section);
   if (!sections.length) issues.push({ code: 'unsupported_section', message: 'Outline has no sections or claims.' });
+  const required_moves = writing_mode ? requiredMoves[writing_mode] : [];
+  const covered_moves = required_moves.filter((move) => supportedMoves.has(move));
+  const missing_moves = required_moves.filter((move) => !supportedMoves.has(move));
+  for (const move of missing_moves) {
+    issues.push({ code: 'missing_required_move', section: move, message: 'Required move needs at least one claim citing a saved evidence card directly under its section.' });
+  }
   const uncited_item_keys = [...sources.items.keys()].filter((key) => !cited.has(key)).sort();
   if (uncited_item_keys.length) issues.push({ code: 'coverage_gap', message: `Uncited corpus items: ${uncited_item_keys.join(', ')}.` });
-  const by_code = Object.fromEntries(Object.keys(SEVERITY).map((code) => [code, 0])) as Record<OutlineIssue['code'], number>;
+  const severities = writing_mode ? ALL_SEVERITIES : SEVERITY;
+  const by_code = Object.fromEntries(Object.keys(severities).map((code) => [code, 0])) as Partial<Record<OutlineIssue['code'], number>>;
   const findings = issues.map((issue) => {
-    by_code[issue.code]++;
-    return { ...issue, severity: SEVERITY[issue.code] };
+    by_code[issue.code] = (by_code[issue.code] ?? 0) + 1;
+    return { ...issue, severity: ALL_SEVERITIES[issue.code] };
   });
   const summary = { section_count, claim_count, supported_claims, cited_items: cited.size, uncited_items: uncited_item_keys.length, by_code };
   const report = [
     `Outline check: ${supported_claims}/${claim_count} claims supported across ${section_count} section(s). ${cited.size}/${sources.items.size} corpus items cited.`,
+    ...(writing_mode ? [`Required moves covered: ${covered_moves.length}/${required_moves.length} (${writing_mode}).`] : []),
     ...findings.map(({ severity, section, claim_id, line, message }) =>
       `- ${severity.toUpperCase()} ${[section, line ? `line ${line}` : claim_id].filter(Boolean).join(' / ')} ${message}`.replace(/  +/gu, ' ')),
   ].join('\n');
-  return { format, ok: !findings.some(({ severity }) => severity === 'error'), summary, uncited_item_keys, issues: findings, report };
+  return {
+    format, ok: !findings.some(({ severity }) => severity === 'error'), summary, uncited_item_keys, issues: findings, report,
+    ...(writing_mode && { writing_mode, required_moves, covered_moves, missing_moves }),
+  };
 }

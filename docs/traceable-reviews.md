@@ -6,7 +6,7 @@ Initialize the project with `review_project_init` and build its corpus with
 See the [evidence-card schema](../skills/literature-writing/references/evidence-card-schema.md)
 for the project, corpus, page-cache, and evidence fields.
 
-## Start reviews and introductions with close reading
+## Start reviews, proposal backgrounds, and introductions with close reading
 
 1. Call `review_passages` with the project `slug` and `source: "close_reading"`.
    The writing skill does this before outlining. The tool displays verified
@@ -78,6 +78,46 @@ writing `verification.json`. Supported verdicts record agreement, partial
 verdicts add warnings, unsupported verdicts add errors, and omitted verdicts
 remain pending. Repeated checks reuse saved verdicts for the same draft and
 matching quotes.
+
+## Proposal backgrounds and manuscript introductions
+
+Set `writing_mode: "proposal_background"` for 开题报告背景 / 立项依据 or
+`writing_mode: "manuscript_introduction"` for 论文引言 in `review_outline_check`
+and in every `review_verify_draft` call, including `apply_semantic`. Both modes
+use the same close-reading and evidence-card workflow as a review.
+
+Outline the moves in this order.
+
+1. `field_context` (领域背景)
+2. `mechanism` (机制或关键关系)
+3. `knowledge_gap` (知识空白)
+4. `rationale_hypothesis` (立项依据与研究假设) for a proposal, or `study_aim`
+   (研究目的) for an introduction
+
+Use the exact move ID as `sections[].section_id` in JSON or at the start of
+a Markdown heading, such as `## field_context 领域背景`. The outline check
+reports `covered_moves` and `missing_moves`. Put at least one claim citing
+a saved evidence card directly under each required move. The final draft can use
+continuous prose.
+
+Cite each substantive claim with `[@EC-…]` and prefer cards promoted from
+verified close reading. When only abstract cards support a claim, put
+**仅有摘要** in the same outline claim and draft sentence before the closing
+punctuation. Missing labels are errors. Draft verification warns about
+paragraphs and claim-like sentences without a verified card. Review each
+warning and cite substantive claims. A stated aim, hypothesis, or transition
+can stand alone when it makes no claim about prior research. Submit semantic
+verdicts for the card-backed sentences in the skeleton. An `[@item:…]`
+reference is bibliographic.
+Omit `writing_mode` to use the plain review checks.
+
+At handoff, report coverage of the four moves in order and their card IDs,
+the disposition of citation warnings, the labeled abstract-only
+claims and any source limits, and the final validator and semantic verdict
+counts. Check each substantive claim against its quotes and confirm the gap
+and closing aim or rationale match the evidence. Label the work provisional
+if any check is unresolved. Follow the full checklist in the
+[writing contract](../skills/literature-writing/references/writing-contract.md#交付前检查--pre-delivery-checklist).
 
 ## Export
 

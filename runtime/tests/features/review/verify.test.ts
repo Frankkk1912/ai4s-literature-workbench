@@ -85,6 +85,48 @@ describe('review draft verification', () => {
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('flags paragraphs without verified cards and requires a visible label on abstract-only sentences in writing mode', async () => {
+    const draft = [
+      '# 论文引言', '',
+      'The calibration result is the basis for this question.', '',
+      'The separate chamber replicated the result [@item:ITEMC].', '',
+      'The count decreased [@item:ITEMC].', '',
+      'The chamber recorded a plateau',
+      'in the calibration [@EC-ITEMA-0002].', '',
+      '<!-- 🧪 Hidden [@EC-ITEMC-0001] -->',
+      'A separate chamber replicated the result <!-- **仅有摘要** --> [@EC-ITEMC-0001].', '',
+      '另一个舱室复现了校准结果（**仅有摘要**）［@EC-ITEMC-0001］。', '',
+      'A plateau was recorded [@EC-ITEMA-0002; @EC-ITEMC-0001].', '',
+      'We hypothesize that the calibration process causes a plateau.',
+    ].join('\n');
+    const plain = await verifyReviewDraft(directory, draft);
+    expect(plain.issues.find(({ code }) => code === 'uncited_claim')).toMatchObject({ severity: 'error', line: 19 });
+    expect(plain.summary.by_code).not.toHaveProperty('uncited_paragraph');
+    expect(plain).not.toHaveProperty('writing_mode');
+
+    const mode = 'manuscript_introduction';
+    const report = await verifyReviewDraft(directory, draft, false, undefined, mode);
+    expect(report).toMatchObject({ ok: false, writing_mode: mode, summary: { by_code: {
+      uncited_paragraph: 4, uncited_claim: 2, missing_abstract_only_label: 1, abstract_only_support: 2,
+    } } });
+    expect(report.issues.filter(({ code }) => code === 'uncited_paragraph').map(({ line }) => line)).toEqual([3, 5, 7, 19]);
+    expect(report.issues.find(({ code }) => code === 'missing_abstract_only_label')).toMatchObject({ severity: 'error', line: 13 });
+    expect(report.issues.filter(({ code }) => code === 'uncited_claim')).toMatchObject([
+      { severity: 'warning', line: 7 }, { severity: 'warning', line: 19 },
+    ]);
+    expect(report.semantic_skeleton.map(({ line }) => line)).toEqual([9, 13, 15, 17]);
+    expect(report.semantic_skeleton[0]?.sentence).toContain('recorded a plateau\nin the calibration');
+
+    const labeled = '另一个舱室复现了校准结果（**仅有摘要**）［@EC-ITEMC-0001］。';
+    const { semantic_skeleton: [entry] } = await verifyReviewDraft(directory, labeled, false, undefined, mode);
+    const { id, sentence_sha256, quotes_sha256 } = entry!;
+    const applied = await verifyReviewDraft(directory, labeled, false, [
+      { id, sentence_sha256, quotes_sha256, verdict: 'supported', rationale: 'The abstract reports the replication.' },
+    ], mode);
+    expect(applied).toMatchObject({ ok: true, writing_mode: mode, summary: { semantic: { pending: 0, supported: 1 } } });
+    expect(JSON.parse(await readFile(applied.report_path!, 'utf8'))).toHaveProperty('writing_mode', mode);
+  });
+
   it('applies partial batches, preserves earlier decisions and reports severity and pending counts', async () => {
     const draft = [
       'A calibration result was recorded [@EC-ITEMA-0001].',

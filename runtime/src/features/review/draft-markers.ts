@@ -17,6 +17,7 @@ export interface DraftMarker extends DraftPosition {
 }
 
 export interface DraftSentence extends DraftPosition {
+  paragraph_start: number;
   text: string;
   prose: string;
   markers: DraftMarker[];
@@ -70,6 +71,11 @@ export function maskCode(draft: string): string {
   }).join('');
 }
 
+export function maskComments(draft: string): string {
+  return draft.replace(/<!--[\s\S]*?(?:-->|$)/gu,
+    (comment) => comment.replace(/[^\r\n]+/gu, (line) => ' '.repeat(line.length)));
+}
+
 function scanMarkers(draft: string, masked: string, position: ReturnType<typeof linePositions>): DraftMarker[] {
   return Array.from(masked.matchAll(MARKER), (match) => {
     const end = match.index + match[0].length;
@@ -101,9 +107,10 @@ function paragraphRanges(masked: string): Array<[number, number]> {
   return ranges;
 }
 
-export function segmentDraft(draft: string): DraftSentence[] {
+export function segmentDraft(draft: string, options: { ignoreComments?: boolean; joinWrappedLines?: boolean } = {}): DraftSentence[] {
   const position = linePositions(draft);
-  const masked = maskCode(draft);
+  const codeMasked = maskCode(draft);
+  const masked = options.ignoreComments ? maskComments(codeMasked) : codeMasked;
   const markers = scanMarkers(draft, masked, position);
   const sentences: DraftSentence[] = [];
   let nextMarker = 0;
@@ -113,10 +120,12 @@ export function segmentDraft(draft: string): DraftSentence[] {
       paragraphMarkers.push(markers[nextMarker++]!);
     }
     const paragraph = masked.slice(start, end);
-    const prose = [...paragraphMarkers, { start: end, end }].map((marker, i) => {
+    const maskedProse = [...paragraphMarkers, { start: end, end }].map((marker, i) => {
       const from = paragraphMarkers[i - 1]?.end ?? start;
       return masked.slice(from, marker.start) + ' '.repeat(marker.end - marker.start);
     }).join('');
+    // A soft line break inside a Markdown paragraph can wrap a claim before its citation.
+    const prose = options.joinWrappedLines ? maskedProse.replace(/[\r\n]/gu, ' ') : maskedProse;
     // Periods in common abbreviations should not orphan the claim that follows.
     const boundaryText = prose.replace(/\b(?:e\.g\.|i\.e\.|et al\.|(?:figs?|refs?|eqs?|vs|dr|mr|ms|prof|no)\.)/giu,
       (abbreviation) => abbreviation.replaceAll('.', '·'));
@@ -136,7 +145,7 @@ export function segmentDraft(draft: string): DraftSentence[] {
       const text = draft.slice(first, sentenceEnd).trimEnd();
       const visible = prose.slice(index, index + segment.length).replace(LIST_PREFIX, '').trim();
       sentences.push({
-        ...position(first), text, prose: heading ? '' : visible, markers: attached,
+        ...position(first), paragraph_start: start, text, prose: heading ? '' : visible, markers: attached,
       });
     }
   }

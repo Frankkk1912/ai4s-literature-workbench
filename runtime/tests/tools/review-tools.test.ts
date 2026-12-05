@@ -26,9 +26,11 @@ describe('review tool handlers', () => {
     ['review_corpus_build', { slug, zotero_data_dir: './relative' }],
     ['review_passages', { slug, query: 'test', limit: 31 }],
     ['review_outline_check', { slug, outline_file: '../outline.json' }],
+    ['review_outline_check', { slug, writing_mode: 'review' }],
     ['review_evidence_add', { slug, cards: [] }],
     ['review_evidence_list', { slug, support_tier: 'search_record' }],
     ['review_verify_draft', { project_dir: './relative', draft_text: '# Draft' }],
+    ['review_verify_draft', { slug, draft_text: '# Draft', writing_mode: 'review' }],
     ['review_export', { slug, draft_text: '# Draft', format: 'pdf' }],
     ['review_export', { slug, draft_text: '# Draft', format: 'docx', style: '../nature' }],
     ['zotero_apply_review_notes', { slug, dry_run: false, confirm_plan_hash: 'wrong' }],
@@ -167,6 +169,57 @@ describe('review tool handlers', () => {
     expect((await call('review_outline_check', {
       slug, outline_text: '# Findings\n- A plateau occurred [@EC-A-0001].',
     }, mock.ctx)).structuredContent).toMatchObject({ ok: true });
+  });
+
+  it('checks mode-specific outline moves and abstract labels through the registered validators', async () => {
+    const mock = reviewMock(dataDir);
+    const quote = 'The calibration recorded a plateau in the simulated field.';
+    const card = 'EC-A-0001';
+    const claim = 'A plateau occurred';
+    mock.items.set('A', article('A', { abstractNote: quote }));
+    await call('review_project_init', { ...init, scope: { item_keys: ['A'] } }, mock.ctx);
+    await call('review_corpus_build', { slug }, mock.ctx);
+    await call('review_evidence_add', { slug, cards: { item_key: 'A', quote, claim, claim_type: 'finding' } }, mock.ctx);
+
+    const introMoves = ['field_context', 'mechanism', 'knowledge_gap', 'study_aim'];
+    const directory = reviewDirectory(dataDir, mock.library, slug);
+    await writeFile(join(directory, 'outline.json'), JSON.stringify({ sections: introMoves.map((section_id, index) => ({
+      section_id, title: `Move ${index + 1}`,
+      claims: [{ claim_id: `C${index + 1}`, text: `${claim} (仅有摘要).`, card_ids: [card] }],
+    })) }));
+    const intro = await call('review_outline_check', { slug, writing_mode: 'manuscript_introduction' }, mock.ctx);
+    expect(intro.structuredContent).toMatchObject({ ok: true, covered_moves: introMoves, missing_moves: [] });
+    expect(intro.content[0]?.text).toContain('Required moves covered: 4/4');
+
+    const proposalMoves = [...introMoves.slice(0, 3), 'rationale_hypothesis'];
+    const outline_text = [
+      '# 开题报告背景',
+      '## field_context 领域背景', `- ${claim} (仅有摘要) [@${card}].`,
+      '## mechanism 机制', `- ${claim} \`仅有摘要\` [@${card}].`,
+      '## knowledge_gap 知识空白', `- ${claim} <!-- 仅有摘要 --> [@${card}].`,
+      '## rationale_hypothesis 立项依据', `- ${claim} [@item:A].`,
+      '### study_aim 研究目的', `- ${claim} (仅有摘要) [@${card}].`,
+    ].join('\n');
+    const writing_mode = 'proposal_background';
+    const proposal = await call('review_outline_check', { slug, outline_text, writing_mode }, mock.ctx);
+    expect(proposal.structuredContent).toMatchObject({
+      ok: false, required_moves: proposalMoves, covered_moves: proposalMoves.slice(0, 3), missing_moves: ['rationale_hypothesis'],
+      summary: { by_code: { missing_required_move: 1, missing_abstract_only_label: 2 } },
+    });
+    const fixed = await call('review_outline_check', {
+      slug, writing_mode, outline_text: outline_text.replaceAll('`仅有摘要`', '仅有摘要')
+        .replace('<!-- 仅有摘要 -->', '仅有摘要').replace('[@item:A]', `(仅有摘要) [@${card}]`),
+    }, mock.ctx);
+    expect(fixed.structuredContent).toMatchObject({ ok: true, covered_moves: proposalMoves, missing_moves: [] });
+
+    const draft_text = `${claim} [@${card}].`;
+    const plain = (await call('review_verify_draft', { slug, draft_text }, mock.ctx)).structuredContent;
+    expect(plain).toMatchObject({ ok: true, summary: { by_code: { abstract_only_support: 1 } } });
+    expect(plain).not.toHaveProperty('summary.by_code.missing_abstract_only_label');
+    const draft = await call('review_verify_draft', { slug, draft_text, writing_mode }, mock.ctx);
+    expect(draft.structuredContent).toMatchObject({ ok: false, writing_mode,
+      issues: expect.arrayContaining([expect.objectContaining({ code: 'missing_abstract_only_label', line: 1 })]),
+    });
   });
 
   it('lists Zotero highlights as paginated candidates and still requires a verbatim corpus hit', async () => {
