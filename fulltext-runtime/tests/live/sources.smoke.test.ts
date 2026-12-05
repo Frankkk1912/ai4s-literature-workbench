@@ -33,13 +33,22 @@ async function recentBiorxivPreprint(): Promise<FetchRecord> {
   return record(entry.doi, entry.title);
 }
 
-const ARXIV = record('10.48550/arXiv.1706.03762', 'Attention Is All You Need');
+const ARXIV = record('', 'Attention Is All You Need', { arxivId: '1706.03762' });
 
 d('live full-text sources', { timeout: 120_000 }, () => {
-  it('PMC: Europe PMC maps the DOI and the cloud bucket PDF verifies', async () => {
-    const candidates = (await adapter.resolveCandidates(PMC)).filter((c) => c.provider === 'pmc');
+  it('Europe PMC: the search API maps the DOI to its PMCID', async () => {
+    const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(`DOI:${PMC.doi}`)}&format=json&pageSize=1`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    expect(response.status).toBe(200);
+    const payload: any = await response.json();
+    expect(payload?.resultList?.result?.[0]?.pmcid).toBe('PMC7029158');
+  });
+
+  it('PMC cloud bucket: the newest version PDF downloads and verifies', async () => {
+    // Called by PMCID so a slow Europe PMC (checked above) does not hide a bucket problem.
+    const candidates = await (adapter as any).pmcCloudCandidates('PMC7029158');
     expect(candidates[0]?.url).toMatch(/^https:\/\/pmc-oa-opendata\.s3\.amazonaws\.com\/PMC7029158\.\d+\/PMC7029158\.\d+\.pdf$/);
-    const download = await adapter.download(candidates[0]!);
+    const download = await adapter.download(candidates[0]);
     const result = await verifyPdf(download.bytes, { doi: PMC.doi!, title: PMC.title });
     expect(result).toMatchObject({ level: 'strong_identifier', doiMatch: true, titleMatch: true });
   });
@@ -59,7 +68,7 @@ d('live full-text sources', { timeout: 120_000 }, () => {
     const candidate = (await adapter.resolveCandidates(ARXIV)).find((c) => c.provider === 'arxiv');
     expect(candidate?.url).toBe('https://arxiv.org/pdf/1706.03762');
     const download = await adapter.download(candidate!);
-    const result = await verifyPdf(download.bytes, { doi: ARXIV.doi!, title: ARXIV.title });
+    const result = await verifyPdf(download.bytes, { doi: '10.48550/arXiv.1706.03762', title: ARXIV.title });
     expect(result.pageCount).toBeGreaterThan(5);
     expect(result.titleMatch).toBe(true);
   });
