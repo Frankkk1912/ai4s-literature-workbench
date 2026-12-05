@@ -18,6 +18,8 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Fixed
 
+- Word review export cleans common LaTeX leftovers in draft prose while preserving evidence-gap sections, 仅有摘要 labels, and live Zotero citations and references. Fixture tests check ZIP and OOXML integrity.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added

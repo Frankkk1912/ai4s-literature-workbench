@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { crc32, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BbtClient } from '../../../src/api/bbt-client.js';
@@ -10,7 +13,7 @@ import { addReviewEvidence } from '../../../src/features/review/evidence-store.j
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
 import { exportReviewDraft } from '../../../src/features/review/render.js';
 import { verifyReviewDraft } from '../../../src/features/review/verify.js';
-import { article, itemsScope, reviewMock } from './helpers.js';
+import { article, fixture, itemsScope, reviewMock } from './helpers.js';
 
 const gb = 'china-national-standard-gb-t-7714-2015-numeric';
 const superscript = 'vancouver-superscript';
@@ -74,7 +77,64 @@ function citationFields(xml: string) {
     (match) => JSON.parse(unescapeXml(match[1]!)));
 }
 
+const run = promisify(execFile);
+
+async function wordFixture() {
+  const mock = await project();
+  const quote = 'The control group reported preliminary results.';
+  mock.items.get('ZHITEM01').data.abstractNote = quote;
+  await buildReviewCorpus(mock.directory, mock.ctx, { force: true });
+  await addReviewEvidence(mock.directory, [{ item_key: 'ZHITEM01', quote, claim: quote, claim_type: 'finding' }]);
+  const draft = await readFile(fixture('word-export-draft.md'), 'utf8');
+  const result = await exportReviewDraft(mock.directory, draft, { format: 'docx', locale: 'zh-CN' }, mock.ctx);
+  return { ...result, directory: mock.directory, ctx: mock.ctx, draft };
+}
+
 describe('review export', () => {
+  it('writes a valid Word ZIP with parseable OOXML and required relationships', async ({ skip }) => {
+    for (const python of ['python3', 'python']) {
+      const probe = await run(python, ['-I', '-c', 'import sys; print(sys.version_info[0])'], { timeout: 3000 })
+        .catch(() => undefined);
+      if (probe?.stdout.trim() !== '3') continue;
+      const { path } = await wordFixture();
+      await run(python, ['-I', fileURLToPath(fixture('check-docx-package.py')), path], { timeout: 5000 });
+      return;
+    }
+    skip();
+  });
+
+  it('cleans Word draft prose and keeps checkable sections and live Zotero fields', async () => {
+    const result = await wordFixture();
+    const parts = unzip(await readFile(result.path));
+    const document = parts['word/document.xml']!;
+    const paragraphs = Array.from(document.matchAll(/<w:p>(.*?)<\/w:p>/gu), ([, paragraph]) =>
+      Array.from(paragraph!.matchAll(/<w:t xml:space="preserve">(.*?)<\/w:t>/gu), ([, value]) => unescapeXml(value!)).join(''));
+    expect(paragraphs.slice(0, -2)).toEqual([
+      '校准 & 对照',
+      'Chamber calibration (1).',
+      '对照组只报告了初步结果（仅有摘要 (2)）。',
+      '证据缺口',
+      '温度范围尚无全文证据。报告的读数为 x_i < y。 后续核查：t = 2。旧引文 [citation key: legacy2020] 和 [citation key: legacy2021; 见; 第 7 页] 待核查。',
+      'L = x + y',
+      'T = 3',
+      '预算为 $5 到 $10，原始编码为 {A}。',
+      '参考文献',
+    ]);
+    expect(paragraphs.slice(-2)).toEqual([expect.stringContaining('A & B < C'), expect.stringContaining('模拟对照研究')]);
+    expect(document).toContain('<w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t xml:space="preserve">证据缺口</w:t>');
+    expect(document).toContain('ADDIN ZOTERO_BIBL');
+    expect(citationFields(document).map((field) => field.citationItems)).toMatchObject([
+      [{ uris: ['http://zotero.org/users/123/items/ENITEM01'], locator: '12', label: 'page' }],
+      [{ uris: ['http://zotero.org/users/123/items/ZHITEM01'], itemData: { title: '模拟对照研究' } }],
+    ]);
+    expect(result.bibliography_audit).toMatchObject([
+      { item_key: 'ENITEM01', citation_locators: '12' },
+      { item_key: 'ZHITEM01', support_tier: 'abstract' },
+    ]);
+    const markdown = await exportReviewDraft(result.directory, result.draft, { format: 'markdown' }, result.ctx);
+    expect(markdown.content).toContain('\\cite{legacy2020}');
+  });
+
   it.each([
     [undefined, 'en-US', 'vancouver', /First \(1\)/u],
     [superscript, 'zh-CN', superscript, /First <sup>1<\/sup>/u],

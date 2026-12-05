@@ -72,6 +72,22 @@ with an error listing the bundled IDs. The Word `ZOTERO_PREF` style is the chose
 ID, so refreshing in Word keeps that style. Locale is `en-US` or `zh-CN`. For Pandoc, run the returned
 `--citeproc` command from the exports directory with the companion files.
 
+## Word export check
+
+Use Markdown headings and evidence markers for the source draft. `docx`
+unwraps common LaTeX text commands such as `\textbf{...}`, removes simple
+math delimiters (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`) and their grouping
+braces, and cleans up `\\` line breaks. Use readable text or Unicode for
+complex math. A legacy `\cite{key}` becomes a visible `[citation key: key]`
+note. Resolve it to a verified `[@EC-…]` or `[@item:…]` marker before final
+delivery so it has a live Zotero field and a bibliography entry.
+
+The fixture test checks visible draft text, the evidence-gap heading and
+section, the **仅有摘要** label, Zotero fields and locators, the reference list,
+and abstract support in the bibliography audit. With Python 3 available, it
+also checks ZIP integrity, parses every XML part, and checks the content types
+and relationships for the main document, styles, and Zotero custom properties.
+
 ## Optional Zotero evidence notes
 
 When requested, run `zotero_apply_review_notes` with the project slug to preview

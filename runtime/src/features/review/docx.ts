@@ -10,6 +10,7 @@ const OFFICE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relati
 const DOC_PROPS = 'http://schemas.openxmlformats.org/officeDocument/2006';
 const CITATION_SCHEMA = 'https://github.com/citation-style-language/schema/raw/master/csl-citation.json';
 const BIBLIOGRAPHY = 'ADDIN ZOTERO_BIBL {"uncited":[],"omitted":[],"custom":[]} CSL_BIBLIOGRAPHY';
+const FIELD = '\u0000'; // Reserved for resolved review markers during draft cleanup.
 
 interface DocxOptions {
   draft: string;
@@ -118,24 +119,40 @@ function citationRun(options: DocxOptions, index: number, itemIds: Map<string, n
   return openField('ADDIN ZOTERO_ITEM CSL_CITATION ' + JSON.stringify(payload)) + fallback.xml + fieldChar('end');
 }
 
+function cleanDraftProse(draft: string) {
+  const ungroup = (text: string) => text.replace(/[{}]/gu, '');
+  return draft
+    .replace(/(?<!\\)\\(?:cite[pt]?|parencite|textcite)\*?(?:[ \t]*\[([^\]\r\n]*)\])?(?:[ \t]*\[([^\]\r\n]*)\])?[ \t]*\{([^{}\r\n]+)\}/gu,
+      (_match, prefix, suffix, keys) => `[citation key: ${[keys, prefix, suffix].filter(Boolean).join('; ')}]`)
+    .replace(/(?<!\\)\\(?:textbf|textit|emph|text|mathrm)[ \t]*\{((?:[^{}\r\n]|\{[^{}\r\n]*\})*)\}/gu,
+      (_match, text: string) => ungroup(text.replace(/\\(?:textbf|textit|emph|text|mathrm)[ \t]*(?=\{)/gu, '')))
+    .replace(/(?<!\\)(?:\$\$([\s\S]*?)(?<!\\)\$\$|\\\[([\s\S]*?)(?<!\\)\\\]|\\\(([^\r\n]*?)(?<!\\)\\\))/gu,
+      (_match, display, bracketed, inline) => ungroup(display ?? bracketed ?? inline))
+    // A closing dollar sign before a price or identifier can start a separate token.
+    .replace(/(?<![\\$])\$(?![\s$])([^$\r\n]+?)(?<![\\\s])\$(?![a-zA-Z0-9$])/gu,
+      (_match, math: string) => ungroup(math))
+    .replace(/[ \t]*\\\\[ \t]*(?=[\r\n]|$)/gu, '')
+    .replace(/[ \t]*\\\\[ \t]*/gu, ' ');
+}
+
 function draftParagraphs(options: DocxOptions, writeCitation: (index: number, style: RunStyle) => string) {
-  const { draft, markers } = options;
+  // Substitute only markers resolved from the original draft. Cleaning the prose
+  // can then span a field without changing which citations or locators it carries.
+  let endOfMarker = 0;
+  const beforeFields = options.markers.map(({ start, end }) => {
+    const before = options.draft.slice(endOfMarker, start).replaceAll(FIELD, '');
+    endOfMarker = end;
+    return before + FIELD;
+  });
+  const draft = cleanDraftProse(beforeFields.join('') + options.draft.slice(endOfMarker).replaceAll(FIELD, ''));
   const blocks: string[] = [];
   let start = 0;
   let cursor = 0;
   let markerIndex = 0;
 
   function writeRange(from: number, to: number, style: RunStyle = {}) {
-    const runs: string[] = [];
-    const text = (begin: number, end: number) => textRun(draft.slice(begin, end).replace(/\r\n?|\n/gu, ' '), style);
-    let marker = markers[markerIndex];
-    while (marker && marker.start < to) {
-      runs.push(text(from, marker.start), writeCitation(markerIndex++, style));
-      from = marker.end;
-      marker = markers[markerIndex];
-    }
-    runs.push(text(from, to));
-    return runs.join('');
+    const chunks = draft.slice(from, to).replace(/\r\n?|\n/gu, ' ').split(FIELD);
+    return chunks.map((chunk, index) => (index ? writeCitation(markerIndex++, style) : '') + textRun(chunk, style)).join('');
   }
 
   function addBlock(from: number, to: number, heading?: number) {
@@ -145,7 +162,8 @@ function draftParagraphs(options: DocxOptions, writeCitation: (index: number, st
     const runs: string[] = [];
     // Match emphasis across live fields, but ignore asterisks or underscores
     // inside a marker itself by matching against a same-length masked copy.
-    const masked = text.replace(/[\[［][^\S\r\n]*[@＠][^\[［\]］\r\n]*[\]］]/gu, (marker) => 'x'.repeat(marker.length));
+    const masked = text.replaceAll(FIELD, 'x')
+      .replace(/[\[［][^\S\r\n]*[@＠][^\[［\]］\r\n]*[\]］]/gu, (marker) => 'x'.repeat(marker.length));
     let inlineStart = from;
     for (const match of masked.matchAll(/(?<![\p{L}\p{N}*_])((?:\*{1,3}|_{1,3}))(?=\S)(.+?)(?<=\S)\1(?![*_])/gu)) {
       const delimiter = match[1]!;
