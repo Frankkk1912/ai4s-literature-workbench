@@ -10,6 +10,11 @@ answer. `literature-manager` imports this file as the Zotero Note.
 ## Question
 [the question as asked]
 
+## Problem decomposition
+- [Concept label] ([role], `concept-id`)
+  - `search term` (free text or MeSH)
+- Concepts in the PubMed query — `concept-id`
+
 ## Search
 - Date: YYYY-MM-DD
 - Databases: PubMed, OpenAlex
@@ -33,6 +38,8 @@ answer. `literature-manager` imports this file as the Zotero Note.
 ## Limitations
 Capped search, abstract-level.
 ```
+
+The Problem decomposition section appears for runs with a saved decomposition.
 
 The limitations line is fixed. Priority is 1 unless
 `priority_recommendations.json` promotes the stable evidence ID to 2 or 3.
