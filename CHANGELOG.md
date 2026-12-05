@@ -10,11 +10,16 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- Reviews and introductions now start by displaying verified local close-reading quotes. Browse by item or section with `review_passages` (`source: "close_reading"`) and promote selected units into the review project's evidence cards. Abstract-only support stays labeled 仅有摘要.
+- Research question searches now start with a user-reviewable decomposition. `review --decomposition-json` validates concepts and records which terms appear in each PubMed and OpenAlex query in `search_plan.json`, with the decomposition and query coverage displayed in `report.md`.
+- Proposal backgrounds (开题报告背景 / 立项依据) and manuscript introductions (论文引言) now have a delivery checklist and opt-in checks in the existing outline and draft validators for required moves, evidence-card coverage, and visible 仅有摘要 labels.
+
 ### Changed
 
 ### Fixed
 
 - Bundled JCR metrics now match print, electronic, and linking ISSNs, with an exact normalized journal title or abbreviation fallback. Review filters use the same match, and ambiguous names are skipped.
+- Word review export cleans common LaTeX leftovers in draft prose while preserving evidence-gap sections, 仅有摘要 labels, and live Zotero citations and references. Fixture tests check ZIP and OOXML integrity.
 
 ## [0.7.0] - 2026-12-04
 

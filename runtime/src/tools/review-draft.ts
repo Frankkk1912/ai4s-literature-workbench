@@ -5,6 +5,7 @@ import { readReviewFile, reviewDirectory } from '../features/review/project.js';
 import { exportReviewDraft, REVIEW_EXPORT_FORMATS } from '../features/review/render.js';
 import { reviewCitationStyleSchema, reviewLibrarySchema } from '../features/review/schemas.js';
 import { semanticApplySchema, verifyReviewDraft } from '../features/review/verify.js';
+import { writingModeSchema } from '../features/review/writing-standard.js';
 import { ok, type ToolContext, type ToolDefinition } from '../registry/registry.js';
 import { projectDirectory, reviewProjectArgs } from './review-args.js';
 
@@ -49,13 +50,14 @@ export const reviewVerifyDraft: ToolDefinition = {
   description: 'Audit Markdown citations against saved review evidence and the current corpus. Returns machine findings and a semantic-review skeleton. Submit apply_semantic to validate verdicts against the current sentence and quotes hashes and save verification.json.',
   inputSchema: {
     ...draftArgs,
+    writing_mode: writingModeSchema.optional().describe('Check evidence-card coverage and 仅有摘要 labels for a proposal background or manuscript introduction.'),
     write_report: z.boolean().optional().describe('Save verification.json in the project directory. Default false.'),
     apply_semantic: semanticApplySchema.optional().describe('Submit verdicts with the skeleton IDs, sentence and quotes hashes, and rationale. Applying saves verification.json.'),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (args, ctx) => {
     const { directory, draft } = await readDraft(args as DraftArgs, ctx);
-    const report = await verifyReviewDraft(directory, draft, args.write_report, args.apply_semantic);
+    const report = await verifyReviewDraft(directory, draft, args.write_report, args.apply_semantic, args.writing_mode);
     return ok(report, `Checked ${report.summary.sentence_count} sentence(s). Found ${report.summary.errors} error(s), ${report.summary.warnings} warning(s), and ${report.summary.semantic.pending} pending semantic verdict(s).`);
   },
 };

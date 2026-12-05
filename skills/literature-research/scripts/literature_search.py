@@ -573,6 +573,13 @@ def openalex_query_from_pubmed(query: str) -> str:
     return compact_space(text)
 
 
+def normalize_openalex_query(query: str) -> str:
+    query = compact_space(query)
+    if re.search(r"\[[^\[\]]*\]", query):
+        return openalex_query_from_pubmed(query)
+    return query
+
+
 def publication_year_filter(pubmed_query: str) -> str | None:
     """OpenAlex publication_year filter when the PubMed query already limits dates."""
     match = re.search(
@@ -639,6 +646,70 @@ def build_query_plan(query: str) -> dict[str, Any]:
         ],
         "expansion_source": None,
     }
+
+
+def decomposition_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not (text := compact_space(value)):
+        raise ValueError(f"{field} must be a non-empty string")
+    return text
+
+
+def load_problem_decomposition(path: str | Path) -> dict[str, Any]:
+    data = load_json(path)
+    concepts = data.get("concepts") if isinstance(data, dict) else None
+    if not isinstance(concepts, list) or not concepts:
+        raise ValueError("problem decomposition must contain a non-empty concepts array")
+
+    validated = []
+    ids: set[str] = set()
+    for index, concept in enumerate(concepts):
+        field = f"concepts[{index}]"
+        if not isinstance(concept, dict):
+            raise ValueError(f"{field} must be an object")
+        concept_id = decomposition_text(concept.get("id"), f"{field}.id")
+        if not re.fullmatch(r"[a-z][a-z0-9_-]*", concept_id):
+            raise ValueError(f"{field}.id must start with a lowercase letter and use lowercase letters, digits, '_' or '-'")
+        if concept_id in ids:
+            raise ValueError(f"duplicate concept id: {concept_id}")
+        ids.add(concept_id)
+        role = decomposition_text(concept.get("role"), f"{field}.role")
+        label = decomposition_text(concept.get("label"), f"{field}.label")
+        terms = concept.get("terms")
+        if not isinstance(terms, list) or not terms:
+            raise ValueError(f"{field}.terms must be a non-empty array")
+        validated_terms = []
+        for term_index, term in enumerate(terms):
+            term_field = f"{field}.terms[{term_index}]"
+            if not isinstance(term, dict):
+                raise ValueError(f"{term_field} must be an object")
+            kind = term.get("kind")
+            if kind not in ("free_text", "mesh"):
+                raise ValueError(f"{term_field}.kind must be 'free_text' or 'mesh'")
+            text = decomposition_text(term.get("text"), f"{term_field}.text")
+            validated_terms.append({"kind": kind, "text": text})
+        validated.append({"id": concept_id, "role": role, "label": label, "terms": validated_terms})
+    return {"concepts": validated}
+
+
+def trace_query_concepts(source: str, query: str, decomposition: dict[str, Any]) -> list[dict[str, Any]]:
+    # Ignore field tags and Boolean operators outside quotes. The separator
+    # prevents a multiword term from matching across a removed operator or tag.
+    query_text = re.sub(
+        r'"[^"]*"|\[[^\[\]]*\]|(?<![^\s()])(?:AND|OR|NOT)(?![^\s()])',
+        lambda match: match[0] if match[0].startswith('"') else "\n",
+        query,
+    ).casefold()
+    coverage = []
+    for concept in decomposition["concepts"]:
+        matched_terms = [
+            term for term in concept["terms"]
+            if re.search(rf"(?<!\w){re.escape(term['text'].casefold())}(?!\w)", query_text)
+        ]
+        if matched_terms:
+            coverage.append({"concept_id": concept["id"], "matched_terms": matched_terms})
+    if not coverage:
+        raise ValueError(f"{SOURCE_DISPLAY[source]} query does not match any problem decomposition term")
+    return coverage
 
 
 def pubmed_interval(api_key: str | None) -> float:
@@ -1116,10 +1187,9 @@ def command_search_openalex(args: argparse.Namespace) -> None:
             file=sys.stderr,
         )
     year = compact_space(str(getattr(args, "publication_year", "") or ""))
-    if re.search(r"\[[^\[\]]*\]", query):
-        query = openalex_query_from_pubmed(query)
-        if not query:
-            raise ValueError("OpenAlex search requires a non-empty query after dropping PubMed field tags")
+    query = normalize_openalex_query(query)
+    if not query:
+        raise ValueError("OpenAlex search requires a non-empty query after dropping PubMed field tags")
     search_field = "search.exact" if openalex_uses_exact_search(query) else "search"
     per_page = min(int(args.limit), OPENALEX_PAGE_SIZE)
     records: list[dict[str, Any]] = []
@@ -3119,6 +3189,27 @@ def inline_code(value: str) -> str:
     return "`" + str(value).replace("`", "'") + "`"
 
 
+def render_problem_decomposition(plan: dict[str, Any]) -> list[str]:
+    decomposition = plan.get("problem_decomposition")
+    if not decomposition:
+        return []
+    lines = ["## Problem decomposition", ""]
+    for concept in decomposition["concepts"]:
+        label = escape_md(concept["label"])
+        role = escape_md(concept["role"])
+        terms = ", ".join(
+            f"{inline_code(term['text'])} ({'MeSH' if term['kind'] == 'mesh' else 'free text'})"
+            for term in concept["terms"]
+        )
+        lines.extend([f"- **{label}** ({role}, {inline_code(concept['id'])})", f"  - {terms}"])
+    degraded = {item["source"] for item in plan.get("source_routing", {}).get("degraded", [])}
+    for source, coverage in plan.get("query_concepts", {}).items():
+        ids = ", ".join(inline_code(match["concept_id"]) for match in coverage)
+        status = " (attempted)" if source in degraded else ""
+        lines.append(f"- Concepts in the {SOURCE_DISPLAY[source]} query{status} — {ids}")
+    return [*lines, ""]
+
+
 def command_render_report(args: argparse.Namespace) -> None:
     """Write the deterministic search record. No synthesis prose."""
     data = load_json(args.ranked_json)
@@ -3157,6 +3248,7 @@ def command_render_report(args: argparse.Namespace) -> None:
         "## Question",
         args.question,
         "",
+        *render_problem_decomposition(plan or {}),
         "## Search",
         f"- Date: {searched}",
         f"- Databases: {', '.join(database_names) if database_names else 'Not recorded'}",
@@ -3374,7 +3466,6 @@ def command_review(args: argparse.Namespace) -> None:
         raise ValueError("journal quality filters require --journal-metrics")
 
     output_dir = Path(args.output)
-    output_dir.mkdir(parents=True, exist_ok=True)
     search_plan_path = output_dir / "search_plan.json"
     ranked_path = output_dir / "ranked_all.json"
     csv_path = output_dir / "ranked_all.csv"
@@ -3384,6 +3475,13 @@ def command_review(args: argparse.Namespace) -> None:
     if args.pubmed_query:
         plan["pubmed_query"] = compact_space(args.pubmed_query)
         plan["screening_notes"].append("PubMed query was supplied explicitly to the review command.")
+    decomposition_path = getattr(args, "decomposition_json", None)
+    if decomposition_path:
+        if not compact_space(args.pubmed_query):
+            raise ValueError("--decomposition-json requires an explicit --pubmed-query")
+        decomposition = load_problem_decomposition(decomposition_path)
+        plan["problem_decomposition"] = decomposition
+        plan["query_concepts"] = {"pubmed": trace_query_concepts("pubmed", plan["pubmed_query"], decomposition)}
     openalex_key = get_openalex_api_key(args)
     use_openalex = bool(openalex_key) and not getattr(args, "no_openalex", False)
     openalex_query = ""
@@ -3391,7 +3489,12 @@ def command_review(args: argparse.Namespace) -> None:
     if use_openalex:
         openalex_query = compact_space(getattr(args, "openalex_query", "") or "")
         if not openalex_query:
-            openalex_query = openalex_query_from_pubmed(plan["pubmed_query"]) or compact_space(args.question)
+            openalex_query = openalex_query_from_pubmed(plan["pubmed_query"])
+        if not openalex_query and not decomposition_path:
+            openalex_query = compact_space(args.question)
+        if decomposition_path:
+            openalex_query = normalize_openalex_query(openalex_query)
+            plan["query_concepts"]["openalex"] = trace_query_concepts("openalex", openalex_query, decomposition)
         year_filter = publication_year_filter(plan["pubmed_query"]) or ""
         plan["openalex_query"] = openalex_query
         plan["openalex_filters"] = {"publication_year": year_filter} if year_filter else {}
@@ -4412,7 +4515,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the common PubMed-first retrieval, rank, CSV, and report workflow",
     )
     review.add_argument("--question", required=True)
-    review.add_argument("--pubmed-query", help="explicit reviewed PubMed query; otherwise use search_plan.json")
+    review.add_argument("--pubmed-query", help="explicit reviewed PubMed query; otherwise derive a keyword query from --question")
+    review.add_argument("--decomposition-json", help="agent-authored problem decomposition JSON; requires --pubmed-query")
     review.add_argument("--limit", required=True, type=positive_int)
     review.add_argument("--top-n", required=True, type=positive_int)
     review.add_argument("--output", required=True, help="output directory for the four canonical artifacts")
