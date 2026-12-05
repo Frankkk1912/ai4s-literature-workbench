@@ -85,7 +85,7 @@ function harness({ confirm = () => true, findFile = () => ({ key: "PDF12345" }),
     return { window, menu };
   }
 
-  const data = { rootURI: "", version: "0.7.0" };
+  const data = { rootURI: "", version: "0.9.0" };
   return {
     calls, lookups, prompts, alerts, loaded, errors, items, open,
     select: (targets) => { selected = targets; },
