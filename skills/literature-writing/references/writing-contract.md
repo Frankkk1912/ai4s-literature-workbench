@@ -5,20 +5,39 @@ sections from `literature-research` and Zotero handoff artifacts.
 
 ## Inputs
 
-Require saved evidence before writing:
+Use a built local review project scoped to the relevant Zotero collection or
+item keys. Use `ranked_all.json` or ranked CSV for selection and `report.md`
+for search provenance when starting from a literature search. Zotero matches
+or sync receipts can supply item keys and library scope.
 
-- `literature-research` ranked evidence JSON/CSV, usually `ranked_all.json`.
-- `literature-research` search record `report.md` (queries, counts, selected
-  papers). It is not a draft synthesis.
-- Optional `literature-manager` match/sync JSON for citation keys,
-  collection status, tags, and item provenance.
-- Verified full text or abstracts when the claim depends on details beyond
-  title/metadata.
+## Evidence Order
 
-Do not write conclusions from memory, topic familiarity, or Zotero presence
-alone. Zotero is a library-management layer, not a search-completeness proof.
-An `AI4S-Summary` sentence is navigation metadata derived from an abstract; it
-must not replace the saved abstract/full text or independently support a claim.
+1. For reviews, proposal backgrounds, and introductions, always call `review_passages` with
+   `source: "close_reading"` to display eligible verified units before outlining.
+   Filter by item or reading section and page through relevant candidates.
+   `items` reports local reading, corpus text, and PDF status independently
+   of candidate filters. Use `close_reading_import_notes` for missing local
+   readings with synced managed notes, then browse the re-verified units.
+2. Use the displayed close-reading units as the primary pool for selection.
+   Call `close_reading_promote` for the chosen units in the specified review
+   project. It checks the corpus source and quote and returns card IDs for
+   accepted and current duplicate selections. Build the outline and draft
+   from saved cards retrieved through `review_evidence_list`. Raw units,
+   comments, sticky notes, `ai_synthesis`, and `AI4S-Summary` are excluded as
+   manuscript citations.
+3. For gaps with PDFs available, prepare and save close readings or verify
+   quotes from cached full text with `review_evidence_add`. If a reading is
+   invalid, out of date, or has no eligible units, address the source problem
+   or record the gap. An empty candidate list alone gives no basis for fallback.
+4. Only when there is no close reading and no PDF in the writing scope, label
+   the output **仅有摘要 · Title/abstract-only fallback**. Check for synced notes
+   and confirm PDF absence before taking this branch. An unreadable PDF or
+   unknown attachment status is an evidence gap. Use saved titles and ranked
+   abstracts for framing and to identify candidates. For any substantive
+   claim, verify a quote in the project's saved abstract through
+   `review_evidence_add` and cite the abstract card. If the sources lack
+   Zotero matches or verified abstracts, limit the output to a provisional
+   outline and evidence gaps until cards can be saved.
 
 ## Outputs
 
@@ -35,15 +54,69 @@ to a document skill for DOCX rendering and visual QA.
 
 ## Claim Traceability
 
-Every scientific claim must trace to at least one saved evidence record:
+Every substantive scientific claim must trace to at least one saved evidence card.
 
-- Use inline citation placeholders such as `[EV:12]` while drafting.
+- Use `[@EC-…]` in outlines and drafts. Reserve `[EV:12]` for search provenance.
 - Preserve DOI/PMID/Zotero key metadata in a reference table.
-- Label abstract-only claims explicitly when full text was not checked.
+- Keep **仅有摘要** visible for `abstract_only` readings and claims supported by
+  abstract-tier cards, including readings that could only use an abstract
+  because the attached PDF had no usable text.
 - Separate established findings, mechanistic hypotheses, and speculative
   interpretation.
 
-If a paragraph has no evidence IDs, either add evidence or remove the paragraph.
+If a substantive paragraph has no card IDs, add evidence or remove the paragraph.
+
+## Proposal Background and Manuscript Introduction Standard
+
+Use `proposal_background` for 开题报告背景 / 立项依据 or
+`manuscript_introduction` for 论文引言. Cover the following moves in order.
+
+| Move ID | Required content |
+| --- | --- |
+| `field_context` | 领域背景. Define the field and problem. In a proposal, establish why the problem merits study. |
+| `mechanism` | 机制或关键关系. Explain the mechanism or relationship relevant to the question and state what remains uncertain. |
+| `knowledge_gap` | 知识空白. State what the cited evidence leaves unresolved. Bound the gap to the reviewed literature and search scope. |
+| `rationale_hypothesis` | 立项依据与研究假设. In a proposal, connect the gap and evidence to the proposed approach and a testable hypothesis or research question. |
+| `study_aim` | 研究目的. In an introduction, state the study aim that addresses the gap and any prespecified hypothesis relevant to it. |
+
+Pass the selected `writing_mode` to both validators. In JSON outlines, put the
+move ID in `sections[].section_id`. In Markdown outlines, start the section
+heading with the ID, for example `## field_context 领域背景`. Put at least one
+claim citing a saved evidence card directly under each required move. In the final move,
+cite the rationale supporting the proposed hypothesis, question, or aim.
+The draft can carry the moves in continuous prose. The agent checks their
+order and scientific content.
+
+Every substantive claim must cite a saved evidence card with `[@EC-…]`.
+Prefer cards promoted from verified close reading. Follow the Evidence Order
+above when full text or close reading is unavailable. Place **仅有摘要** next
+to each claim supported solely by abstract cards, in the same outline claim
+and draft sentence before the closing punctuation. Keep the label in the
+delivered prose and identify those claims and cards in the handoff.
+An author's own aim, proposed hypothesis, or transition can stand without a
+citation when it makes no assertion about prior research. Cite any scientific
+premise used to motivate it.
+
+### 交付前检查 / Pre-delivery checklist
+
+Run and report these checks for both modes before handing over the draft.
+
+1. **Moves.** Run `review_outline_check` with the selected mode. Resolve its
+   errors and confirm all four moves appear in order in the draft. Report
+   move coverage and the supporting card IDs for each move.
+2. **Claim coverage.** Run `review_verify_draft` with the same mode. Review
+   every substantive claim against its card quotes, including claims that
+   share a paragraph with a citation. Resolve `uncited_paragraph` and
+   `uncited_claim` warnings by citing the claims or confirming the passage
+   is solely authorial or transitional. Report the disposition of these warnings.
+3. **Abstract support.** Confirm every abstract-only claim has the visible
+   **仅有摘要** label in the outline and draft. Report labeled claims and card
+   IDs, or report that there were none, along with any full-text limitations.
+4. **Verification.** Apply semantic verdicts with the same mode and rerun the
+   checks after revisions. Report the final error and semantic verdict counts.
+   A complete handoff has zero errors and zero partial, unsupported, or
+   pending verdicts. If evidence or any check is unresolved, identify the
+   outstanding gaps and label the handoff provisional.
 
 ## Bilingual Style
 

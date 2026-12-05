@@ -1,11 +1,11 @@
 ---
 name: literature-research
 description: >-
-  Retrieve, deduplicate, and rank PubMed and OpenAlex literature into auditable
-  files, including a search record. Use when the user asks to search PubMed,
-  OpenAlex, arXiv, or a user-supplied Web of Science export; rank papers; or
-  prepare evidence before Zotero or scientific prose. Do not use for Zotero-only
-  operations, campus-database browsing, or evidence-traced manuscript writing.
+  Decompose research questions and retrieve, deduplicate, and rank literature
+  into auditable files. Use for research question searches, PubMed, OpenAlex,
+  or arXiv retrieval, analysis of supplied Web of Science exports, or ranked
+  evidence for Zotero or scientific prose. Do not use for Zotero-only operations,
+  campus-database browsing, or evidence-traced manuscript writing.
 ---
 
 # Academic Research
@@ -115,14 +115,29 @@ retrieval and ranked evidence support them.
 Do not introduce an umbrella coordinator. Hand off the saved files directly to
 the next narrow skill when the user's request crosses a boundary.
 
+## Before Searching a Research Question
+
+For a natural-language research question, draft a [problem decomposition](references/query-planning.md#problem-decomposition)
+with searchable concepts, terms, and any concepts reserved for screening.
+Show the user the concept roles, terms, and proposed source queries before
+retrieval. Pause for edits or confirmation unless the user has explicitly asked
+you to proceed after the preview. Apply any edits to both the decomposition and
+queries before searching. Exact title/ID lookups and supplied keyword searches
+can use the existing direct paths.
+
+Save the agreed decomposition as JSON and pass it with the explicit PubMed
+query to `review`. The script checks query coverage before retrieval and writes
+the decomposition and query links into `search_plan.json` and `report.md`.
+
 ## Quick Start
 
-For the usual literature search, use the single PubMed-and-OpenAlex command:
+After showing the decomposition, use the single PubMed-and-OpenAlex command:
 
 ```bash
 uv run literature-research/scripts/literature_search.py review \
-  --question "EXAMPLE-GENE 在心血管疾病中的作用" \
-  --pubmed-query "(EXAMPLE-GENE) AND (cardiovascular disease OR heart failure)" \
+  --question "Does aerobic exercise lower blood pressure in adults with hypertension?" \
+  --decomposition-json problem_decomposition.json \
+  --pubmed-query '(aerobic exercise OR endurance training) AND (hypertension[MeSH Terms] OR high blood pressure)' \
   --limit 50 \
   --top-n 30 \
   --output literature_run
@@ -132,8 +147,9 @@ On Windows PowerShell, use PowerShell backticks for continuation:
 
 ```powershell
 uv run literature-research/scripts/literature_search.py review `
-  --question "EXAMPLE-GENE 在心血管疾病中的作用" `
-  --pubmed-query "(EXAMPLE-GENE) AND (cardiovascular disease OR heart failure)" `
+  --question "Does aerobic exercise lower blood pressure in adults with hypertension?" `
+  --decomposition-json problem_decomposition.json `
+  --pubmed-query '(aerobic exercise OR endurance training) AND (hypertension[MeSH Terms] OR high blood pressure)' `
   --limit 50 `
   --top-n 30 `
   --output literature_run
@@ -189,8 +205,9 @@ API calls after N seconds and writes a partial result; cache hits are kept.
 
 ## Default Workflow
 
-1. Clarify only ambiguity that changes the biological target or inclusion
-   criteria. Otherwise proceed without a planning-only loop.
+1. For a research question, show the decomposition and give the user a chance
+   to revise it as described above. Clarify any ambiguity that changes the
+   biological target or inclusion criteria.
 2. Run `review` with explicit `--limit`, `--top-n`, and output directory.
    PubMed always runs. OpenAlex runs only when `OPENALEX_API_KEY` is configured
    and the user did not pass `--no-openalex`.

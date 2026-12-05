@@ -398,8 +398,9 @@ or place the same arguments on one line on Windows.
   tags and collections through the Web API. Local API writes are rejected. Use
   `--dry-run` unless the user explicitly approves the exact plan.
 - `plan-metrics-backfill`: make a no-write, hashed IF/JCR/CAS patch plan using
-  unique ISSN matches first, then a strict unique normalized journal-name or
-  standard-abbreviation fallback, from an audited CSV and a versioned Zotero item snapshot.
+  unique ISSN matches (print, electronic, or linking), followed by an exact
+  normalized journal title or abbreviation fallback. The plan uses an audited
+  CSV and a versioned Zotero item snapshot and records the match in `reason_codes`.
 Read `references/project-sync.md` for recurring report-and-evidence collection
 sync. Read `references/sync-schema.md` when interpreting lower-level match/sync JSON. Read
 `references/zotero-api-notes.md` before live API writes, local API work, MCP

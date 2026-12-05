@@ -32,14 +32,11 @@ try:
 except ImportError:  # pragma: no cover - non-Windows fallback.
     msvcrt = None
 
-# Shared TLS trust (system certs, custom CA env vars, explicit insecure), kept
-# next to literature_search.py so both scripts use the same implementation.
-# The module is found through the path below at run time; the checker cannot
-# follow that, so the missing-import report is silenced on purpose. The runtime
-# import is covered by the skill's own tests.
-_SHARED_TLS_DIR = Path(__file__).resolve().parents[2] / "literature-research" / "scripts"
-if str(_SHARED_TLS_DIR) not in sys.path:
-    sys.path.insert(0, str(_SHARED_TLS_DIR))
+# Shared TLS and journal normalization live next to literature_search.py.
+_RESEARCH_SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "literature-research" / "scripts"
+if str(_RESEARCH_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_RESEARCH_SCRIPTS_DIR))
+from journal_matching import journal_name_key  # noqa: E402  # pyright: ignore[reportMissingImports]
 import workbench_tls  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 
@@ -1087,11 +1084,6 @@ def item_issns(record: dict[str, Any]) -> list[str]:
     return sorted(found)
 
 
-def normalize_journal_name(value: Any) -> str:
-    """Return a strict, punctuation-insensitive journal-name key."""
-    return re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
-
-
 def item_journal_names(record: dict[str, Any]) -> list[str]:
     """Return distinct normalized publication-title and abbreviation keys."""
     data = item_data(record)
@@ -1099,7 +1091,7 @@ def item_journal_names(record: dict[str, Any]) -> list[str]:
         data.get("publicationTitle"), data.get("journal"),
         data.get("journalAbbreviation"), data.get("abbreviation"),
     ]
-    return sorted({normalized for value in values if (normalized := normalize_journal_name(value))})
+    return sorted({key for value in values if (key := journal_name_key(value))})
 
 
 def metric_column(row: dict[str, str], *names: str) -> str:
@@ -1144,7 +1136,7 @@ def row_journal_name_keys(row: dict[str, str]) -> list[str]:
         metric_column(row, "Journal", "Journal Title", "publicationTitle"),
         metric_column(row, "Abbreviation", "Journal Abbreviation", "ISO Abbreviation"),
     ):
-        normalized = normalize_journal_name(value)
+        normalized = journal_name_key(value)
         if normalized and normalized not in names:
             names.append(normalized)
     return names
@@ -1374,13 +1366,13 @@ def easyscholar_record_to_metric(
     return metric
 
 
-def load_journal_metrics(path: str | Path) -> tuple[dict[str, dict[str, Any]], set[str], dict[str, set[str]], str]:
+def load_journal_metrics(path: str | Path) -> tuple[dict[str, dict[str, Any]], set[str], dict[str, list[dict[str, Any]]], str]:
     raw = Path(path).read_bytes()
     source_sha256 = hashlib.sha256(raw).hexdigest()
     rows = csv.DictReader(raw.decode("utf-8-sig").splitlines())
     by_issn: dict[str, dict[str, Any]] = {}
     ambiguous: set[str] = set()
-    by_journal_name: dict[str, set[str]] = {}
+    by_journal_name: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         try:
             impact_factor = float(metric_column(row, "Impact Factor", "IF", "impact_factor"))
@@ -1399,26 +1391,15 @@ def load_journal_metrics(path: str | Path) -> tuple[dict[str, dict[str, Any]], s
             metric["jcr_zone"] = jcr
         if cas:
             metric["cas_zone"] = cas
-        issns = row_metric_issns(row)
-        names = row_journal_name_keys(row)
-        if issns:
-            keys = issns
-        elif names:
-            # The bundled JCR table marks missing print ISSNs as "N/A". Keep the
-            # row addressable by journal name. The synthetic key is not 8 digits,
-            # so an item ISSN cannot collide with it.
-            keys = [f"name:{names[0]}"]
-        else:
-            continue
-        for key in keys:
+        for key in row_metric_issns(row):
             if key in ambiguous:
                 continue
             if key in by_issn and by_issn[key] != metric:
                 ambiguous.add(key)
             else:
                 by_issn[key] = metric
-        for normalized_name in names:
-            by_journal_name.setdefault(normalized_name, set()).update(keys)
+        for name in row_journal_name_keys(row):
+            by_journal_name.setdefault(name, []).append(metric)
     return by_issn, ambiguous, by_journal_name, source_sha256
 
 
@@ -1436,6 +1417,9 @@ def command_plan_metrics_backfill(args: argparse.Namespace) -> None:
         key = item_key(record)
         version = data.get("version") or record.get("version")
         issns = item_issns(record)
+        issn_l = normalize_issn(data.get("issn_l") or data.get("ISSN-L") or data.get("issnL"))
+        if issn_l and issn_l not in issns:
+            issns = sorted([*issns, issn_l])
         journal_names = item_journal_names(record)
         base = {
             "item_key": key,
@@ -1452,22 +1436,20 @@ def command_plan_metrics_backfill(args: argparse.Namespace) -> None:
             actions.append({**base, "decision": "skip", "reason_codes": ["ambiguous-metrics-issn"], "metric": None})
         elif len(issn_metrics) == 1:
             metric = {**issn_metrics[0], "source_label": source_label, "source_sha256": source_sha256}
-            actions.append({**base, "decision": "update", "reason_codes": ["unique-issn-match"], "metric": metric})
+            reason = "unique-issn-l-match" if matches == [issn_l] else "unique-issn-match"
+            actions.append({**base, "decision": "update", "reason_codes": [reason], "metric": metric})
         elif len(issn_metrics) > 1:
             actions.append({**base, "decision": "skip", "reason_codes": ["multiple-metrics-issn-matches"], "metric": None})
         else:
-            journal_keys: list[str] = []
-            seen_keys: set[str] = set()
+            journal_metrics: list[dict[str, Any]] = []
             for journal_name in journal_names:
-                for key in metrics_by_journal_name.get(journal_name, set()):
-                    if key not in seen_keys:
-                        seen_keys.add(key)
-                        journal_keys.append(key)
-            journal_metrics = _unique_metrics(journal_keys, metrics_by_issn, ambiguous_issns)
+                for metric in metrics_by_journal_name.get(journal_name, []):
+                    if metric not in journal_metrics:
+                        journal_metrics.append(metric)
             if len(journal_metrics) == 1:
                 metric = {**journal_metrics[0], "source_label": source_label, "source_sha256": source_sha256}
                 actions.append({**base, "decision": "update", "reason_codes": ["unique-journal-name-match"], "metric": metric})
-            elif len(journal_metrics) > 1 or journal_keys:
+            elif len(journal_metrics) > 1:
                 actions.append({**base, "decision": "skip", "reason_codes": ["ambiguous-journal-name-match"], "metric": None})
             elif not issns:
                 actions.append({**base, "decision": "skip", "reason_codes": ["missing-issn-and-no-unique-journal-match"], "metric": None})

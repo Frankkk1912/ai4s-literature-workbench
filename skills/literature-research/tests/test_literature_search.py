@@ -5,14 +5,18 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 # Make the script importable
 SCRIPT_DIR = Path(__file__).resolve().parent.parent / "scripts"
@@ -682,6 +686,248 @@ class TestReportWithConclusions(unittest.TestCase):
             Path(output_path).unlink(missing_ok=True)
 
 
+class TestJournalMetricsMatching(unittest.TestCase):
+    def test_review_keeps_pubmed_eissn_records_with_q1_filter(self) -> None:
+        with ls.DEFAULT_JOURNAL_METRICS.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        by_abbr = {row["Abbreviation"]: row for row in rows}
+        csv_issns = {row["ISSN"] for row in rows}
+        examples = [
+            ("CIRC-HEART FAIL", "1941-3297", "issn_l"),
+            ("J AM COLL CARDIOL", "1558-3597", "iso"),
+            ("EUR J HEART FAIL", "1879-0844", "title"),
+            ("BASIC RES CARDIOL", "1435-1803", "medline"),
+        ]
+        root = ET.Element("PubmedArticleSet")
+        expected = {}
+        for i, (abbreviation, eissn, match_via) in enumerate(examples, start=1):
+            row = by_abbr[abbreviation]
+            self.assertNotIn(eissn, csv_issns)
+            pmid = str(i)
+            citation = ET.SubElement(ET.SubElement(root, "PubmedArticle"), "MedlineCitation")
+            ET.SubElement(citation, "PMID").text = pmid
+            article = ET.SubElement(citation, "Article")
+            ET.SubElement(article, "ArticleTitle").text = f"A heart failure study {i}"
+            journal = ET.SubElement(article, "Journal")
+            ET.SubElement(journal, "ISSN", IssnType="Electronic").text = eissn
+            info = ET.SubElement(citation, "MedlineJournalInfo")
+            if match_via == "issn_l":
+                self.assertEqual(row["ISSN"], "1941-3289")
+                ET.SubElement(journal, "Title").text = "Circulation. Heart failure"
+                ET.SubElement(info, "ISSNLinking").text = row["ISSN"]
+            elif match_via == "iso":
+                ET.SubElement(journal, "Title").text = "Journal of the American College of Cardiology"
+                ET.SubElement(journal, "ISOAbbreviation").text = ". ".join(abbreviation.title().split()) + "."
+            elif match_via == "medline":
+                ET.SubElement(info, "MedlineTA").text = abbreviation.title()
+            else:
+                ET.SubElement(journal, "Title").text = row["Journal"].title()
+            expected[pmid] = (row, "issn_l" if match_via == "issn_l" else "name")
+
+        with tempfile.TemporaryDirectory() as output_dir, patch.object(
+            ls, "pubmed_esearch_ids", return_value=(list(expected), len(expected))
+        ), patch.object(ls, "request_text", return_value=ET.tostring(root, encoding="unicode")), patch.object(
+            ls, "get_pubmed_api_key", return_value=None
+        ), patch.object(ls, "get_openalex_api_key", return_value=None):
+            args = ls.build_parser().parse_args([
+                "review", "--question", "heart failure", "--limit", "30", "--top-n", "15",
+                "--output", output_dir, "--no-verify", "--jcr-zones", "Q1", "--filter-journals",
+            ])
+            args.func(args)
+            records = ls.load_json(Path(output_dir) / "ranked_all.json")["records"]
+
+        self.assertEqual({record["pmid"] for record in records}, set(expected))
+        for record in records:
+            row, basis = expected[record["pmid"]]
+            self.assertEqual(record["journal_metrics"]["match_basis"], basis)
+            self.assertEqual(record["journal_metrics"]["journal"], row["Journal"])
+            self.assertEqual(record["journal_metrics"]["jcr_zone"], "Q1")
+            self.assertEqual(record["journal_metrics"]["impact_factor"], row["Impact Factor"])
+            if basis == "issn_l":
+                self.assertEqual(record["issns"], ["1941-3297", row["ISSN"]])
+
+    def test_quality_filter_does_not_disambiguate_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ranked, metrics, output = (Path(tmp) / name for name in ("ranked.json", "metrics.csv", "out.json"))
+            ls.write_json(ranked, {"records": [
+                {"id": "ambiguous", "journal": "Heart and Lung"},
+                {"id": "unknown", "journal": "Heart and Lung Review"},
+                {"id": "electronic", "journal": "Heart and Lung Review", "issns": ["3333-3333"]},
+            ]})
+            metrics.write_text(
+                "Journal,Abbreviation,ISSN,EISSN,Impact Factor,JCR-zone\n"
+                "Heart & Lung,HL,1111-1111,3333-3333,6,Q1\n"
+                "Another Journal,Heart-and-Lung,2222-2222,,2,Q2\n",
+                encoding="utf-8",
+            )
+            args = ls.build_parser().parse_args([
+                "enrich-journal-metrics", "--ranked-json", str(ranked), "--journal-metrics", str(metrics),
+                "--jcr-zones", "Q1", "--filter-to-matches", "--output", str(output),
+            ])
+            args.func(args)
+            records = ls.load_json(output)["records"]
+        self.assertEqual([record["id"] for record in records], ["electronic"])
+        self.assertEqual(records[0]["journal_metrics"]["match_basis"], "issn")
+
+
+class TestQuestionRetrieval(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.output = Path(temporary.name) / "run"
+        self.decomposition_path = Path(temporary.name) / "problem_decomposition.json"
+        self.concepts = [
+            {
+                "id": "condition",
+                "role": "disease",
+                "label": "Hypertension",
+                "terms": [{"kind": "mesh", "text": "Hypertension"}],
+            },
+            {
+                "id": "exercise",
+                "role": "intervention",
+                "label": "Aerobic exercise",
+                "terms": [
+                    {"kind": "free_text", "text": "aerobic exercise"},
+                    {"kind": "free_text", "text": "endurance train*"},
+                ],
+            },
+            {
+                "id": "outcome",
+                "role": "outcome",
+                "label": "Reduction in blood pressure",
+                "terms": [{"kind": "free_text", "text": "blood pressure reduction"}],
+            },
+        ]
+        ls.write_json(self.decomposition_path, {"concepts": self.concepts})
+        self.args = [
+            "review", "--question", "Does exercise lower blood pressure in adults with hypertension?",
+            "--decomposition-json", str(self.decomposition_path), "--output", str(self.output),
+            "--limit", "5", "--top-n", "5", "--no-journal-metrics", "--no-verify", "--no-priority-recommendations",
+        ]
+        self.requests: dict[str, dict[str, list[str]]] = {}
+        mocks = contextlib.ExitStack()
+        self.addCleanup(mocks.close)
+        mocks.enter_context(patch.dict(os.environ, {}, clear=True))
+        mocks.enter_context(patch.object(ls, "load_config", return_value={"openalex_api_key": "fixture"}))
+        self.request = mocks.enter_context(patch.object(ls, "request_text", side_effect=self.fake_request))
+
+    def fake_request(self, url: str, source: str, interval: float) -> str:
+        self.requests[source] = parse_qs(urlsplit(url).query)
+        if source == "pubmed":
+            return '{"esearchresult": {"idlist": [], "count": "0"}}'
+        if source == "openalex":
+            return '{"meta": {"count": 0}, "results": []}'
+        self.fail(f"Unexpected request source {source}")
+
+    def test_decomposition_schema_accepts_concepts_and_normalizes_whitespace(self) -> None:
+        concepts = deepcopy(self.concepts)
+        concepts[1]["terms"][0]["text"] = " aerobic   exercise  "
+        ls.write_json(self.decomposition_path, {"concepts": concepts})
+        self.assertEqual(ls.load_problem_decomposition(self.decomposition_path), {"concepts": self.concepts})
+
+    def test_decomposition_schema_rejects_invalid_concepts_and_terms(self) -> None:
+        concept = self.concepts[0]
+        cases = [
+            (None, "non-empty concepts array"),
+            ({"concepts": []}, "non-empty concepts array"),
+            ({"concepts": ["disease"]}, r"concepts\[0\] must be an object"),
+            ({"concepts": [{**concept, "id": "bad id"}]}, "lowercase letter"),
+            ({"concepts": [concept, concept]}, "duplicate concept id"),
+            ({"concepts": [{**concept, "role": " "}]}, r"\.role must be a non-empty string"),
+            ({"concepts": [{**concept, "label": 1}]}, r"\.label must be a non-empty string"),
+            ({"concepts": [{**concept, "terms": []}]}, "non-empty array"),
+            ({"concepts": [{**concept, "terms": ["hypertension"]}]}, r"terms\[0\] must be an object"),
+            ({"concepts": [{**concept, "terms": [{"kind": "typo", "text": "hypertension"}]}]}, r"\.kind must be"),
+            ({"concepts": [{**concept, "terms": [{"kind": "mesh", "text": " "}]}]}, r"\.text must be"),
+        ]
+        for data, error in cases:
+            with self.subTest(data=data):
+                ls.write_json(self.decomposition_path, data)
+                with self.assertRaisesRegex(ValueError, error):
+                    ls.load_problem_decomposition(self.decomposition_path)
+
+    def test_query_trace_preserves_quoted_terms_and_ignores_boolean_operators(self) -> None:
+        terms = [{"kind": "free_text", "text": text} for text in ("糖尿病", "and", "heart and lung")]
+        decomposition = {"concepts": [{**self.concepts[0], "terms": terms}]}
+        query = '"糖尿病"[Title] AND "heart and lung"[Title/Abstract]'
+        self.assertEqual(ls.trace_query_concepts("pubmed", query, decomposition), [
+            {"concept_id": "condition", "matched_terms": terms},
+        ])
+        self.assertEqual(ls.trace_query_concepts("pubmed", '糖尿病 AND (heart AND lung)', decomposition), [
+            {"concept_id": "condition", "matched_terms": terms[:1]},
+        ])
+
+    def test_review_records_exact_queries_and_renders_decomposition(self) -> None:
+        pubmed = '(aerobic exercise[Title/Abstract]) AND Hypertension[MeSH Terms] AND "2020:2024"[dp]'
+        openalex = '"ENDURANCE TRAIN*"[Title]'
+        self.assertEqual(ls.main([*self.args, "--pubmed-query", pubmed, "--openalex-query", openalex]), 0)
+
+        plan = ls.load_json(self.output / "search_plan.json")
+        self.assertEqual(plan["problem_decomposition"], {"concepts": self.concepts})
+        self.assertEqual(plan["pubmed_query"], pubmed)
+        self.assertEqual(plan["openalex_query"], '"ENDURANCE TRAIN*"')
+        self.assertEqual(self.requests["pubmed"]["term"], [plan["pubmed_query"]])
+        self.assertEqual(self.requests["openalex"]["search.exact"], [plan["openalex_query"]])
+        self.assertEqual(self.requests["openalex"]["filter"], ["publication_year:2020-2024"])
+        self.assertEqual(plan["query_concepts"], {
+            "pubmed": [
+                {"concept_id": "condition", "matched_terms": self.concepts[0]["terms"]},
+                {"concept_id": "exercise", "matched_terms": self.concepts[1]["terms"][:1]},
+            ],
+            "openalex": [{"concept_id": "exercise", "matched_terms": self.concepts[1]["terms"][1:]}],
+        })
+        self.assertEqual(ls.load_json(self.output / "ranked_all.json")["query_plan"], plan)
+        report = (self.output / "report.md").read_text(encoding="utf-8")
+        self.assertIn("## Problem decomposition", report)
+        self.assertIn("**Hypertension** (disease, `condition`)", report)
+        self.assertIn("`Hypertension` (MeSH)", report)
+        self.assertIn("`blood pressure reduction` (free text)", report)
+        self.assertIn("Concepts in the PubMed query — `condition`, `exercise`", report)
+        self.assertIn("Concepts in the OpenAlex query — `exercise`", report)
+
+    def test_review_validates_both_queries_before_retrieval(self) -> None:
+        cases = [
+            ([], "requires an explicit --pubmed-query"),
+            (["--pubmed-query", "prehypertension"], "PubMed query does not match"),
+            (["--pubmed-query", "exercise[hypertension]"], "PubMed query does not match"),
+            (["--pubmed-query", "Hypertension", "--openalex-query", "cardiology"], "OpenAlex query does not match"),
+        ]
+        for options, error in cases:
+            with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()) as stderr:
+                self.assertEqual(ls.main([*self.args, *options]), 1)
+                self.assertIn(error, stderr.getvalue())
+                self.assertFalse(self.output.exists())
+        ls.write_json(self.decomposition_path, {"concepts": []})
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(ls.main([*self.args, "--pubmed-query", "Hypertension"]), 1)
+            self.assertIn("non-empty concepts array", stderr.getvalue())
+        self.request.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_review_records_only_enabled_queries(self) -> None:
+        self.assertEqual(ls.main([*self.args, "--pubmed-query", "Hypertension", "--no-openalex"]), 0)
+        plan = ls.load_json(self.output / "search_plan.json")
+        self.assertEqual(list(plan["query_concepts"]), ["pubmed"])
+        self.assertEqual(list(self.requests), ["pubmed"])
+
+    def test_review_records_projected_query_when_openalex_request_fails(self) -> None:
+        self.request.side_effect = [
+            '{"esearchresult": {"idlist": [], "count": "0"}}',
+            ls.RateLimitError("fixture OpenAlex rate limit"),
+        ]
+        pubmed = 'Hypertension[MeSH Terms] AND "aerobic exercise"[Title/Abstract]'
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ls.main([*self.args, "--pubmed-query", pubmed]), 0)
+        plan = ls.load_json(self.output / "search_plan.json")
+        self.assertEqual(plan["openalex_query"], 'Hypertension AND "aerobic exercise"')
+        self.assertEqual(plan["query_concepts"]["openalex"], plan["query_concepts"]["pubmed"])
+        self.assertEqual(plan["source_routing"]["enabled"], ["pubmed"])
+        self.assertEqual(plan["source_routing"]["degraded"][0]["source"], "openalex")
+        report = (self.output / "report.md").read_text(encoding="utf-8")
+        self.assertIn("Concepts in the OpenAlex query (attempted)", report)
+
+
 class TestWorkflowPlanning(unittest.TestCase):
     def test_review_runs_pubmed_only_and_enriches_default_journal_metrics(self) -> None:
         record = {
@@ -753,6 +999,9 @@ class TestWorkflowPlanning(unittest.TestCase):
             plan = ls.load_json(Path(output_dir) / "search_plan.json")
             self.assertEqual(plan["pubmed_query"], "EXAMPLE-GENE AND cardiovascular")
             self.assertEqual(plan["openalex_query"], "EXAMPLE-GENE AND cardiovascular")
+            self.assertNotIn("problem_decomposition", plan)
+            self.assertNotIn("query_concepts", plan)
+            self.assertNotIn("## Problem decomposition", (Path(output_dir) / "report.md").read_text(encoding="utf-8"))
             self.assertEqual(plan["source_routing"]["enabled"], ["pubmed", "openalex"])
             openalex.assert_called_once()
             self.assertEqual(openalex.call_args.args[0].query, plan["openalex_query"])
@@ -1575,9 +1824,9 @@ class TestEnrichEasyscholarEndToEnd(unittest.TestCase):
             ls.write_json(input_path, ranked_data)
 
             def fake_fetch(publication_name: str, api_key: str | None, min_interval: float = 1.0) -> dict[str, Any] | None:
-                if publication_name == "Nature Medicine":
+                if publication_name == "NATURE MEDICINE":
                     return {
-                        "publication_name": "Nature Medicine",
+                        "publication_name": "NATURE MEDICINE",
                         "official_rank": {"all": {"sci": "1区"}, "select": {}},
                         "custom_rank": [],
                         "fetched_at": "2026-07-14T10:00:00",
@@ -2692,6 +2941,22 @@ class TestEnrichEasyScholarJournalMatching(unittest.TestCase):
         self.assertEqual(captured, ["Unknown journal"])
         self.assertEqual(data["records"][0]["easyscholar"]["query_source"], "name")
         self.assertEqual(data["records"][0]["easyscholar"]["query_name"], "Unknown journal")
+
+    def test_bundled_csv_resolves_official_names_by_linking_issn_and_abbreviation(self) -> None:
+        records = [
+            ls.parse_openalex_work({"primary_location": {"source": {
+                "issn": ["1941-3297"],
+                "issn_l": "1941-3289",
+            }}}),
+            {"journal": "Journal of the American College of Cardiology", "journal_abbreviations": ["J Am Coll Cardiol"]},
+        ]
+        official_names = ["Circulation-Heart Failure", "JACC-Journal of the American College of Cardiology"]
+        data, captured, _cache = self.run_enrich(
+            records, {name: easyscholar_rank_result(name) for name in official_names},
+            journal_metrics=str(ls.DEFAULT_JOURNAL_METRICS),
+        )
+        self.assertEqual(captured, official_names)
+        self.assertEqual([r["easyscholar"]["query_source"] for r in data["records"]], ["issn_l", "name"])
 
     def test_legacy_cache_key_still_hits(self) -> None:
         record = {"journal": "Cellular and molecular life sciences : CMLS", "issns": []}

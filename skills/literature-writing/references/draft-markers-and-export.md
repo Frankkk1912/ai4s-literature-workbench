@@ -1,9 +1,10 @@
 # Outlines, draft verification, and export
 
-Start with a built review project and verified evidence cards. A Zotero PDF
-highlight is a candidate quote. List highlights with `review_passages` and
-`source: "annotations"`, then submit candidates through `review_evidence_add`
-for the verbatim check against the corpus.
+Start with a built review project. Browse `review_passages` with
+`source: "close_reading"`, select verified quotes, and use
+`close_reading_promote` to save them as evidence cards. For other Zotero PDF
+highlights, use `source: "annotations"` and submit candidates through
+`review_evidence_add` for the verbatim corpus check.
 
 ## Outline check
 
@@ -29,7 +30,8 @@ or comes from a single item.
 - `［@EC-ITEMKEY-0001］` for full-width brackets.
 
 Markers in fenced or inline code are ignored. Reserve `[EV:n]` placeholders
-for search-record provenance. Use card citations for full-text evidence.
+for search-record provenance. Use card citations for both full-text and abstract
+evidence. Keep **仅有摘要** visible when a claim relies on abstract support.
 
 ## Verification and export
 
@@ -69,6 +71,22 @@ and cached under `<dataDir>/csl-styles/`; offline with no cache, the export fail
 with an error listing the bundled IDs. The Word `ZOTERO_PREF` style is the chosen
 ID, so refreshing in Word keeps that style. Locale is `en-US` or `zh-CN`. For Pandoc, run the returned
 `--citeproc` command from the exports directory with the companion files.
+
+## Word export check
+
+Use Markdown headings and evidence markers for the source draft. `docx`
+unwraps common LaTeX text commands such as `\textbf{...}`, removes simple
+math delimiters (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`) and their grouping
+braces, and cleans up `\\` line breaks. Use readable text or Unicode for
+complex math. A legacy `\cite{key}` becomes a visible `[citation key: key]`
+note. Resolve it to a verified `[@EC-…]` or `[@item:…]` marker before final
+delivery so it has a live Zotero field and a bibliography entry.
+
+The fixture test checks visible draft text, the evidence-gap heading and
+section, the **仅有摘要** label, Zotero fields and locators, the reference list,
+and abstract support in the bibliography audit. With Python 3 available, it
+also checks ZIP integrity, parses every XML part, and checks the content types
+and relationships for the main document, styles, and Zotero custom properties.
 
 ## Optional Zotero evidence notes
 

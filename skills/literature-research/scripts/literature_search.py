@@ -30,6 +30,7 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
 # Shared TLS trust (system certs, custom CA env vars, explicit insecure).
 # Lives next to this script; the literature-manager script imports it too.
 import workbench_tls
+from journal_matching import journal_name_key
 
 sanitize_url = workbench_tls.sanitize_url
 import search_quality
@@ -572,6 +573,13 @@ def openalex_query_from_pubmed(query: str) -> str:
     return compact_space(text)
 
 
+def normalize_openalex_query(query: str) -> str:
+    query = compact_space(query)
+    if re.search(r"\[[^\[\]]*\]", query):
+        return openalex_query_from_pubmed(query)
+    return query
+
+
 def publication_year_filter(pubmed_query: str) -> str | None:
     """OpenAlex publication_year filter when the PubMed query already limits dates."""
     match = re.search(
@@ -638,6 +646,70 @@ def build_query_plan(query: str) -> dict[str, Any]:
         ],
         "expansion_source": None,
     }
+
+
+def decomposition_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not (text := compact_space(value)):
+        raise ValueError(f"{field} must be a non-empty string")
+    return text
+
+
+def load_problem_decomposition(path: str | Path) -> dict[str, Any]:
+    data = load_json(path)
+    concepts = data.get("concepts") if isinstance(data, dict) else None
+    if not isinstance(concepts, list) or not concepts:
+        raise ValueError("problem decomposition must contain a non-empty concepts array")
+
+    validated = []
+    ids: set[str] = set()
+    for index, concept in enumerate(concepts):
+        field = f"concepts[{index}]"
+        if not isinstance(concept, dict):
+            raise ValueError(f"{field} must be an object")
+        concept_id = decomposition_text(concept.get("id"), f"{field}.id")
+        if not re.fullmatch(r"[a-z][a-z0-9_-]*", concept_id):
+            raise ValueError(f"{field}.id must start with a lowercase letter and use lowercase letters, digits, '_' or '-'")
+        if concept_id in ids:
+            raise ValueError(f"duplicate concept id: {concept_id}")
+        ids.add(concept_id)
+        role = decomposition_text(concept.get("role"), f"{field}.role")
+        label = decomposition_text(concept.get("label"), f"{field}.label")
+        terms = concept.get("terms")
+        if not isinstance(terms, list) or not terms:
+            raise ValueError(f"{field}.terms must be a non-empty array")
+        validated_terms = []
+        for term_index, term in enumerate(terms):
+            term_field = f"{field}.terms[{term_index}]"
+            if not isinstance(term, dict):
+                raise ValueError(f"{term_field} must be an object")
+            kind = term.get("kind")
+            if kind not in ("free_text", "mesh"):
+                raise ValueError(f"{term_field}.kind must be 'free_text' or 'mesh'")
+            text = decomposition_text(term.get("text"), f"{term_field}.text")
+            validated_terms.append({"kind": kind, "text": text})
+        validated.append({"id": concept_id, "role": role, "label": label, "terms": validated_terms})
+    return {"concepts": validated}
+
+
+def trace_query_concepts(source: str, query: str, decomposition: dict[str, Any]) -> list[dict[str, Any]]:
+    # Ignore field tags and Boolean operators outside quotes. The separator
+    # prevents a multiword term from matching across a removed operator or tag.
+    query_text = re.sub(
+        r'"[^"]*"|\[[^\[\]]*\]|(?<![^\s()])(?:AND|OR|NOT)(?![^\s()])',
+        lambda match: match[0] if match[0].startswith('"') else "\n",
+        query,
+    ).casefold()
+    coverage = []
+    for concept in decomposition["concepts"]:
+        matched_terms = [
+            term for term in concept["terms"]
+            if re.search(rf"(?<!\w){re.escape(term['text'].casefold())}(?!\w)", query_text)
+        ]
+        if matched_terms:
+            coverage.append({"concept_id": concept["id"], "matched_terms": matched_terms})
+    if not coverage:
+        raise ValueError(f"{SOURCE_DISPLAY[source]} query does not match any problem decomposition term")
+    return coverage
 
 
 def pubmed_interval(api_key: str | None) -> float:
@@ -886,6 +958,13 @@ def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
             issn = normalize_issn(text_of(node))
             if issn and issn not in issns:
                 issns.append(issn)
+        issn_l = normalize_issn(text_of(article.find(".//MedlineJournalInfo/ISSNLinking")))
+        if issn_l and issn_l not in issns:
+            issns.append(issn_l)
+        abbreviations = [
+            text_of(article.find(path))
+            for path in (".//Journal/ISOAbbreviation", ".//MedlineJournalInfo/MedlineTA")
+        ]
         records.append(
             {
                 "source": "pubmed",
@@ -900,6 +979,8 @@ def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
                 "doi": doi,
                 "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/" if pmid else "",
                 "issns": issns,
+                "issn_l": issn_l,
+                "journal_abbreviations": list(dict.fromkeys(name for name in abbreviations if name)),
                 "mesh_terms": [term for term in mesh_terms if term],
                 "article_types": [kind for kind in article_types if kind],
             }
@@ -1042,10 +1123,11 @@ def parse_openalex_work(work: dict[str, Any]) -> dict[str, Any]:
     raw_source = location.get("source")
     source = raw_source if isinstance(raw_source, dict) else {}
     issns: list[str] = []
+    issn_l = normalize_issn(str(source.get("issn_l") or ""))
     raw_issns = source.get("issn") or []
     if isinstance(raw_issns, str):
         raw_issns = [raw_issns]
-    for value in [*raw_issns, source.get("issn_l") or ""]:
+    for value in [*raw_issns, issn_l]:
         issn = normalize_issn(str(value or ""))
         if issn and issn not in issns:
             issns.append(issn)
@@ -1079,6 +1161,7 @@ def parse_openalex_work(work: dict[str, Any]) -> dict[str, Any]:
         "doi": doi,
         "url": url,
         "issns": issns,
+        "issn_l": issn_l,
         "mesh_terms": [],
         "article_types": [work_type] if work_type else [],
         "openalex_id": openalex_id,
@@ -1104,10 +1187,9 @@ def command_search_openalex(args: argparse.Namespace) -> None:
             file=sys.stderr,
         )
     year = compact_space(str(getattr(args, "publication_year", "") or ""))
-    if re.search(r"\[[^\[\]]*\]", query):
-        query = openalex_query_from_pubmed(query)
-        if not query:
-            raise ValueError("OpenAlex search requires a non-empty query after dropping PubMed field tags")
+    query = normalize_openalex_query(query)
+    if not query:
+        raise ValueError("OpenAlex search requires a non-empty query after dropping PubMed field tags")
     search_field = "search.exact" if openalex_uses_exact_search(query) else "search"
     per_page = min(int(args.limit), OPENALEX_PAGE_SIZE)
     records: list[dict[str, Any]] = []
@@ -1225,19 +1307,6 @@ def record_issns(record: dict[str, Any]) -> list[str]:
         if issn and issn not in issns:
             issns.append(issn)
     return issns
-
-
-def journal_issn_name_index(metrics: list[dict[str, Any]]) -> dict[str, str]:
-    """Map each normalized ISSN to the metrics file's official journal name."""
-    index: dict[str, str] = {}
-    for metric in metrics:
-        name = compact_space(metric.get("journal", ""))
-        if not name:
-            continue
-        for issn in metric.get("issns") or []:
-            if issn and issn not in index:
-                index[issn] = name
-    return index
 
 
 def load_easyscholar_cache(path: str | Path | None) -> dict[str, Any]:
@@ -1454,8 +1523,10 @@ def read_csv_rows(path: str | Path) -> tuple[list[str], list[dict[str, str]]]:
 def journal_metric_columns(fieldnames: list[str]) -> dict[str, str | None]:
     return {
         "journal": pick_column(fieldnames, ["Journal", "期刊名称", "名字", "全称", "简称", "journal_name"]),
+        "abbreviation": pick_column(fieldnames, ["Abbreviation", "Journal Abbreviation", "ISO Abbreviation"]),
         "issn": pick_column(fieldnames, ["ISSN", "Print ISSN", "P-ISSN"]),
         "eissn": pick_column(fieldnames, ["EISSN", "E-ISSN", "Electronic ISSN"]),
+        "issn_l": pick_column(fieldnames, ["ISSN-L", "ISSNLinking"]),
         "cas_zone": pick_column(fieldnames, ["CAS-zone", "CAS分区", "大类分区", "中科院分区"]),
         "jcr_zone": pick_column(fieldnames, ["JCR-zone", "JCR分区", "JCR", "Q分区"]),
         "impact_factor": pick_column(fieldnames, ["2024-IF", "2024最新IF", "2023最新IF", "最新影响因子", "影响因子", "Impact Factor", "IF"]),
@@ -1467,22 +1538,25 @@ def journal_metric_columns(fieldnames: list[str]) -> dict[str, str | None]:
 def load_journal_metrics(path: str | Path) -> list[dict[str, Any]]:
     fieldnames, rows = read_csv_rows(path)
     cols = journal_metric_columns(fieldnames)
-    if not cols["issn"] and not cols["eissn"]:
-        raise ValueError("journal metrics CSV must contain ISSN or EISSN columns")
+    if not any(cols[key] for key in ("issn", "eissn", "issn_l")):
+        raise ValueError("journal metrics CSV must contain an ISSN, EISSN, or ISSN-L column")
     metrics: list[dict[str, Any]] = []
     for row in rows:
         issns = []
-        for key in ("issn", "eissn"):
+        for key in ("issn", "eissn", "issn_l"):
             col = cols[key]
             if col:
                 issn = normalize_issn(row.get(col, ""))
                 if issn and issn not in issns:
                     issns.append(issn)
-        if not issns:
+        journal = row.get(cols["journal"], "").strip() if cols["journal"] else ""
+        abbreviation = row.get(cols["abbreviation"], "").strip() if cols["abbreviation"] else ""
+        if not (issns or journal or abbreviation):
             continue
         metrics.append(
             {
-                "journal": row.get(cols["journal"], "").strip() if cols["journal"] else "",
+                "journal": journal,
+                "abbreviation": abbreviation,
                 "issns": issns,
                 "cas_zone": row.get(cols["cas_zone"], "").strip() if cols["cas_zone"] else "",
                 "jcr_zone": row.get(cols["jcr_zone"], "").strip() if cols["jcr_zone"] else "",
@@ -1492,6 +1566,36 @@ def load_journal_metrics(path: str | Path) -> list[dict[str, Any]]:
             }
         )
     return metrics
+
+
+JOURNAL_METRIC_FIELDS = ("cas_zone", "jcr_zone", "impact_factor", "five_year_if", "rank")
+
+
+class JournalMetricsIndex:
+    """Resolve records against the full table before journal quality filters."""
+
+    def __init__(self, metrics: list[dict[str, Any]]) -> None:
+        self.by_issn = {issn: metric for metric in metrics for issn in metric["issns"]}
+        self.by_name: dict[str, list[dict[str, Any]]] = {}
+        for metric in metrics:
+            for value in (metric["journal"], metric["abbreviation"]):
+                if key := journal_name_key(value):
+                    self.by_name.setdefault(key, []).append(metric)
+
+    def match(self, record: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
+        issn_l = normalize_issn(record.get("issn_l") or "")
+        for issn in record_issns(record):
+            if issn != issn_l and issn in self.by_issn:
+                return self.by_issn[issn], "issn"
+        if issn_l in self.by_issn:
+            return self.by_issn[issn_l], "issn_l"
+
+        names = [record.get("journal"), *(record.get("journal_abbreviations") or [])]
+        candidates = [metric for name in names for metric in self.by_name.get(journal_name_key(name), [])]
+        values = {tuple(metric[field] for field in JOURNAL_METRIC_FIELDS) for metric in candidates}
+        if len(values) == 1:
+            return candidates[0], "name"
+        return None
 
 
 def metric_matches(
@@ -1640,31 +1744,26 @@ def command_compose_pubmed_query(args: argparse.Namespace) -> None:
 
 def command_enrich_journal_metrics(args: argparse.Namespace) -> None:
     data = load_json(args.ranked_json)
-    metrics = [
-        metric
-        for metric in load_journal_metrics(args.journal_metrics)
-        if metric_matches(metric, args.cas_zones, args.jcr_zones, args.if_min, args.if_max)
-    ]
-    by_issn = {issn: metric for metric in metrics for issn in metric["issns"]}
+    metrics = load_journal_metrics(args.journal_metrics)
+    index = JournalMetricsIndex(metrics)
+
+    def passes_filters(metric: dict[str, Any]) -> bool:
+        return metric_matches(metric, args.cas_zones, args.jcr_zones, args.if_min, args.if_max)
+
     enriched = []
     for record in data.get("records", []):
-        match = None
-        for issn in record.get("issns", []):
-            match = by_issn.get(normalize_issn(issn))
-            if match:
-                break
+        match = index.match(record)
         result = dict(record)
-        if match:
+        if match and passes_filters(match[0]):
+            metric, basis = match
             result["journal_metrics"] = {
-                "journal": match.get("journal"),
-                "cas_zone": match.get("cas_zone"),
-                "jcr_zone": match.get("jcr_zone"),
-                "impact_factor": match.get("impact_factor"),
-                "five_year_if": match.get("five_year_if"),
-                "rank": match.get("rank"),
+                "journal": metric["journal"],
+                **{field: metric[field] for field in JOURNAL_METRIC_FIELDS},
+                "match_basis": basis,
             }
             result["score"] = round(float(result.get("score", 0)) + 1.0, 2)
-            result.setdefault("score_reasons", []).append("journal metrics matched by ISSN")
+            label = {"issn": "ISSN", "issn_l": "ISSN-L", "name": "name"}[basis]
+            result.setdefault("score_reasons", []).append(f"journal metrics matched by {label}")
         elif getattr(args, "filter_to_matches", False):
             continue
         enriched.append(result)
@@ -1679,7 +1778,7 @@ def command_enrich_journal_metrics(args: argparse.Namespace) -> None:
         "if_min": getattr(args, "if_min", None),
         "if_max": getattr(args, "if_max", None),
         "filter_to_matches": bool(getattr(args, "filter_to_matches", False)),
-        "matched_metric_journals": len(metrics),
+        "matched_metric_journals": sum(passes_filters(metric) for metric in metrics),
     }
     write_json(args.output, data)
     if args.csv:
@@ -1930,43 +2029,35 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
     cache = load_easyscholar_cache(cache_path)
     cache_entries = cache.setdefault("entries", {})
 
-    # Optional ISSN -> official-name index from the journal metrics CSV. When a
-    # record has an ISSN, the official name is queried first; only when the
-    # ISSN is unknown does the name fallback run on the record's own title
-    # with its " : ABBREVIATION" suffix stripped (PubMed export style).
     journal_metrics_path = getattr(args, "journal_metrics", None) or str(DEFAULT_JOURNAL_METRICS)
-    issn_index: dict[str, str] = {}
+    journal_index = None
     if journal_metrics_path and Path(journal_metrics_path).exists():
         try:
-            issn_index = journal_issn_name_index(load_journal_metrics(journal_metrics_path))
+            metrics = load_journal_metrics(journal_metrics_path)
+            if metrics:
+                journal_index = JournalMetricsIndex(metrics)
         except Exception as exc:
             print(
                 f"Journal metrics load failed ({journal_metrics_path}): {exc}; matching by name only.",
                 file=sys.stderr,
             )
-    if not issn_index:
+    if journal_index is None:
         journal_metrics_path = None
 
     def resolve_query_name(record: dict[str, Any]) -> tuple[str, str, str, list[str]]:
         """Pick the EasyScholar query name for one record.
 
         Returns (query_name, source, normalized cache key, legacy cache keys).
-        `source` is "issn" when the metrics file resolved the official name
-        from the record's ISSN, else "name". Legacy keys are the pre-suffix-
-        stripping cache keys so entries written by older runs still hit.
+        Legacy keys are the pre-suffix-stripping cache keys so entries written
+        by older runs still hit.
         """
         journal = compact_space(record.get("journal", ""))
-        query_name = ""
+        query_name = strip_journal_abbreviation(journal)
         source = "name"
-        if issn_index:
-            for issn in record_issns(record):
-                official = issn_index.get(issn)
-                if official:
-                    query_name = official
-                    source = "issn"
-                    break
-        if not query_name:
-            query_name = strip_journal_abbreviation(journal)
+        match = journal_index.match(record) if journal_index else None
+        if match and match[0]["journal"]:
+            metric, source = match
+            query_name = metric["journal"]
         norm = normalize_journal_name(query_name)
         raw_norm = normalize_journal_name(journal)
         legacy = [raw_norm] if raw_norm and raw_norm != norm else []
@@ -1976,12 +2067,10 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
     journal_map: dict[str, tuple[str, str, list[str]]] = {}
     issn_resolved = 0
     for record in journal_records:
-        if not compact_space(record.get("journal", "")):
-            continue
         query_name, source, norm, legacy = resolve_query_name(record)
         if not norm or not query_name:
             continue
-        if source == "issn":
+        if source in {"issn", "issn_l"}:
             issn_resolved += 1
         if norm not in journal_map:
             journal_map[norm] = (query_name, source, legacy)
@@ -2030,10 +2119,10 @@ def command_enrich_easyscholar(args: argparse.Namespace) -> None:
     # Attach results to records.
     unmatched: list[str] = []
     for record in journal_records:
-        journal = compact_space(record.get("journal", ""))
-        if not journal:
-            continue
         query_name, source, norm, _legacy = resolve_query_name(record)
+        if not query_name:
+            continue
+        journal = compact_space(record.get("journal", "")) or query_name
         result = fetched.get(norm)
         if not result:
             unmatched.append(journal)
@@ -2604,14 +2693,14 @@ def merge_duplicate_records(group: list[dict[str, Any]]) -> dict[str, Any]:
         source = str(record.get("source") or "")
         if source and source not in sources:
             sources.append(source)
-        for key in ("abstract", "journal", "year", "published", "url"):
+        for key in ("abstract", "journal", "year", "published", "url", "issn_l"):
             if not base.get(key) and record.get(key):
                 base[key] = record[key]
         if not record_doi(base) and record_doi(record):
             base["doi"] = canonical_doi(record.get("doi") or "")
         if not base.get("authors") and record.get("authors"):
             base["authors"] = list(record["authors"])
-        for key in ("issns", "mesh_terms", "article_types"):
+        for key in ("issns", "journal_abbreviations", "mesh_terms", "article_types"):
             _union_list(base, record, key)
     pmid = ""
     for record in ordered:
@@ -3100,6 +3189,27 @@ def inline_code(value: str) -> str:
     return "`" + str(value).replace("`", "'") + "`"
 
 
+def render_problem_decomposition(plan: dict[str, Any]) -> list[str]:
+    decomposition = plan.get("problem_decomposition")
+    if not decomposition:
+        return []
+    lines = ["## Problem decomposition", ""]
+    for concept in decomposition["concepts"]:
+        label = escape_md(concept["label"])
+        role = escape_md(concept["role"])
+        terms = ", ".join(
+            f"{inline_code(term['text'])} ({'MeSH' if term['kind'] == 'mesh' else 'free text'})"
+            for term in concept["terms"]
+        )
+        lines.extend([f"- **{label}** ({role}, {inline_code(concept['id'])})", f"  - {terms}"])
+    degraded = {item["source"] for item in plan.get("source_routing", {}).get("degraded", [])}
+    for source, coverage in plan.get("query_concepts", {}).items():
+        ids = ", ".join(inline_code(match["concept_id"]) for match in coverage)
+        status = " (attempted)" if source in degraded else ""
+        lines.append(f"- Concepts in the {SOURCE_DISPLAY[source]} query{status} — {ids}")
+    return [*lines, ""]
+
+
 def command_render_report(args: argparse.Namespace) -> None:
     """Write the deterministic search record. No synthesis prose."""
     data = load_json(args.ranked_json)
@@ -3138,6 +3248,7 @@ def command_render_report(args: argparse.Namespace) -> None:
         "## Question",
         args.question,
         "",
+        *render_problem_decomposition(plan or {}),
         "## Search",
         f"- Date: {searched}",
         f"- Databases: {', '.join(database_names) if database_names else 'Not recorded'}",
@@ -3355,7 +3466,6 @@ def command_review(args: argparse.Namespace) -> None:
         raise ValueError("journal quality filters require --journal-metrics")
 
     output_dir = Path(args.output)
-    output_dir.mkdir(parents=True, exist_ok=True)
     search_plan_path = output_dir / "search_plan.json"
     ranked_path = output_dir / "ranked_all.json"
     csv_path = output_dir / "ranked_all.csv"
@@ -3365,6 +3475,13 @@ def command_review(args: argparse.Namespace) -> None:
     if args.pubmed_query:
         plan["pubmed_query"] = compact_space(args.pubmed_query)
         plan["screening_notes"].append("PubMed query was supplied explicitly to the review command.")
+    decomposition_path = getattr(args, "decomposition_json", None)
+    if decomposition_path:
+        if not compact_space(args.pubmed_query):
+            raise ValueError("--decomposition-json requires an explicit --pubmed-query")
+        decomposition = load_problem_decomposition(decomposition_path)
+        plan["problem_decomposition"] = decomposition
+        plan["query_concepts"] = {"pubmed": trace_query_concepts("pubmed", plan["pubmed_query"], decomposition)}
     openalex_key = get_openalex_api_key(args)
     use_openalex = bool(openalex_key) and not getattr(args, "no_openalex", False)
     openalex_query = ""
@@ -3372,7 +3489,12 @@ def command_review(args: argparse.Namespace) -> None:
     if use_openalex:
         openalex_query = compact_space(getattr(args, "openalex_query", "") or "")
         if not openalex_query:
-            openalex_query = openalex_query_from_pubmed(plan["pubmed_query"]) or compact_space(args.question)
+            openalex_query = openalex_query_from_pubmed(plan["pubmed_query"])
+        if not openalex_query and not decomposition_path:
+            openalex_query = compact_space(args.question)
+        if decomposition_path:
+            openalex_query = normalize_openalex_query(openalex_query)
+            plan["query_concepts"]["openalex"] = trace_query_concepts("openalex", openalex_query, decomposition)
         year_filter = publication_year_filter(plan["pubmed_query"]) or ""
         plan["openalex_query"] = openalex_query
         plan["openalex_filters"] = {"publication_year": year_filter} if year_filter else {}
@@ -3783,7 +3905,7 @@ def append_merge_and_report_steps(
                 notes=[
                     "Run after merge-rank so ranked records are available for enrichment.",
                     "Resolve the easyscholar API key at execution time from EASYSCHOLAR_SECRET_KEY or local config; plans never contain secrets.",
-                    "Records with a known ISSN are queried by the bundled JCR CSV's official journal name first; others use the title with a trailing ' : ABBREVIATION' suffix stripped.",
+                    "Use the bundled JCR CSV's official journal name when resolved by ISSN, ISSN-L, or exact normalized title or abbreviation. Otherwise use the record's title with a trailing ' : ABBREVIATION' suffix stripped.",
                 ],
             )
         )
@@ -4150,7 +4272,7 @@ def command_pubmed_review_workflow(args: argparse.Namespace) -> None:
                 writes=[ranked_json],
                 notes=[
                     "Resolve the easyscholar API key at execution time from EASYSCHOLAR_SECRET_KEY or local config; plans never contain secrets.",
-                    "Records with a known ISSN are queried by the bundled JCR CSV's official journal name first; others use the title with a trailing ' : ABBREVIATION' suffix stripped.",
+                    "Use the bundled JCR CSV's official journal name when resolved by ISSN, ISSN-L, or exact normalized title or abbreviation. Otherwise use the record's title with a trailing ' : ABBREVIATION' suffix stripped.",
                 ],
             )
         )
@@ -4178,7 +4300,7 @@ def command_pubmed_review_workflow(args: argparse.Namespace) -> None:
         steps.append(
             command_step(
                 "local_journal_quality_filter",
-                "Locally match ranked records to the journal metrics table by ISSN and keep only records satisfying CAS/JCR/IF filters.",
+                "Match ranked records locally by ISSN, ISSN-L, or exact normalized title or abbreviation, then apply CAS/JCR/IF filters.",
                 enrich_argv,
                 reads=[ranked_json, args.journal_metrics],
                 writes=[enriched_json, enriched_csv],
@@ -4393,7 +4515,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the common PubMed-first retrieval, rank, CSV, and report workflow",
     )
     review.add_argument("--question", required=True)
-    review.add_argument("--pubmed-query", help="explicit reviewed PubMed query; otherwise use search_plan.json")
+    review.add_argument("--pubmed-query", help="explicit reviewed PubMed query; otherwise derive a keyword query from --question")
+    review.add_argument("--decomposition-json", help="agent-authored problem decomposition JSON; requires --pubmed-query")
     review.add_argument("--limit", required=True, type=positive_int)
     review.add_argument("--top-n", required=True, type=positive_int)
     review.add_argument("--output", required=True, help="output directory for the four canonical artifacts")
@@ -4671,7 +4794,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     enrich = sub.add_parser(
         "enrich-journal-metrics",
-        help="add journal IF/CAS/JCR metadata to ranked records by ISSN",
+        help="add journal IF/CAS/JCR metadata by ISSN or exact normalized title or abbreviation",
     )
     enrich.add_argument("--ranked-json", required=True)
     enrich.add_argument("--journal-metrics", required=True)
@@ -4682,7 +4805,7 @@ def build_parser() -> argparse.ArgumentParser:
     enrich.add_argument(
         "--filter-to-matches",
         action="store_true",
-        help="keep only records whose ISSN matches the selected journal metrics",
+        help="keep only records whose matched journal satisfies the selected metric filters",
     )
     enrich.add_argument("--output", required=True)
     enrich.add_argument("--csv")
@@ -4708,7 +4831,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     enrich_easyscholar.add_argument(
         "--journal-metrics",
-        help="optional journal metrics CSV (ISSN + official journal name); records with a known ISSN are queried by that official name first, default: the bundled JCR CSV when present",
+        help="journal metrics CSV for official-name lookup by ISSN or exact normalized name (default: bundled JCR CSV)",
     )
     enrich_easyscholar.add_argument(
         "--min-interval",

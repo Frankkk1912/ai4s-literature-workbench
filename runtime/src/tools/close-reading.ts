@@ -145,9 +145,10 @@ export const closeReadingTools: ToolDefinition[] = [
   {
     name: 'close_reading_promote',
     title: 'Submit verified close-reading quotes to a review project',
-    description: 'Submit eligible local unit IDs with a claim and claim type. The project corpus must use the same attachment and content version or the same abstract. Returns accepted, duplicate, and rejected candidates.',
+    description: 'Select eligible unit IDs from review_passages (source close_reading), and submit them with a claim and claim type to the specified project. The corpus must use the same attachment and content version or abstract. Returns accepted, duplicate, and rejected candidates.',
     inputSchema: {
       ...target, slug: reviewSlugSchema, review_library_type: libraryArgs.library_type, review_library_id: libraryArgs.library_id,
+      revision: revisionSchema.optional().describe('Reading revision returned by review_passages. Rejects the selection if the reading has since changed.'),
       units: z.array(promotionSchema).min(1).max(100),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -155,7 +156,7 @@ export const closeReadingTools: ToolDefinition[] = [
       const { directory, library } = findReading(args, ctx);
       const reviewLibraryRef = args.review_library_type === undefined && args.review_library_id === undefined ? library
         : reviewLibrary({ library_type: args.review_library_type, library_id: args.review_library_id }, ctx);
-      const result = await promoteReading(directory, ctx.config.dataDir, reviewLibraryRef, args.slug, args.units);
+      const result = await promoteReading(directory, ctx.config.dataDir, reviewLibraryRef, args.slug, args.units, args.revision);
       return ok(result, `Submitted ${result.results.length} close-reading candidate(s).`);
     },
   },
