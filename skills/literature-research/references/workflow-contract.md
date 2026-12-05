@@ -19,7 +19,7 @@ scientific judgment.
 | n8n node class | literature-research equivalent | Owner |
 |---|---|---|
 | Chat trigger | user request | main agent |
-| LLM PubMed query generator | `plan` / `expand-query` plus agent review | main agent + script |
+| Question-to-query planning | Agent shows decomposition, then `review --decomposition-json` validates and records term-to-query coverage | main agent + script |
 | ESearch / EFetch HTTP nodes | `search-pubmed` | script |
 | OpenAlex works search | `search-openalex` | script |
 | XML parse, article split, ISSN extraction | internal parser in `search-pubmed` outputs | script |
@@ -35,7 +35,9 @@ scientific judgment.
 
 The agent should intervene before:
 
-1. First retrieval, to ensure the biological target and search scope are right.
+1. First retrieval, to show the concepts, terms, and proposed queries for a
+   research question. Give the user a chance to edit them before searching.
+   See [problem decomposition](query-planning.md#problem-decomposition).
 2. Query expansion, to add synonyms, MeSH terms, species, exclusions, and disease
    families in an auditable scaffold.
 3. Local journal-quality filtering, to confirm the journal-quality constraint is

@@ -18,6 +18,10 @@ Use this reference when converting a user request into a search strategy.
   `pubmed_query` with field tags removed.
 - `openalex_filters`: filters actually sent, such as `publication_year` when
   the PubMed query contains a `"YYYY:YYYY"[dp]` limit.
+- `problem_decomposition`: validated agent-authored concepts and terms for a
+  question-style `review` run.
+- `query_concepts`: matched concepts and terms keyed by source for the queries
+  in that run. Each source key refers to its corresponding `*_query` field.
 - `journal_filter`: optional JCR/impact-factor limits and the metrics CSV.
 - `arxiv_query`: compact keyword query suitable for arXiv.
 - `wos_query`: Boolean query the user can paste into Web of Science. The agent
@@ -28,6 +32,75 @@ Use this reference when converting a user request into a search strategy.
 - `expansion_detail`: structured record of what was expanded (synonyms,
   related diseases, exclusions, organism, study types).
 - `expansion_applied_at`: ISO date when expansion was applied.
+
+## Problem Decomposition
+
+The agent writes the JSON before `review`. Choose roles that fit the question,
+such as population, disease, intervention, target, mechanism, outcome, or
+study type. Use one concept per distinct idea and collect its aliases, MeSH
+descriptors, and free-text variants under `terms`. Explain any concepts you
+will check during screening so the user can decide whether to query them.
+
+For the aerobic exercise and blood pressure question, save this as
+`problem_decomposition.json` and supply it with `review --decomposition-json`.
+
+```json
+{
+  "concepts": [
+    {
+      "id": "adults",
+      "role": "population",
+      "label": "Adults",
+      "terms": [{ "kind": "mesh", "text": "Adult" }]
+    },
+    {
+      "id": "condition",
+      "role": "disease",
+      "label": "Hypertension",
+      "terms": [
+        { "kind": "mesh", "text": "Hypertension" },
+        { "kind": "free_text", "text": "high blood pressure" }
+      ]
+    },
+    {
+      "id": "exercise",
+      "role": "intervention",
+      "label": "Aerobic exercise",
+      "terms": [
+        { "kind": "free_text", "text": "aerobic exercise" },
+        { "kind": "free_text", "text": "endurance training" }
+      ]
+    },
+    {
+      "id": "outcome",
+      "role": "outcome",
+      "label": "Reduction in blood pressure",
+      "terms": [{ "kind": "free_text", "text": "blood pressure reduction" }]
+    }
+  ]
+}
+```
+
+Each concept needs a unique `id` starting with a lowercase letter and using
+only lowercase ASCII letters, digits, underscores, or hyphens. `role`, `label`,
+and term `text` are non-empty strings. Both arrays need at least one entry;
+term `kind` is `free_text` or `mesh`. Write term text without query syntax such
+as enclosing quotes or PubMed field tags. Use `--pubmed-query` to supply the
+reviewed Boolean expression, including any needed tags or limits. Optionally
+pass a source-specific `--openalex-query`.
+
+`review` matches whole terms case-insensitively against the final query for
+each enabled PubMed/OpenAlex source, in decomposition order. It ignores field
+tags and Boolean operators outside quotes. The term kind records vocabulary
+intent and matching uses the literal text. Each enabled query must match a
+concept before any retrieval starts. For example, the Quick Start query maps
+to `condition` and `exercise`, leaving age and outcome for screening. An OpenAlex
+query retained after a failed request is marked as attempted in the report
+and recorded under `source_routing.degraded` in the plan. When OpenAlex is
+skipped before retrieval, it has no `query_concepts` entry.
+
+The saved decomposition and matches use the existing search plan and report.
+Keyword plans can omit `--decomposition-json` and use the original workflow.
 
 ## Expansion Rules
 - Preserve the user's exact terms.
@@ -173,7 +246,8 @@ Every LLM expansion is traceable:
   terms contribute to scoring
 
 ## When to Ask Before Searching
-Ask the user only if the ambiguity changes the biological target, such as:
+For research questions, show the decomposition for user review first. Clarify
+ambiguity that changes the target or scope, such as:
 - same abbreviation maps to multiple genes/proteins,
 - disease acronym has multiple meanings,
 - user asks for "best papers" but does not specify review vs original studies,

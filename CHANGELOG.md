@@ -11,6 +11,7 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 ### Added
 
 - Reviews and introductions now start by displaying verified local close-reading quotes. Browse by item or section with `review_passages` (`source: "close_reading"`) and promote selected units into the review project's evidence cards. Abstract-only support stays labeled 仅有摘要.
+- Research question searches now start with a user-reviewable decomposition. `review --decomposition-json` validates concepts and records which terms appear in each PubMed and OpenAlex query in `search_plan.json`, with the decomposition and query coverage displayed in `report.md`.
 
 ### Changed
 
