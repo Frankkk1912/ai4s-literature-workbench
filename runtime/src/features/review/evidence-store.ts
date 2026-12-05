@@ -5,7 +5,7 @@ import { detectReviewLanguage, loadReviewCorpus } from './corpus.js';
 import { loadCorpusPages } from './corpus-text.js';
 import { reviewPageLocation } from './passages.js';
 import { loadReviewProject, readReviewFile, textHash, withReviewWrite, writeReviewFile } from './project.js';
-import { attachmentKeySchema, claimTypeSchema, createdBySchema, evidenceCardSchema, reviewLanguageSchema, type EvidenceCard, type PdfPage } from './schemas.js';
+import { attachmentKeySchema, claimTypeSchema, createdBySchema, evidenceCardSchema, reviewLanguageSchema, type CorpusEntry, type EvidenceCard, type PdfPage } from './schemas.js';
 import { locateQuote, normalizeForMatch } from './text-layer.js';
 
 export const evidenceDraftSchema = z.object({
@@ -62,6 +62,22 @@ interface VerifiedEvidenceSource {
   page?: number;
 }
 
+export function evidenceSourceProblem(entry: CorpusEntry, verifiedSource?: VerifiedEvidenceSource, draftAttachment?: string) {
+  if (entry.text_status === 'no_text') return 'item_has_no_text';
+  const attachment = entry.text_status === 'abstract_only' ? null : entry.attachment_key;
+  if ((verifiedSource && verifiedSource.attachment_key !== attachment) || (draftAttachment && draftAttachment !== attachment)) {
+    return 'attachment_does_not_match_corpus_source';
+  }
+  if (verifiedSource && (verifiedSource.content_sha256 !== entry.content_sha256
+      || verifiedSource.text_source !== (entry.text_status === 'abstract_only' ? 'abstract' : entry.text_source))) {
+    return 'content_does_not_match_corpus_source';
+  }
+}
+
+export function meetsEvidenceQuoteMinimum(normalizedQuote: string) {
+  return Array.from(normalizedQuote).length >= 20 || (normalizedQuote.match(CJK_GLYPH)?.length ?? 0) >= 10;
+}
+
 export async function addReviewEvidence(
   directory: string, drafts: EvidenceDraft[], verifiedSources?: readonly VerifiedEvidenceSource[],
 ) {
@@ -83,24 +99,14 @@ export async function addReviewEvidence(
         results.push(reject('item_not_in_corpus'));
         continue;
       }
-      if (entry.text_status === 'no_text') {
-        results.push(reject('item_has_no_text'));
+      const sourceProblem = evidenceSourceProblem(entry, verifiedSource, draft.attachment_key);
+      if (sourceProblem) {
+        results.push(reject(sourceProblem));
         continue;
       }
       const attachment_key = entry.text_status === 'abstract_only' ? null : entry.attachment_key;
-      if ((verifiedSource && verifiedSource.attachment_key !== attachment_key)
-          || (draft.attachment_key && draft.attachment_key !== attachment_key)) {
-        results.push(reject('attachment_does_not_match_corpus_source'));
-        continue;
-      }
-      if (verifiedSource && (verifiedSource.content_sha256 !== entry.content_sha256
-          || verifiedSource.text_source !== (entry.text_status === 'abstract_only' ? 'abstract' : entry.text_source))) {
-        results.push(reject('content_does_not_match_corpus_source'));
-        continue;
-      }
       const normalizedQuote = normalizeForMatch(draft.quote);
-      const cjkLength = normalizedQuote.match(CJK_GLYPH)?.length ?? 0;
-      if (Array.from(normalizedQuote).length < 20 && cjkLength < 10) {
+      if (!meetsEvidenceQuoteMinimum(normalizedQuote)) {
         results.push(reject('quote_too_short'));
         continue;
       }

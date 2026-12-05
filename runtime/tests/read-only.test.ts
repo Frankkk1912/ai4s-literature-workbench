@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { z } from 'zod';
 import { tools } from '../src/tools/index.js';
 import { listHiddenTools, selectActiveTools } from '../src/server.js';
 
@@ -149,6 +150,15 @@ describe('workbench tool profile', () => {
     expect(names).not.toContain('zotero_apply_close_reading_notes');
     expect(names).toEqual(expect.arrayContaining(closeReadingLocalTools));
     expect(names).toHaveLength(28);
+  });
+
+  it('offers close-reading browsing and local promotion with read-only Zotero access', () => {
+    const active = selectActiveTools({ ...config, readOnly: true });
+    const passages = active.find((tool) => tool.name === 'review_passages')!;
+    expect(passages.annotations?.readOnlyHint).toBe(true);
+    expect(z.object(passages.inputSchema).safeParse({ slug: 'test-review', source: 'close_reading' }).success).toBe(true);
+    const promote = active.find((tool) => tool.name === 'close_reading_promote')!;
+    expect(promote.annotations?.readOnlyHint).toBe(false);
   });
 });
 

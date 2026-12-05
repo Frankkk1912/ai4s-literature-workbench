@@ -1,9 +1,10 @@
 # Outlines, draft verification, and export
 
-Start with a built review project and verified evidence cards. A Zotero PDF
-highlight is a candidate quote. List highlights with `review_passages` and
-`source: "annotations"`, then submit candidates through `review_evidence_add`
-for the verbatim check against the corpus.
+Start with a built review project. Browse `review_passages` with
+`source: "close_reading"`, select verified quotes, and use
+`close_reading_promote` to save them as evidence cards. For other Zotero PDF
+highlights, use `source: "annotations"` and submit candidates through
+`review_evidence_add` for the verbatim corpus check.
 
 ## Outline check
 
@@ -29,7 +30,8 @@ or comes from a single item.
 - `［@EC-ITEMKEY-0001］` for full-width brackets.
 
 Markers in fenced or inline code are ignored. Reserve `[EV:n]` placeholders
-for search-record provenance. Use card citations for full-text evidence.
+for search-record provenance. Use card citations for both full-text and abstract
+evidence. Keep **仅有摘要** visible when a claim relies on abstract support.
 
 ## Verification and export
 

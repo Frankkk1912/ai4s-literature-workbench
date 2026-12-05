@@ -6,16 +6,40 @@ Initialize the project with `review_project_init` and build its corpus with
 See the [evidence-card schema](../skills/literature-writing/references/evidence-card-schema.md)
 for the project, corpus, page-cache, and evidence fields.
 
-## Find and check evidence
+## Start reviews and introductions with close reading
 
-`review_passages` searches the cached corpus. Set `source: "annotations"` to list
-text highlights from the corpus PDFs in Zotero. You can filter by `item_keys`
-or `query` and page through the candidates with `limit` and `offset`.
-Candidates include the parent item key, attachment key, annotation key, quote,
-comment, physical page when available, and Zotero's page label. A candidate
-with `corpus_source: false` is from an attachment whose full text is outside
-the current corpus source. Submit candidates through `review_evidence_add`
-to locate the quote verbatim before citing an evidence card.
+1. Call `review_passages` with the project `slug` and `source: "close_reading"`.
+   The writing skill does this before outlining. The tool displays verified
+   highlights, underlines, and excerpts whose source matches the corpus.
+   Filter with `item_keys`, `section`, or `query`. Page through quotes with
+   `limit` and `offset` and through the 30-item inventory with `item_offset`.
+2. For an item with a synced `AI4S-CloseReading` note and no local reading,
+   call `close_reading_import_notes` with the item key and library. It verifies
+   the note quotes on this machine. Run `review_passages` again for that item.
+3. Call `close_reading_promote` with the project `slug`, candidate `item_key`
+   and `revision`, and `units` containing each selected `unit_id`, `claim`, and
+   `claim_type`. Use the same library as the browse call. Promotion locates
+   the quote in the corpus again and returns the evidence card IDs. If the
+   reading revision changed, refresh the list and review the selection again.
+4. Use `review_evidence_list` to retrieve the saved cards. Cite those cards for
+   substantive claims in the outline and draft. Keep **仅有摘要** visible for
+   abstract-only readings and abstract-tier cards. Comments, sticky notes,
+   `ai_synthesis`, and `AI4S-Summary` are excluded from claim support.
+
+For gaps with a PDF, prepare a close reading or find a quote with the cached
+corpus search. `review_passages` with `source: "annotations"` still lists Zotero
+PDF highlights. Its `corpus_source: false` means the highlight comes from a
+different attachment. Submit other candidate quotes through
+`review_evidence_add` for the verbatim corpus check.
+
+Use the **仅有摘要 · Title/abstract-only fallback** only when the writing scope
+has no close reading and no PDF. Use titles and ranked abstracts for framing.
+For substantive claims, save evidence cards from verified corpus abstract
+quotes. A PDF with no usable text or an unknown attachment status is an
+evidence gap. A saved abstract-only reading remains available to browse and
+promote at the abstract tier.
+
+## Check the outline
 
 Save a JSON outline as `outline.json` and call `review_outline_check` with the
 project slug. A section can have a title and must have a `claims` array.
@@ -112,11 +136,8 @@ The tool is hidden in read-only mode.
    `close_reading_import_notes` with the same item key. The tool checks each
    saved quote against the identified attachment and content hash, or the
    current abstract. Inspect any rejected units before reusing the reading.
-5. With the item in a built review corpus, call `close_reading_promote`
-   with the item key, review `slug`, and `units` containing each selected
-   `unit_id`, `claim`, and `claim_type`. Verified highlights, underlines,
-   and AI excerpts can become evidence cards when their source still
-   matches the project corpus. Claims still require semantic review.
+5. Browse and promote the verified units in the built project as described
+   above, then check the outline and draft against the saved evidence cards.
 
 A reading labeled **仅有摘要** uses the abstract and has no PDF page numbers.
 Its evidence cards have abstract support. Close reading uses existing PDF
@@ -124,6 +145,3 @@ text layers and can save annotations or comments from scanned PDFs. It uses
 Zotero's annotation records, so annotations from external PDF readers become
 visible after Zotero imports them. Zotero 6 and group libraries use the cloud
 API for annotation reads. Cloud reads can omit unsynced annotations.
-
-Writing-skill auto display, `review_passages` integration, and a browsing
-interface for promotion are deferred.

@@ -4,7 +4,7 @@ import { addReviewEvidence, evidenceDraftSchema } from '../review/evidence-store
 import { reviewDirectory, withReviewWrite } from '../review/project.js';
 import { sameLibrary } from './notes.js';
 import { requireReading, saveReading } from './reading.js';
-import { isQuoteKind, unitIdSchema } from './schemas.js';
+import { isQuoteKind, unitIdSchema, type Unit } from './schemas.js';
 
 type EvidenceResult = Awaited<ReturnType<typeof addReviewEvidence>>['results'][number];
 type PromotionResult = { unit_id: string } & EvidenceResult;
@@ -13,23 +13,31 @@ export const promotionSchema = evidenceDraftSchema.pick({ claim: true, claim_typ
   .extend({ unit_id: unitIdSchema });
 type Promotion = z.infer<typeof promotionSchema>;
 
+export function quoteForPromotion(unit: Unit) {
+  const { kind, quote, quote_status, content_sha256, text_source, attachment_key, page, annotation_state } = unit;
+  if (!isQuoteKind(kind) || quote_status !== 'verified' || !quote || !content_sha256 || !text_source
+      || annotation_state === 'removed') return;
+  return { quote, source: { content_sha256, attachment_key, text_source, page } };
+}
+
 export async function promoteReading(
-  directory: string, dataDir: string, library: LibraryRef, slug: string, promotions: Promotion[],
+  directory: string, dataDir: string, library: LibraryRef, slug: string, promotions: Promotion[], revision?: number,
 ) {
   return withReviewWrite(directory, async () => {
     const reading = await requireReading(directory);
+    if (revision !== undefined && reading.revision !== revision) {
+      throw new Error('Close-reading revision changed. Refresh review_passages with source "close_reading" and select units again.');
+    }
     const byId = new Map(reading.units.map((unit) => [unit.unit_id, unit]));
     const eligible = promotions.flatMap(({ unit_id, ...draft }, index) => {
       const unit = byId.get(unit_id);
-      if (!unit || !isQuoteKind(unit.kind) || unit.quote_status !== 'verified' || !unit.quote
-          || !unit.content_sha256 || !unit.text_source || unit.annotation_state === 'removed') return [];
+      if (!unit) return [];
+      const candidate = quoteForPromotion(unit);
+      if (!candidate) return [];
       return [{
-        index, unit,
+        index, unit, source: candidate.source,
         draft: {
-          ...draft, item_key: reading.item_key, quote: unit.quote, attachment_key: unit.attachment_key ?? undefined,
-        },
-        source: {
-          content_sha256: unit.content_sha256, attachment_key: unit.attachment_key, text_source: unit.text_source, page: unit.page,
+          ...draft, item_key: reading.item_key, quote: candidate.quote, attachment_key: candidate.source.attachment_key ?? undefined,
         },
       }];
     });
