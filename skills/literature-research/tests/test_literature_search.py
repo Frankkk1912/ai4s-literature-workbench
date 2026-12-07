@@ -2633,7 +2633,8 @@ class TestRecommendPriority(unittest.TestCase):
             self.assertTrue(sidecar_path.exists())
             sidecar = ls.load_json(sidecar_path)
             self.assertEqual(sidecar["artifact_type"], "literature-priority-recommendations")
-            self.assertEqual(sidecar["scope"], Path(output_dir).name)
+            # Scope is slugified (underscores → hyphens), matching project_scope_slug().
+            self.assertEqual(sidecar["scope"], ls.project_scope_slug(Path(output_dir).name))
             self.assertIn("doi:10.1000/core", sidecar["recommendations"])
             self.assertEqual(sidecar["recommendations"]["doi:10.1000/core"]["priority"], 3)
             report = Path(output_dir, "report.md").read_text(encoding="utf-8")

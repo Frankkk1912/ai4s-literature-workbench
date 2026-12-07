@@ -211900,7 +211900,9 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
   const sources = await loadDraftSources(directory);
   const draft_sha256 = textHash(draft);
   const priorReport = await loadSemanticReport(path).catch((error2) => {
-    if (error2 instanceof SyntaxError) return { skeleton: [] };
+    if (error2 instanceof SyntaxError) {
+      return { draft_sha256: void 0, skeleton: [] };
+    }
     throw error2;
   });
   const previous = priorReport.draft_sha256 === draft_sha256 ? new Map(priorReport.skeleton.map((entry) => [entry.id, entry])) : /* @__PURE__ */ new Map();
@@ -213181,9 +213183,10 @@ async function applyArtifactNote(ctx, library, args) {
     tags: [{ tag: plan.tag }],
     collections: [plan.collection_key]
   }]);
-  const note = created?.[0];
-  const note_key = note?.key ?? note?.data?.key;
-  if (!note_key) throw new Error("Zotero writeItems returned no note key.");
+  if (created.failed.length || !created.successful[0]?.key) {
+    throw new Error(`Artifact note creation failed: ${JSON.stringify(created.failed)}`);
+  }
+  const note = created.successful[0];
   return {
     dry_run: false,
     status: "created",
@@ -213191,8 +213194,8 @@ async function applyArtifactNote(ctx, library, args) {
     collection_key: plan.collection_key,
     tag: plan.tag,
     title: plan.title,
-    note_key,
-    zotero_version: note?.version ?? note?.data?.version ?? null
+    note_key: note.key,
+    zotero_version: note.version ?? created.newLibraryVersion ?? null
   };
 }
 

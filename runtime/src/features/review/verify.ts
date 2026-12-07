@@ -152,7 +152,9 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
   const sources = await loadDraftSources(directory);
   const draft_sha256 = textHash(draft);
   const priorReport = await loadSemanticReport(path).catch((error: unknown) => {
-    if (error instanceof SyntaxError) return { skeleton: [] as SemanticVerdict[] };
+    if (error instanceof SyntaxError) {
+      return { draft_sha256: undefined as string | undefined, skeleton: [] as SemanticVerdict[] };
+    }
     throw error;
   });
   const previous = priorReport.draft_sha256 === draft_sha256

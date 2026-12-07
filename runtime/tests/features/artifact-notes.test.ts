@@ -10,7 +10,12 @@ afterEach(async () => { await rm(dataDir, { recursive: true, force: true }); });
 
 describe('zotero artifact notes (#23)', () => {
   it('dry-runs a preview with plan_hash and writes nothing until apply', async () => {
-    const writeItems = vi.fn(async () => [{ key: 'NOTEKEY1', version: 9 }]);
+    const writeItems = vi.fn(async () => ({
+      successful: [{ index: 0, key: 'NOTEKEY1', version: 9 }],
+      unchanged: [],
+      failed: [],
+      newLibraryVersion: 9,
+    }));
     const ctx = { config: { dataDir }, web: { canWrite: true, writeItems } } as any;
     const library = { type: 'user' as const, id: 1 };
     const args = {
