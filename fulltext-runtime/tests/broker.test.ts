@@ -196,7 +196,7 @@ describe('institutional HTTP routing', () => {
     const oa = await institutionalHarness(fixturePdf);
     const first = await oa.broker.submit(request());
     const status = await waitFor(oa.broker, first.jobId, 'failed');
-    expect(status.records[0]).toMatchObject({ error_code: 'NO_OPEN_ACCESS_COPY' });
+    expect(status.records[0]).toMatchObject({ error_code: 'NO_MATCHING_PROVIDER' });
     expect(oa.fetchImpl.mock.calls.map(([url]) => url.hostname)).toEqual(['www.ebi.ac.uk']);
 
     const missing = await institutionalHarness(fixturePdf, { configured: false });

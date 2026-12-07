@@ -17,7 +17,7 @@ function arxivIdFromDoi(doi: string): string | null {
   return match ? normalizeArxivId(match[1] ?? '') : null;
 }
 
-/** repository_id forms: "arxiv:2401.12345", "biorxiv:10.1101/...", "medrxiv:10.1101/...". */
+/** repository_id forms: "arxiv:2401.12345", "biorxiv:10.1101/...", "medrxiv:10.64898/...". */
 function arxivIdFromRepository(repositoryId: string): string | null {
   const match = /^arxiv:\s*(.+)$/i.exec(repositoryId.trim());
   return match ? normalizeArxivId(match[1] ?? '') : null;
@@ -40,8 +40,11 @@ function pmcBucketHttpsUrl(value: unknown, versionPrefix: string): string | null
 
 type RxivServer = 'biorxiv' | 'medrxiv';
 
-/** bioRxiv/medRxiv DOIs are always 10.1101/<digits-dots-dashes>; the strict charset keeps the URL interpolation safe. */
-const RXIV_DOI = /^10\.1101\/[a-z0-9._-]+$/i;
+/**
+ * bioRxiv/medRxiv DOIs historically used 10.1101/... and now also issue 10.64898/...
+ * The strict charset keeps the URL interpolation safe.
+ */
+const RXIV_DOI = /^10\.(?:1101|64898)\/[a-z0-9._-]+$/i;
 
 function rxivServerFromRepository(repositoryId: string): { server: RxivServer; doi: string } | null {
   const match = /^(biorxiv|medrxiv):\s*(.+)$/i.exec(repositoryId.trim());
@@ -118,7 +121,9 @@ export class OaAdapter implements FulltextAdapter {
     }
     const arxivId = (record.arxivId ? normalizeArxivId(record.arxivId) : null) ?? arxivIdFromRepository(record.repositoryId ?? '');
     if (arxivId) candidates.push(this.arxivCandidate(arxivId));
-    if (record.doi) candidates.push(...await this.rxivCandidates(record).catch(() => []));
+    if (record.doi || record.repositoryId) {
+      candidates.push(...await this.rxivCandidates(record).catch(() => []));
+    }
     for (const url of record.candidateUrls) {
       candidates.push({
         provider: 'candidate-oa-url', url, accessMode: 'open_access_http',
@@ -213,8 +218,9 @@ export class OaAdapter implements FulltextAdapter {
   /**
    * bioRxiv/medRxiv preprint PDFs. A repository_id with an explicit server
    * prefix builds the documented `content/<doi>v1.full.pdf` URL directly; a
-   * bare 10.1101 DOI asks the public api.biorxiv.org details endpoint which
-   * server hosts it (and its latest version) before building the same URL.
+   * bare 10.1101 / 10.64898 DOI asks the public api.biorxiv.org details
+   * endpoint which server hosts it (and its latest version) before building
+   * the same URL.
    */
   private async rxivCandidates(record: FetchRecord): Promise<Candidate[]> {
     const explicit = record.repositoryId ? rxivServerFromRepository(record.repositoryId) : null;

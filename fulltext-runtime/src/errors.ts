@@ -3,6 +3,7 @@ import type { ErrorCode } from './domain.js';
 const MESSAGES: Record<ErrorCode, string> = {
   NO_STABLE_IDENTIFIER: 'Provide a stable identifier for the selected record.',
   NO_OPEN_ACCESS_COPY: 'No legal open-access copy was found.',
+  NO_MATCHING_PROVIDER: 'No fulltext provider matched this identifier, so no open-access candidate URL was attempted.',
   INSTITUTION_ACCESS_UNAVAILABLE: 'Institutional HTTP retrieval is unavailable for this record. Check the resolver configuration and required identifiers.',
   AUTH_REQUIRED: 'The institutional route requires sign-in.',
   CAPTCHA_OR_CHALLENGE: 'The institutional route returned an interactive challenge.',

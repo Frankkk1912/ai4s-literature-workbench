@@ -145,6 +145,33 @@ describe('OaAdapter.resolveCandidates', () => {
     ]);
   });
 
+  it('recognizes the newer bioRxiv 10.64898 DOI prefix and repository_id form', async () => {
+    const byRepository = await harness({}).adapter.resolveCandidates(record({
+      doi: undefined, repositoryId: 'biorxiv:10.64898/2026.02.04.703804',
+    }));
+    expect(byRepository).toEqual([{
+      provider: 'biorxiv-medrxiv',
+      url: 'https://www.biorxiv.org/content/10.64898/2026.02.04.703804v1.full.pdf',
+      accessMode: 'open_access_http', documentVersion: 'preprint', fileRole: 'main_article',
+    }]);
+
+    const h = harness({
+      'api.biorxiv.org': () => json({
+        messages: [{ status: 'ok' }],
+        collection: [{ doi: '10.64898/2026.02.04.703804', version: '1' }],
+      }),
+    });
+    const byDoi = await h.adapter.resolveCandidates(record({ doi: '10.64898/2026.02.04.703804' }));
+    expect(byDoi).toEqual([{
+      provider: 'biorxiv-medrxiv',
+      url: 'https://www.biorxiv.org/content/10.64898/2026.02.04.703804v1.full.pdf',
+      accessMode: 'open_access_http', documentVersion: 'preprint', fileRole: 'main_article',
+    }]);
+    expect(h.requests.map((entry) => entry.url).filter((url) => url.includes('api.biorxiv.org'))).toEqual([
+      'https://api.biorxiv.org/details/biorxiv/10.64898/2026.02.04.703804',
+    ]);
+  });
+
   it('keeps caller-supplied candidate URLs after the discovered sources and deduplicates', async () => {
     const h = harness({});
     const candidates = await h.adapter.resolveCandidates(record({
