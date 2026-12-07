@@ -110,6 +110,19 @@ describe('project sync', () => {
       applied: false, skipped_reason: 'no-enrichment-input',
     });
   });
+  it('writes default Priority 1 without a recommendations sidecar and reports the skip (#7)', async () => {
+    const files = await fixture([record]);
+    const web = new FakeWeb();
+    const result = await syncLiteratureProject(context(files.dir, web), { type: 'user', id: 1 }, {
+      projectSlug: 'default-priority', collectionName: 'Default Priority', searchDate: '2026-07-17',
+      reportPath: files.reportPath, evidencePath: files.evidencePath,
+    });
+    expect(result).toMatchObject({
+      status: 'complete', priority_applied: false, priority_skipped_reason: 'no-priority-recommendations-path',
+    });
+    expect(dataOf(web.items.find((item) => dataOf(item).itemType === 'journalArticle')).tags)
+      .toContainEqual({ tag: 'AI4S:Priority:1' });
+  });
 
   it('creates once, reuses on rerun, and updates the same report Note', async () => {
     const files = await fixture([record]); const priorityPath = join(files.dir, 'priority_recommendations.json');

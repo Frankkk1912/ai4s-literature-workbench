@@ -248,6 +248,8 @@ export interface ProjectSyncResult {
     updated: number; missing: number; preprintsSkipped: number; displayYear: number; status: string;
     applied: boolean; skipped_reason: string | null;
   };
+  priority_applied: boolean;
+  priority_skipped_reason: string | null;
   createReview?: {
     collection_name: string; collection_key: string | null; collection_exists: boolean;
     new_items: number; previously_synced: number; evidence_ids: string[];
@@ -302,13 +304,15 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
 
   let priorityMetadata: ImportPlan['priority'] | undefined;
   const priorityLevels = new Map<string, { level: 1 | 2 | 3; reasons: string[] }>();
+  // Default Priority 1 for every selected item even when no sidecar is supplied,
+  // so sync never silently leaves AI4S:Priority:* tags blank (#7).
+  for (const id of selectedIds) priorityLevels.set(id, { level: 1, reasons: [] });
   if (input.priorityRecommendationsPath) {
     const bytes = await readFile(input.priorityRecommendationsPath);
     const value = JSON.parse(bytes.toString('utf8'));
     if (value?.schema_version !== '1.0' || value?.artifact_type !== 'literature-priority-recommendations') throw new Error('Unsupported priority recommendations artifact');
     if (value.scope !== input.projectSlug || value.default_for_selected !== 1) throw new Error('Priority recommendations do not match the project scope/default');
     if (!['metadata', 'abstract', 'mixed', 'full-text'].includes(value.review_depth)) throw new Error('Invalid priority review_depth');
-    for (const id of selectedIds) priorityLevels.set(id, { level: 1, reasons: [] });
     const aliases = new Map<string, Set<string>>();
     for (const [id, record] of byId) for (const alias of evidenceAliases(id, record)) {
       if (!aliases.has(alias)) aliases.set(alias, new Set());
@@ -327,6 +331,10 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
     }
     priorityMetadata = { source_sha256: sha256(bytes), scope: input.projectSlug, review_depth: value.review_depth, default_for_selected: 1 };
   }
+  const priority = {
+    priority_applied: Boolean(priorityMetadata),
+    priority_skipped_reason: priorityMetadata ? null : 'no-priority-recommendations-path',
+  };
 
   const statePath = projectStatePath(ctx.config.dataDir, lib, input.projectSlug);
   const state = await readProjectState(statePath);
@@ -357,7 +365,7 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
       if (note && sha256(String(dataOf(note).note ?? '')) !== state.report_note_sha256) risks.push('report-note-manually-modified');
     } else if (notes.length === 1 && sha256(String(dataOf(notes[0]).note ?? '')) !== reportHash) risks.push('unbound-existing-report-note');
   }
-  if (risks.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks, metrics };
+  if (risks.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks, metrics, ...priority };
 
   // A recurring project should not accumulate one search-date tag per run on
   // every previously selected paper. The date remains in the report, plan
@@ -387,10 +395,10 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
     collection_name: collectionName, collection_key: collectionKey ?? null, collection_exists: Boolean(collectionKey),
     new_items: createCount, previously_synced: previousCreateIds.length, evidence_ids: previousCreateIds,
   };
-  if (previousCreateIds.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: ['previously-synced-would-create', ...compactEvidenceRisks(classified.risks)], createReview, metrics };
-  if (classified.risks.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: compactEvidenceRisks(classified.risks), metrics };
+  if (previousCreateIds.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: ['previously-synced-would-create', ...compactEvidenceRisks(classified.risks)], createReview, metrics, ...priority };
+  if (classified.risks.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: compactEvidenceRisks(classified.risks), metrics, ...priority };
   const reviewId = sha256(JSON.stringify({ project: input.projectSlug, library: lib, collection: collectionName, collectionKey, createIds, reportHash, evidenceHash, priorityHash: priorityMetadata?.source_sha256 ?? null, selectedIds }));
-  if (createCount > LARGE_CREATE_THRESHOLD && input.confirmReviewId !== reviewId) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: [`large-create-batch:${createCount}`], createReview, reviewId, metrics };
+  if (createCount > LARGE_CREATE_THRESHOLD && input.confirmReviewId !== reviewId) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: [`large-create-batch:${createCount}`], createReview, reviewId, metrics, ...priority };
 
   const plan: ImportPlan = {
     schema_version: '1.0', plan_type: 'zotero-import', created_at: new Date().toISOString(), plan_hash: '',
@@ -402,10 +410,10 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
   };
   plan.plan_hash = canonicalPlanHash(plan);
   const dryRun = await dryRunImportPlan(ctx, plan, lib);
-  if (dryRun.status !== 'ready' || dryRun.blockingIssues.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: compactEvidenceRisks(dryRun.blockingIssues), metrics };
+  if (dryRun.status !== 'ready' || dryRun.blockingIssues.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks: compactEvidenceRisks(dryRun.blockingIssues), metrics, ...priority };
   const applied = await applyImportPlan(ctx, plan, lib, projectReceiptPath(ctx.config.dataDir, lib, input.projectSlug, plan.plan_hash));
   collectionKey = applied.collectionKey ?? collectionKey;
-  if (!collectionKey || applied.status !== 'complete') return { status: 'blocked', collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, report: 'pending', risks: applied.blockingIssues, metrics };
+  if (!collectionKey || applied.status !== 'complete') return { status: 'blocked', collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, report: 'pending', risks: applied.blockingIssues, metrics, ...priority };
 
   let note: any = null;
   if (state) note = await ctx.web.getItem(lib, state.report_note_key);
@@ -444,5 +452,5 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
     synced_evidence_ids: [...new Set([...(state?.synced_evidence_ids ?? []), ...Object.keys(syncedItems), ...selectedIds])].sort(), synced_items: syncedItems, updated_at: new Date().toISOString(),
   };
   await writeProjectState(statePath, nextState);
-  return { status: 'complete', collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, unchanged: applied.summary.unchanged ?? 0, report, risks: [], metrics };
+  return { status: 'complete', collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, unchanged: applied.summary.unchanged ?? 0, report, risks: [], metrics, ...priority };
 }
