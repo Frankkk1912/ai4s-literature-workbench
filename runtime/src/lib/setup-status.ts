@@ -179,10 +179,10 @@ export function evaluateSetup(facts: SetupFacts, wanted: readonly CapabilityId[]
   }
 
   const canRead = facts.zotero.localApi || facts.zotero.cloudOk;
-  const findPdfNote = text(
-    '本地 API 探测失败不会禁用「查找可用 PDF」：该功能仍可通过 Zotero 插件任务通道工作。',
-    'A local API probe miss does not disable Find Available PDF; that path still works through the Zotero add-on jobs channel.',
-  );
+  const findPdfNote = {
+    zh: '本地 API 探测失败不会禁用「查找可用 PDF」：该功能仍可通过 Zotero 插件任务通道工作。',
+    en: 'A local API probe miss does not disable Find Available PDF; that path still works through the Zotero add-on jobs channel.',
+  };
   const readDetail = canRead
     ? text('已连接。', 'Connected.')
     : facts.zotero.localState === 'forbidden'
@@ -192,12 +192,12 @@ export function evaluateSetup(facts: SetupFacts, wanted: readonly CapabilityId[]
       )
     : facts.zotero.localState === 'error'
     ? text(
-        `本地 API 端口有响应，但探测请求失败（非“未监听”）。${findPdfNote} 也可以改用 Zotero 密钥。`,
-        `Something is listening on the local API port, but the probe request failed (not a closed port). ${findPdfNote} A Zotero key also works.`,
+        `本地 API 端口有响应，但探测请求失败（非“未监听”）。${findPdfNote.zh} 也可以改用 Zotero 密钥。`,
+        `Something is listening on the local API port, but the probe request failed (not a closed port). ${findPdfNote.en} A Zotero key also works.`,
       )
     : text(
-        `请先打开这台电脑上的 Zotero，并在 设置 → 高级 里勾选“允许这台电脑上的其他应用与 Zotero 通信”（读取文献库不需要密钥）；也可以改用 Zotero 密钥。${findPdfNote}`,
-        `Open Zotero on this computer and tick “Allow other applications on this computer to communicate with Zotero” in Settings → Advanced (reading your library needs no key); a Zotero key also works. ${findPdfNote}`,
+        `请先打开这台电脑上的 Zotero，并在 设置 → 高级 里勾选“允许这台电脑上的其他应用与 Zotero 通信”（读取文献库不需要密钥）；也可以改用 Zotero 密钥。${findPdfNote.zh}`,
+        `Open Zotero on this computer and tick “Allow other applications on this computer to communicate with Zotero” in Settings → Advanced (reading your library needs no key); a Zotero key also works. ${findPdfNote.en}`,
       );
   items.push({
     id: 'zotero_read',
