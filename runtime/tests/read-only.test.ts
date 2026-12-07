@@ -64,7 +64,7 @@ const closeReadingLocalTools = [
 describe('workbench tool profile', () => {
   const config = { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } } as any;
 
-  it('exposes 43 workbench tools, including the three setup tools', () => {
+  it('exposes 44 workbench tools, including the three setup tools', () => {
     expect(selectActiveTools(config).map((tool) => tool.name)).toEqual([
       'setup_status',
       'open_setup',
@@ -101,6 +101,7 @@ describe('workbench tool profile', () => {
       'review_verify_draft',
       'review_export',
       'zotero_apply_review_notes',
+      'zotero_apply_artifact_note',
       ...closeReadingLocalTools.slice(0, 5),
       'zotero_apply_close_reading_notes',
       ...closeReadingLocalTools.slice(5),
