@@ -120,6 +120,16 @@ describe('quote and cloud locations', () => {
     });
   });
 
+  it('matches quotes truncated at a PDF end-of-line hyphen (#12)', () => {
+    const pages = [{
+      page: 1, page_label: '1', text: 'Biotin switch assays. Cardiomyocytes were harvested in Lysis Buf-\nfer.\n',
+      paragraphs: [{ index: 1, char_start: 0, char_end: 72 }],
+    }];
+    expect(locateQuote(pages, 'Lysis Buf-', { allowShortText: true })).toMatchObject({ found: true });
+    expect(locateQuote(pages, 'Lysis Buf-\nfer', { allowShortText: true })).toMatchObject({ found: true });
+    expect(locateQuote(pages, 'their left ventricu-', { allowShortText: true })).toMatchObject({ found: false });
+  });
+
   it('maps cloud offsets after changing breaks, whitespace and hyphenation', () => {
     const { pages } = extracted.get(name)!;
     const cloud = pages.map((page) => page.text.replace('interfero-\nmetry', 'interferometry')

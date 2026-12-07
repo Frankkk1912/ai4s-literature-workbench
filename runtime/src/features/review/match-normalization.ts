@@ -8,10 +8,17 @@ const CJK_INLINE_SPACE = new RegExp(CJK_SPACE.replaceAll(String.raw`\s`, String.
 
 const HYPHENATED_BREAK = String.raw`(?<=\p{Script=Latin})[-‐‑\u00ad][^\S\r\n]*(?:\r\n?|\n)[^\S\r\n]*(?=\p{Script=Latin})`;
 const BREAK_OR_CJK_SPACE = new RegExp(`${HYPHENATED_BREAK}|${CJK_SPACE}`, 'gu');
+/** Soft end-of-line hyphen left on a pasted quote fragment (e.g. "Lysis Buf-"). */
+const TRAILING_SOFT_HYPHEN = /(?<=\p{Script=Latin})[-‐‑\u00ad]\s*$/u;
 const SINGLE_QUOTES = /[‘’‚‛′‵]/gu;
 const DOUBLE_QUOTES = /[“”„‟″‶]/gu;
 const FORMATTING = /[‐‑‒–—―−]|\s+/gu;
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** Join Latin hyphen + line break so both sides of locateQuote see the same form. */
+export function dehyphenateLineBreaks(text: string): string {
+  return text.replace(new RegExp(HYPHENATED_BREAK, 'gu'), '');
+}
 
 function replacement(value: string): string {
   return /^\s/.test(value) ? ' ' : '-';
@@ -36,6 +43,11 @@ export function removeInlineCjkSpaces(text: string): string {
 
 export function normalizeForMatch(text: string): string {
   return unifyQuotes(text).normalize('NFKC').replace(BREAK_OR_CJK_SPACE, '').replace(FORMATTING, replacement).trim();
+}
+
+/** Normalize for match, then drop a trailing soft hyphen from a truncated PDF fragment. */
+export function normalizeQuoteNeedle(text: string): string {
+  return normalizeForMatch(text).replace(TRAILING_SOFT_HYPHEN, '');
 }
 
 function normalizeUnicodeWithOffsets(text: string): NormalizedText {
