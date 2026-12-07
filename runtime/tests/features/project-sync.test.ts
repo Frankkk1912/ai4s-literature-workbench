@@ -292,11 +292,43 @@ describe('project sync', () => {
     expect(web.patchedKeys).toEqual([web.items[0].key]); expect(web.items[0].data.collections).toEqual(['OTHER001', first.collectionKey]);
     web.patchedKeys = []; await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input); expect(web.patchedKeys).toEqual([]);
   });
-  it('stops when the managed report was edited in Zotero', async () => {
+  it('warns and skips the report note when it was edited in Zotero, without blocking item sync (#21)', async () => {
     const files = await fixture([record]); const web = new FakeWeb(); const ctx = context(files.dir, web);
     const input = { projectSlug: 'manual-edit', collectionName: 'Manual Edit', searchDate: '2026-07-17', reportPath: files.reportPath, evidencePath: files.evidencePath };
-    await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input); const note = web.items.find((item) => dataOf(item).itemType === 'note'); note.data.note = '<p>Manual change</p>';
-    const result = await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input); expect(result.status).toBe('needs_review'); expect(result.risks).toContain('report-note-manually-modified');
+    await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input);
+    const note = web.items.find((item) => dataOf(item).itemType === 'note');
+    note.data.note = '<p>Manual change</p>';
+    await writeFile(files.reportPath, '# Literature Report\n\nUpdated again.\n', 'utf8');
+    const result = await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input);
+    expect(result.status).toBe('complete');
+    expect(result.risks).toContain('report-note-manually-modified');
+    expect(result.report).toBe('unchanged');
+    expect(note.data.note).toBe('<p>Manual change</p>');
+  });
+  it('overwrites a drifted report note when confirm_report_overwrite is set (#21)', async () => {
+    const files = await fixture([record]); const web = new FakeWeb(); const ctx = context(files.dir, web);
+    const input = { projectSlug: 'overwrite-note', collectionName: 'Overwrite', searchDate: '2026-07-17', reportPath: files.reportPath, evidencePath: files.evidencePath };
+    await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input);
+    const note = web.items.find((item) => dataOf(item).itemType === 'note');
+    note.data.note = '<p>Manual change</p>';
+    await writeFile(files.reportPath, '# Literature Report\n\nForced overwrite.\n', 'utf8');
+    const result = await syncLiteratureProject(ctx, { type: 'user', id: 1 }, { ...input, confirmReportOverwrite: true });
+    expect(result).toMatchObject({ status: 'complete', report: 'updated' });
+    expect(result.risks).toContain('report-note-manually-modified');
+    expect(String(note.data.note)).toContain('Forced overwrite');
+  });
+  it('treats whitespace/entity-equivalent report HTML as unchanged (#21)', async () => {
+    const files = await fixture([record]); const web = new FakeWeb(); const ctx = context(files.dir, web);
+    const input = { projectSlug: 'html-normalize', collectionName: 'Normalize', searchDate: '2026-07-17', reportPath: files.reportPath, evidencePath: files.evidencePath };
+    await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input);
+    const note = web.items.find((item) => dataOf(item).itemType === 'note');
+    const original = String(note.data.note);
+    note.data.note = original.replace(/><p>/, '>  <p>').replace(/<\/p>/, '</p>\n');
+    await writeFile(files.reportPath, '# Literature Report\n\nSecond edit.\n', 'utf8');
+    const result = await syncLiteratureProject(ctx, { type: 'user', id: 1 }, input);
+    expect(result.status).toBe('complete');
+    expect(result.risks).not.toContain('report-note-manually-modified');
+    expect(result.report).toBe('updated');
   });
   it('requires one review token above fifty creates', async () => {
     const records = Array.from({ length: 51 }, (_, index) => ({ ...record, id: String(index), doi: `10.1000/batch.${index}`, pmid: String(90000000 + index), title: `Study ${index}` }));

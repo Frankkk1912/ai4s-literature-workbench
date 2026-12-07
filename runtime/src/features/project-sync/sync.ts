@@ -240,6 +240,24 @@ export interface ProjectSyncInput {
   selectionPath?: string;
   priorityRecommendationsPath?: string;
   confirmReviewId?: string;
+  /** Overwrite a managed report note even when its HTML no longer matches the stored hash. */
+  confirmReportOverwrite?: boolean;
+}
+
+/** Collapse Zotero note HTML drift (entities / whitespace) before hashing. */
+export function normalizeNoteHtml(html: string): string {
+  return html
+    .replace(/\r\n/g, '\n')
+    .replace(/&nbsp;/gi, '\u00a0')
+    .replace(/&#160;/g, '\u00a0')
+    .replace(/[ \t\f\v]+/g, ' ')
+    .replace(/\n+/g, '\n')
+    .replace(/>\s+</g, '><')
+    .trim();
+}
+
+function noteContentHash(html: string): string {
+  return sha256(normalizeNoteHtml(html));
 }
 export interface ProjectSyncResult {
   status: 'complete' | 'needs_review' | 'blocked'; collectionName: string; collectionKey?: string;
@@ -355,6 +373,9 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
   else if (nameMatches.length === 1) collectionKey = keyOf(nameMatches[0]);
 
   const projectTag = `project:${input.projectSlug}`;
+  // Note drift must not block bibliographic item sync (#21): warn and skip the
+  // note unless confirm_report_overwrite is set.
+  let reportNoteManuallyModified = false;
   if (collectionKey) {
     const notes = (await notesInCollection(ctx, lib, collectionKey)).filter((item) => ownedNote(item, projectTag));
     if (notes.length > 1) risks.push('multiple-owned-report-notes');
@@ -362,8 +383,16 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
       let note: any;
       try { note = await ctx.web.getItem(lib, state.report_note_key); } catch { risks.push('bound-report-note-missing'); }
       if (note && (notes.length !== 1 || keyOf(note) !== keyOf(notes[0]))) risks.push('bound-report-note-mismatch');
-      if (note && sha256(String(dataOf(note).note ?? '')) !== state.report_note_sha256) risks.push('report-note-manually-modified');
-    } else if (notes.length === 1 && sha256(String(dataOf(notes[0]).note ?? '')) !== reportHash) risks.push('unbound-existing-report-note');
+      if (note) {
+        const html = String(dataOf(note).note ?? '');
+        // Accept either the normalized hash (current) or a legacy raw hash.
+        if (noteContentHash(html) !== state.report_note_sha256 && sha256(html) !== state.report_note_sha256) {
+          reportNoteManuallyModified = true;
+        }
+      }
+    } else if (notes.length === 1 && noteContentHash(String(dataOf(notes[0]).note ?? '')) !== reportHash) {
+      risks.push('unbound-existing-report-note');
+    }
   }
   if (risks.length) return { status: 'needs_review', collectionName, collectionKey, created: 0, reused: 0, report: 'pending', risks, metrics, ...priority };
 
@@ -424,14 +453,19 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
   let report: ProjectSyncResult['report'] = 'unchanged';
   let noteKey = keyOf(note);
   let noteVersion = versionOf(note);
+  const skipNoteUpdate = reportNoteManuallyModified && !input.confirmReportOverwrite;
+  const warnings: string[] = [];
+  if (reportNoteManuallyModified) warnings.push('report-note-manually-modified');
   if (!note) {
     const written = await ctx.web.writeItems(lib, [{ itemType: 'note', note: reportHtml, tags: [{ tag: REPORT_TAG }, { tag: projectTag }], collections: [collectionKey] }]);
     if (written.failed.length || !written.successful[0]?.key) throw new Error(`Report Note creation failed: ${JSON.stringify(written.failed)}`);
     noteKey = written.successful[0].key; noteVersion = written.successful[0].version ?? null; report = 'created';
-  } else if (!state || state.report_sha256 !== reportHash) {
+  } else if (!skipNoteUpdate && (!state || state.report_sha256 !== reportHash || input.confirmReportOverwrite)) {
     if (noteVersion === null) throw new Error('Report Note has no Zotero version');
     noteVersion = await ctx.web.patchItem(lib, noteKey, { note: reportHtml }, noteVersion); report = 'updated';
   }
+  // Always re-fetch after write so report_note_sha256 matches Zotero's stored HTML,
+  // not the write-response echo (#21).
   const savedNote = await ctx.web.getItem(lib, noteKey);
   noteVersion = versionOf(savedNote);
   const receipt = validateImportReceipt(JSON.parse(await readFile(applied.receiptPath!, 'utf8')));
@@ -445,12 +479,21 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
     const level = canManage && action.priority_recommendation ? action.priority_recommendation.level : previous ? Number(previous.slice(-1)) as 1 | 2 | 3 : undefined;
     syncedItems[result.evidence_id] = { item_key: result.zotero_key, version: result.zotero_version, ...(level ? { managed_priority: level } : {}) };
   }
+  const noteHtml = String(dataOf(savedNote).note ?? '');
   const nextState: ProjectSyncState = {
     schema_version: '1.1', project_slug: input.projectSlug, library: lib, collection_name: collectionName, collection_key: collectionKey,
-    report_note_key: noteKey, report_note_version: noteVersion, report_sha256: reportHash,
-    report_note_sha256: sha256(String(dataOf(savedNote).note ?? '')), evidence_sha256: evidenceHash,
+    report_note_key: noteKey, report_note_version: noteVersion,
+    // report_sha256 tracks the local rendered markdown; report_note_sha256 tracks
+    // the re-fetched Zotero note HTML (normalized) so the two are never confused.
+    report_sha256: reportHash,
+    report_note_sha256: skipNoteUpdate ? (state?.report_note_sha256 ?? noteContentHash(noteHtml)) : noteContentHash(noteHtml),
+    evidence_sha256: evidenceHash,
     synced_evidence_ids: [...new Set([...(state?.synced_evidence_ids ?? []), ...Object.keys(syncedItems), ...selectedIds])].sort(), synced_items: syncedItems, updated_at: new Date().toISOString(),
   };
   await writeProjectState(statePath, nextState);
-  return { status: 'complete', collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, unchanged: applied.summary.unchanged ?? 0, report, risks: [], metrics, ...priority };
+  return {
+    status: 'complete', collectionName, collectionKey,
+    created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, unchanged: applied.summary.unchanged ?? 0,
+    report, risks: warnings, metrics, ...priority,
+  };
 }
