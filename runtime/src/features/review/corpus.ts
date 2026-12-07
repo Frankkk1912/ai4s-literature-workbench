@@ -120,7 +120,12 @@ async function tryPdf(
   try {
     bytes = await read();
   } catch (error) {
-    if ((error as Error)?.message === 'unsafe_local_path' || hasFileError(error, 'ELOOP')) {
+    const linked = error as { code?: string; message?: string };
+    if (linked?.code === 'linked_file_absolute_foreign_path'
+      || linked?.code === 'linked_file_outside_base_dir'
+      || linked?.code === 'linked_file_missing') {
+      entry.notes.push(linked.code, linked.message ?? linked.code);
+    } else if (linked?.message === 'unsafe_local_path' || linked?.code === 'unsafe_local_path' || hasFileError(error, 'ELOOP')) {
       entry.notes.push('unsafe_local_path');
     } else if ((error as Error)?.message === 'local_file_too_large') {
       entry.notes.push('pdf_too_large');
@@ -195,8 +200,14 @@ async function acquireText(
     try {
       localText = field(await readLocalTextCache(local, pdf.key));
     } catch (error) {
-      if ((error as Error)?.message === 'unsafe_local_path') entry.notes.push('unsafe_local_path');
-      else if (!hasFileError(error, 'ENOENT')) entry.notes.push('local_ft_cache_read_failed');
+      const linked = error as { code?: string; message?: string };
+      if (linked?.code === 'linked_file_absolute_foreign_path'
+        || linked?.code === 'linked_file_outside_base_dir'
+        || linked?.code === 'linked_file_missing') {
+        entry.notes.push(linked.code, linked.message ?? linked.code);
+      } else if (linked?.message === 'unsafe_local_path' || linked?.code === 'unsafe_local_path') {
+        entry.notes.push('unsafe_local_path');
+      } else if (!hasFileError(error, 'ENOENT')) entry.notes.push('local_ft_cache_read_failed');
     }
     if (localText) {
       entry.text_source = 'local_ft_cache';
