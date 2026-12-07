@@ -31,20 +31,24 @@ answer. `literature-manager` imports this file as the Zotero Note.
 - Selected: 30
 
 ## Selected papers
-| Rank | Title | Journal | Year | PMID | DOI | Priority |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Title | Journal | 2024 | 12345678 | 10.1000/example | 1 |
+| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Title | Journal | 2024 | 12345678 | 10.1000/example | 3 |  |
 
 ## Limitations
-Capped search, abstract-level.
+Capped at 50 records per database; 30 selected after ranking
 ```
 
 The Problem decomposition section appears for runs with a saved decomposition.
 
-The limitations line is fixed. Priority is 1 unless
-`priority_recommendations.json` promotes the stable evidence ID to 2 or 3.
-After writing that sidecar, re-run `render-report` before project sync so the
-Note matches the tags.
+Databases list providers that actually ran, and name skipped ones with a
+reason (for example `PubMed (OpenAlex skipped: no API key)`). Limitations
+come from the real run (caps, skips, filters) or `待补` when none apply.
+The Priority column appears only when `priority_recommendations.json`
+promotes at least one paper to 2 or 3; otherwise it is omitted so a column
+of all-1 defaults is never mistaken for a reviewed judgment. After writing
+that sidecar, re-run `render-report` before project sync so the Note matches
+the tags.
 
 Web of Science, when used, appears because the user supplied an official
 CSV/TSV export. The record does not claim the agent searched the campus site.

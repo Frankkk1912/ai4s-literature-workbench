@@ -2,7 +2,7 @@
 // onboarding-core.mjs. The .mjs file is the only runtime source; this file only
 // describes its shape for the TypeScript build.
 
-export type ProviderName = "zotero" | "pubmed" | "easyscholar";
+export type ProviderName = "zotero" | "pubmed" | "easyscholar" | "openalex";
 
 export interface OnboardingPaths {
   zoteroEnv: string;
@@ -63,6 +63,10 @@ export declare function verifyPubmedKey(
   fetchImpl?: typeof fetch,
 ): Promise<Record<string, unknown>>;
 export declare function verifyEasyScholarKey(
+  key: string,
+  fetchImpl?: typeof fetch,
+): Promise<Record<string, unknown>>;
+export declare function verifyOpenAlexKey(
   key: string,
   fetchImpl?: typeof fetch,
 ): Promise<Record<string, unknown>>;

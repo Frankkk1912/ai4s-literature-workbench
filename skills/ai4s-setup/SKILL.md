@@ -160,9 +160,10 @@ Two more things `setup_status` and `zotero_whoami` tell you:
 At the end of every setup, mention the key page and offer the Zotero add-on
 (Step 6). On the report's Key page line, list only keys that `setup_status`
 reports as not configured: use `diagnostics.zotero_key_present`,
-`diagnostics.pubmed_key_present` and `diagnostics.easyscholar_key_present`.
+`diagnostics.pubmed_key_present`, `diagnostics.openalex_key_present` and
+`diagnostics.easyscholar_key_present`.
 Read these flags without showing diagnostics or key values. A local Zotero
-save option or pending restart does not mean a key is missing. If all three
+save option or pending restart does not mean a key is missing. If all four
 are set, say: "All keys are set; ask for the key page any time to change one."
 This counts as mentioning key onboarding; do not ask to configure those keys
 again. If status is unavailable, do not guess. Never press for a key or skip
@@ -173,12 +174,15 @@ One key at a time. For each key the user wants:
 
 1. Say in one plain sentence what it unlocks and that search works without it.
    Zotero: saving papers into their library. PubMed: faster, steadier PubMed
-   search. EasyScholar: journal ratings in reports. Before asking for a Zotero
-   key, check the Zotero line in `setup_status`: reading their library needs no
-   key, only Zotero open with "Allow other applications on this computer to
-   communicate with Zotero" ticked (Settings, Advanced), and with Zotero 10 or
-   later saving needs no key either: Zotero asks once in its own window and
-   they choose Always Allow.
+   search. OpenAlex: multi-database search beyond PubMed (without it, search is
+   PubMed-only). EasyScholar: journal ratings in reports. Before asking for a
+   Zotero key, check the Zotero line in `setup_status`: reading their library
+   needs no key, only Zotero open with "Allow other applications on this
+   computer to communicate with Zotero" ticked (Settings, Advanced), and with
+   Zotero 10 or later saving needs no key either: Zotero asks once in its own
+   window and they choose Always Allow. When the user asks for multi-database
+   search, pass `wanted: ["openalex_key"]` to `setup_status` so OpenAlex moves
+   under Needs you.
 2. Call `open_setup` with `keys` set to just that key and the user's `language`.
 3. Tell the user a page has opened, to paste the key there, and that you cannot
    see it. If `opened` is false, give them `url` and `fallback_code` to type into

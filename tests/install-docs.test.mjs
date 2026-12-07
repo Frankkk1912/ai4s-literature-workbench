@@ -58,7 +58,7 @@ test("INSTALL.md and install-manifest.json describe the setup tools and the laun
 	assert.equal(manifest.first_run.skill, "ai4s-setup");
 	assert.equal(manifest.first_run.status_tool, "setup_status");
 	assert.equal(manifest.keys.tool, "open_setup");
-	assert.deepEqual(manifest.keys.available_keys, ["zotero", "pubmed", "easyscholar"]);
+	assert.deepEqual(manifest.keys.available_keys, ["zotero", "pubmed", "easyscholar", "openalex"]);
 	assert.doesNotMatch(install, /not available yet|is planned/i, "INSTALL.md still says key setup is missing");
 	assert.doesNotMatch(JSON.stringify(manifest.get_files.release_archive), /not in the archive, so the skills skip/);
 });
@@ -223,7 +223,7 @@ test("key onboarding lists only missing keys and mentions how to change configur
 	const allSet = "All keys are set; ask for the key page any time to change one.";
 	for (const text of [install, skill("ai4s-setup"), manifest.first_run.finish]) {
 		assert.ok(text.includes(allSet), "all-set onboarding reminder missing");
-		for (const flag of ["zotero_key_present", "pubmed_key_present", "easyscholar_key_present"]) {
+		for (const flag of ["zotero_key_present", "pubmed_key_present", "openalex_key_present", "easyscholar_key_present"]) {
 			assert.ok(text.includes(flag), `missing setup_status presence flag: ${flag}`);
 		}
 		assert.match(text, /only missing keys|only keys.*not configured/);

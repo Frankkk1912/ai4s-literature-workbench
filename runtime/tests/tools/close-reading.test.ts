@@ -231,7 +231,7 @@ describe('close-reading annotations and prepared revisions', () => {
     };
     const attempts = await Promise.allSettled([mock.submit(revision, input), mock.submit(revision, input)]);
     expect(attempts.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
-    await expect(mock.submit(revision, input)).rejects.toThrow(/revision conflict/i);
+    await expect(mock.submit(revision, input)).rejects.toThrow(/Prepare a new revision and resubmit all units/i);
     const { reading } = await mock.call('close_reading_get') as { reading: Reading };
     const get = (key: string) => reading.units.find(({ annotation_key }) => annotation_key === key);
     expect(get('AMBGUOUS')).toMatchObject({ quote_status: 'ambiguous', ambiguous_location: true, page_source: 'annotation' });
@@ -246,6 +246,28 @@ describe('close-reading annotations and prepared revisions', () => {
     expect(get('NOTFOUND')?.candidates).toHaveLength(3);
     expect(reading.sections.results).toHaveLength(2);
     expect(reading.units.find(({ kind }) => kind === 'ai_synthesis')).toMatchObject({ support_status: 'located' });
+  });
+
+  it('replace mode and re-prepare drop prior AI units instead of appending orphans (#11)', async () => {
+    const mock = await fixtureReading();
+    const first = await mock.submit((await mock.prepare()).revision, {
+      units: [
+        { kind: 'ai_excerpt', ref: 'one', quote, attachment_key },
+        { kind: 'ai_excerpt', ref: 'two', quote: methodQuote, attachment_key },
+      ],
+    });
+    expect(first.units.filter((unit) => unit.source === 'ai_close_reading')).toHaveLength(2);
+    await expect(mock.submit(first.revision, { units: [{ kind: 'ai_excerpt', ref: 'again', quote, attachment_key }] }))
+      .rejects.toThrow(/resubmit all units/i);
+    const prepared = await mock.prepare();
+    const afterPrepare = (await mock.call('close_reading_get')).reading as Reading;
+    expect(afterPrepare.units.filter((unit) => unit.source === 'ai_close_reading')).toHaveLength(0);
+    const replaced = await mock.submit(prepared.revision, {
+      mode: 'replace',
+      units: [{ kind: 'ai_excerpt', ref: 'fresh', quote, attachment_key }],
+    });
+    expect(replaced.units.filter((unit) => unit.source === 'ai_close_reading')).toHaveLength(1);
+    expect(replaced.units.find((unit) => unit.source === 'ai_close_reading')).toMatchObject({ quote });
   });
 
   it('distinguishes unreadable PDFs, oversized files and parser failures', async () => {

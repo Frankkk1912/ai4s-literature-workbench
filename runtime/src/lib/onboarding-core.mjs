@@ -83,6 +83,12 @@ export const PROVIDERS = {
 		apply_url: "https://www.easyscholar.cc/",
 		purpose: "optional journal rank and metric enrichment",
 	},
+	openalex: {
+		label: "OpenAlex",
+		apply_url: "https://openalex.org/settings/api",
+		purpose:
+			"multi-database literature search beyond PubMed (free authenticated pool)",
+	},
 };
 
 export function onboardingPaths(
@@ -288,6 +294,13 @@ export function redactedStatus(
 		"EASYSCHOLAR_SECRET_KEY",
 		env,
 	);
+	const openalex = academicKeyConfigured(
+		paths.academicConfig,
+		academicLegacy,
+		"openalex_api_key",
+		"OPENALEX_API_KEY",
+		env,
+	);
 	const hosts = [
 		hostEvidence(
 			"claude_code",
@@ -336,6 +349,7 @@ export function redactedStatus(
 			},
 			pubmed: { ...pubmed, optional: true },
 			easyscholar: { ...easyscholar, optional: true },
+			openalex: { ...openalex, optional: true },
 		},
 		application_links: Object.fromEntries(
 			Object.entries(PROVIDERS).map(([name, provider]) => [
@@ -476,6 +490,23 @@ export async function verifyEasyScholarKey(key, fetchImpl = fetch) {
 	);
 	if (data.code !== 200 || !data.data || typeof data.data !== "object") {
 		throw new Error("EasyScholar rejected the credential.");
+	}
+	return { valid: true };
+}
+
+export async function verifyOpenAlexKey(key, fetchImpl = fetch) {
+	const params = new URLSearchParams({
+		"per-page": "1",
+		api_key: key,
+	});
+	const data = await fetchJson(
+		`https://api.openalex.org/works?${params}`,
+		{ headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+		"OpenAlex",
+		fetchImpl,
+	);
+	if (!data.meta || !Array.isArray(data.results)) {
+		throw new Error("OpenAlex returned an unexpected key-validation response.");
 	}
 	return { valid: true };
 }

@@ -18,7 +18,7 @@ export const SETUP_SESSION_TTL_MS = 30 * 60_000;
 const FINISH_GRACE_MS = 1500;
 
 export interface SetupSessionOptions {
-  /** Keys to offer, in order. Empty or omitted means all three. */
+  /** Keys to offer, in order. Empty or omitted means all four. */
   keys?: ProviderName[];
   uiLanguage?: 'zh' | 'en';
   pairingTtlMs?: number;
@@ -48,7 +48,7 @@ export interface SetupSession {
   close: () => void;
 }
 
-const ALL_KEYS: ProviderName[] = ['zotero', 'pubmed', 'easyscholar'];
+const ALL_KEYS: ProviderName[] = ['zotero', 'pubmed', 'easyscholar', 'openalex'];
 
 let active: { close: () => void } | undefined;
 

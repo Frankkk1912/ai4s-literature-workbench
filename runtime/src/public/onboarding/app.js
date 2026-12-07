@@ -41,11 +41,12 @@ export function codeFromHash(hash) {
   return '';
 }
 
-const PROVIDER_ORDER = ['zotero', 'pubmed', 'easyscholar'];
+const PROVIDER_ORDER = ['zotero', 'pubmed', 'easyscholar', 'openalex'];
 const PROVIDER_NAMES = {
   zotero: 'Zotero',
   pubmed: 'PubMed',
   easyscholar: 'EasyScholar',
+  openalex: 'OpenAlex',
 };
 const XPI_RELEASES_HREF = 'https://github.com/Frankkk1912/ai4s-literature-workbench/releases';
 // Always the newest add-on: every release carries it under this fixed name.
@@ -116,6 +117,22 @@ const providers = {
       );
     },
     applyUrl: 'https://www.easyscholar.cc/',
+  },
+  openalex: {
+    label: 'OpenAlex',
+    get purpose() {
+      return t(
+        '让检索同时覆盖 OpenAlex；不填时检索只用 PubMed。',
+        'Lets search also cover OpenAlex. Without it, search is PubMed-only.',
+      );
+    },
+    get how() {
+      return t(
+        '打开 OpenAlex，注册或登录后在设置里创建免费 API 密钥，再粘贴到下面。',
+        'Open OpenAlex, sign in, create a free API key in settings, then paste it below.',
+      );
+    },
+    applyUrl: 'https://openalex.org/settings/api',
   },
 };
 

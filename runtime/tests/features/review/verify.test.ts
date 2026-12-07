@@ -85,6 +85,17 @@ describe('review draft verification', () => {
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('ignores PMID/DOI digits, residue IDs, section refs, and superscripts for number_mismatch (#15)', async () => {
+    const draft = [
+      'Cys-483 and Ser12 in p38 and GPX4 were unchanged [@EC-ITEMC-0001].',
+      '见第 6.2 节与 Figure 3 for Trx-1 [@EC-ITEMC-0001].',
+      'The titer reached 10⁵ copies [@EC-ITEMC-0001].',
+      'PMID 36480290 and doi:10.1089/ars.2021.0072 support the claim [@EC-ITEMC-0001].',
+    ].join('\n\n');
+    const report = await verifyReviewDraft(directory, draft);
+    expect(report.summary.by_code?.number_mismatch ?? 0).toBe(0);
+  });
+
   it('does not treat soft-wrapped Chinese lines as uncited sentence boundaries (#20)', async () => {
     const wrapped = [
       '另一个舱室复现了校准结果',

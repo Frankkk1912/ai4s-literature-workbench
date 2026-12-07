@@ -137,7 +137,7 @@ NCBI_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 ARXIV_BASE = "https://export.arxiv.org/api/query"
 OPENALEX_BASE = "https://api.openalex.org/works"
 OPENALEX_PAGE_SIZE = 100
-LIMITATIONS_LINE = "Capped search, abstract-level."
+LIMITATIONS_PENDING = "待补"
 SOURCE_DISPLAY = {
     "pubmed": "PubMed",
     "openalex": "OpenAlex",
@@ -3210,18 +3210,71 @@ def render_problem_decomposition(plan: dict[str, Any]) -> list[str]:
     return [*lines, ""]
 
 
+def format_databases_line(plan: dict[str, Any] | None, sources: list[dict[str, Any]]) -> str:
+    """Databases that actually ran, with skipped sources called out explicitly."""
+    succeeded = list(plan.get("sources_succeeded") or []) if plan else []
+    failed = list(plan.get("sources_failed") or []) if plan else []
+    if succeeded or failed:
+        labels = [SOURCE_DISPLAY.get(str(src), str(src)) for src in succeeded]
+        skipped = []
+        for item in failed:
+            if not isinstance(item, dict):
+                continue
+            src = str(item.get("source") or "unknown")
+            reason = str(item.get("reason") or "skipped")
+            skipped.append(f"{SOURCE_DISPLAY.get(src, src)} skipped: {reason}")
+        if labels and skipped:
+            return f"{', '.join(labels)} ({'; '.join(skipped)})"
+        if labels:
+            return ", ".join(labels)
+        return f"None ({'; '.join(skipped)})" if skipped else "Not recorded"
+    names: list[str] = []
+    for item in sources:
+        label = SOURCE_DISPLAY.get(str(item.get("source") or ""), str(item.get("source") or "unknown"))
+        if label not in names:
+            names.append(label)
+    return ", ".join(names) if names else "Not recorded"
+
+
+def format_limitations_line(plan: dict[str, Any] | None) -> str:
+    """Real run constraints only; no fixed boilerplate."""
+    bits: list[str] = []
+    if plan:
+        limits = plan.get("limits") if isinstance(plan.get("limits"), dict) else {}
+        per_source = limits.get("per_source_retrieval")
+        if per_source:
+            bits.append(f"Capped at {per_source} records per database")
+        selected = limits.get("ranked_top_n")
+        if selected:
+            bits.append(f"{selected} selected after ranking")
+        for item in plan.get("sources_failed") or []:
+            if not isinstance(item, dict):
+                continue
+            src = str(item.get("source") or "unknown")
+            reason = str(item.get("reason") or "skipped")
+            bits.append(f"{SOURCE_DISPLAY.get(src, src)} skipped: {reason}")
+        filters = format_search_filters(plan)
+        if filters and filters != "none":
+            bits.append(f"Filters: {filters}")
+    return "; ".join(bits) if bits else LIMITATIONS_PENDING
+
+
 def command_render_report(args: argparse.Namespace) -> None:
     """Write the deterministic search record. No synthesis prose."""
     data = load_json(args.ranked_json)
     records = data.get("records", [])[: args.top_n]
     plan = data.get("query_plan") if isinstance(data.get("query_plan"), dict) else None
+    sibling_plan = Path(args.ranked_json).parent / "search_plan.json"
+    if sibling_plan.exists():
+        try:
+            loaded = load_json(sibling_plan)
+            if isinstance(loaded, dict):
+                # Prefer the on-disk search plan (queries, source status, limits).
+                plan = {**(plan or {}), **loaded}
+        except Exception as exc:
+            print(f"WARNING: could not read {sibling_plan}: {exc}", file=sys.stderr)
     searched = data.get("created_at") or (plan or {}).get("created_at") or current_date()
     sources = data.get("sources") or []
-    database_names: list[str] = []
-    for item in sources:
-        label = SOURCE_DISPLAY.get(str(item.get("source") or ""), str(item.get("source") or "unknown"))
-        if label not in database_names:
-            database_names.append(label)
     pubmed_query = str(plan.get("pubmed_query") or "") if plan else ""
     openalex_query = str(plan.get("openalex_query") or "") if plan else ""
     for item in sources:
@@ -3242,6 +3295,30 @@ def command_render_report(args: argparse.Namespace) -> None:
         if sibling.exists():
             priority_path = sibling
     levels = load_priority_levels(priority_path, data.get("records", []))
+    # Empty recommendations mean every paper would show Priority 1 — omit the column
+    # rather than implying a reviewed priority judgment.
+    show_priority = bool(levels)
+    header = (
+        "| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |"
+        if show_priority
+        else "| Rank | Title | Journal | Year | PMID | DOI | Identity |"
+    )
+    divider = (
+        "| --- | --- | --- | --- | --- | --- | --- | --- |"
+        if show_priority
+        else "| --- | --- | --- | --- | --- | --- | --- |"
+    )
+    databases_line = format_databases_line(plan, sources if isinstance(sources, list) else [])
+    openalex_failed = any(
+        isinstance(item, dict) and item.get("source") == "openalex"
+        for item in (plan.get("sources_failed") or [] if plan else [])
+    )
+    if openalex_query:
+        openalex_query_line = f"- OpenAlex query: {inline_code(openalex_query)}"
+    elif openalex_failed:
+        openalex_query_line = "- OpenAlex query: not used"
+    else:
+        openalex_query_line = "- OpenAlex query: not used"
     lines = [
         "# Literature search record",
         "",
@@ -3251,9 +3328,9 @@ def command_render_report(args: argparse.Namespace) -> None:
         *render_problem_decomposition(plan or {}),
         "## Search",
         f"- Date: {searched}",
-        f"- Databases: {', '.join(database_names) if database_names else 'Not recorded'}",
+        f"- Databases: {databases_line}",
         f"- PubMed query: {inline_code(pubmed_query)}" if pubmed_query else "- PubMed query: not recorded",
-        f"- OpenAlex query: {inline_code(openalex_query)}" if openalex_query else "- OpenAlex query: not used",
+        openalex_query_line,
         f"- Limits: {limits_text}",
         f"- Filters: {format_search_filters(plan)}",
         "",
@@ -3268,6 +3345,14 @@ def command_render_report(args: argparse.Namespace) -> None:
             lines.append(f"- {label}: {retrieved_text} retrieved")
         else:
             lines.append(f"- {label}: {hits} hits, {retrieved_text} retrieved")
+    for item in (plan.get("sources_failed") or [] if plan else []):
+        if not isinstance(item, dict):
+            continue
+        src = str(item.get("source") or "")
+        if any(str(entry.get("source") or "") == src for entry in sources):
+            continue
+        label = SOURCE_DISPLAY.get(src, src or "unknown")
+        lines.append(f"- {label}: skipped ({item.get('reason') or 'unknown'})")
     lines.extend(
         [
             f"- Combined before deduplication: {data.get('input_count', 'NA')}",
@@ -3306,13 +3391,7 @@ def command_render_report(args: argparse.Namespace) -> None:
                 "",
             ]
         )
-    lines.extend(
-        [
-            "## Selected papers",
-            "| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
-        ]
-    )
+    lines.extend(["## Selected papers", header, divider])
     for record in records:
         row = [
             str(record.get("rank", "")),
@@ -3321,11 +3400,12 @@ def command_render_report(args: argparse.Namespace) -> None:
             str(record.get("year") or ""),
             record_pmid(record),
             escape_md(canonical_doi(record.get("doi") or "")),
-            str(priority_level(record, levels)),
-            str((record.get("identity") or {}).get("status") or ""),
         ]
+        if show_priority:
+            row.append(str(priority_level(record, levels)))
+        row.append(str((record.get("identity") or {}).get("status") or ""))
         lines.append("| " + " | ".join(row) + " |")
-    lines.extend(["", "## Limitations", LIMITATIONS_LINE, ""])
+    lines.extend(["", "## Limitations", format_limitations_line(plan), ""])
     Path(args.output).write_text("\n".join(lines), encoding="utf-8")
     print(f"Success! Search record written to: {args.output}")
 
@@ -3483,7 +3563,13 @@ def command_review(args: argparse.Namespace) -> None:
         plan["problem_decomposition"] = decomposition
         plan["query_concepts"] = {"pubmed": trace_query_concepts("pubmed", plan["pubmed_query"], decomposition)}
     openalex_key = get_openalex_api_key(args)
-    use_openalex = bool(openalex_key) and not getattr(args, "no_openalex", False)
+    skip_openalex = bool(getattr(args, "no_openalex", False))
+    use_openalex = bool(openalex_key) and not skip_openalex
+    openalex_skip_reason = None
+    if skip_openalex:
+        openalex_skip_reason = "skipped by --no-openalex"
+    elif not openalex_key:
+        openalex_skip_reason = "no API key"
     openalex_query = ""
     year_filter = ""
     if use_openalex:
@@ -3503,10 +3589,18 @@ def command_review(args: argparse.Namespace) -> None:
         plan["openalex_query"] = ""
         plan["openalex_filters"] = {}
         plan["openalex_api_key"] = False
-        if not getattr(args, "no_openalex", False) and not openalex_key:
+        if openalex_skip_reason == "no API key":
             plan["screening_notes"].append(
                 "OpenAlex was skipped because OPENALEX_API_KEY is not configured; this review is PubMed-only."
             )
+    # OpenAlex is always part of the default multi-db attempt unless --no-openalex.
+    sources_attempted = ["pubmed"]
+    if not skip_openalex:
+        sources_attempted.append("openalex")
+    if args.arxiv:
+        sources_attempted.append("arxiv")
+    if args.wos_export:
+        sources_attempted.append("web-of-science-official-export")
     enabled_sources = ["pubmed"]
     if use_openalex:
         enabled_sources.append("openalex")
@@ -3514,6 +3608,10 @@ def command_review(args: argparse.Namespace) -> None:
         enabled_sources.append("arxiv")
     if args.wos_export:
         enabled_sources.append("web-of-science-official-export")
+    sources_succeeded: list[str] = []
+    sources_failed: list[dict[str, str]] = []
+    if openalex_skip_reason and not skip_openalex:
+        sources_failed.append({"source": "openalex", "reason": openalex_skip_reason})
     plan["workflow"] = "default-retrieval-review" if use_openalex else "common-pubmed-first-review"
     plan["source_routing"] = {
         "enabled": enabled_sources,
@@ -3522,6 +3620,9 @@ def command_review(args: argparse.Namespace) -> None:
         "arxiv_conditional": bool(args.arxiv),
         "web_of_science_export_conditional": bool(args.wos_export),
     }
+    plan["sources_attempted"] = list(sources_attempted)
+    plan["sources_succeeded"] = list(sources_succeeded)
+    plan["sources_failed"] = list(sources_failed)
     plan["limits"] = {"per_source_retrieval": args.limit, "ranked_top_n": args.top_n}
     plan["conditional_enrichment"] = {
         "citation_provider": args.citation_provider,
@@ -3557,6 +3658,7 @@ def command_review(args: argparse.Namespace) -> None:
             )
         )
         source_files.append(str(pubmed_path))
+        sources_succeeded.append("pubmed")
 
         if use_openalex:
             openalex_path = temporary_dir / "openalex.json"
@@ -3571,6 +3673,7 @@ def command_review(args: argparse.Namespace) -> None:
                     )
                 )
                 source_files.append(str(openalex_path))
+                sources_succeeded.append("openalex")
             except (RateLimitError, RuntimeError, OSError, ValueError) as exc:
                 # OpenAlex is a supplementary source: a rate limit or outage must
                 # not throw away the PubMed results that already came back.
@@ -3583,6 +3686,9 @@ def command_review(args: argparse.Namespace) -> None:
                 plan["source_routing"]["enabled"] = [s for s in plan["source_routing"]["enabled"] if s != "openalex"]
                 plan["source_routing"]["degraded"] = [{"source": "openalex", "reason": kind, "detail": str(exc)[:300]}]
                 plan.setdefault("screening_notes", []).append(warning)
+                sources_failed.append({"source": "openalex", "reason": kind})
+                plan["sources_failed"] = list(sources_failed)
+                plan["sources_succeeded"] = list(sources_succeeded)
                 write_json(search_plan_path, plan)
 
         if args.arxiv:
@@ -3595,6 +3701,7 @@ def command_review(args: argparse.Namespace) -> None:
                 )
             )
             source_files.append(str(arxiv_path))
+            sources_succeeded.append("arxiv")
 
         if args.wos_export:
             wos_path = temporary_dir / "wos.json"
@@ -3607,6 +3714,12 @@ def command_review(args: argparse.Namespace) -> None:
                 )
             )
             source_files.append(str(wos_path))
+            sources_succeeded.append("web-of-science-official-export")
+
+        plan["sources_attempted"] = list(sources_attempted)
+        plan["sources_succeeded"] = list(sources_succeeded)
+        plan["sources_failed"] = list(sources_failed)
+        write_json(search_plan_path, plan)
 
         command_merge_rank(
             argparse.Namespace(
@@ -3731,6 +3844,19 @@ def command_review(args: argparse.Namespace) -> None:
             top_n=args.top_n,
             output=str(report_path),
         )
+    )
+    final_plan = load_json(search_plan_path)
+    attempted = final_plan.get("sources_attempted") or sources_attempted
+    succeeded = final_plan.get("sources_succeeded") or sources_succeeded
+    failed = final_plan.get("sources_failed") or sources_failed
+    failed_text = ", ".join(
+        f"{item.get('source')} ({item.get('reason')})" for item in failed
+    ) or "none"
+    print(
+        f"Sources: attempted={','.join(attempted)}; "
+        f"succeeded={','.join(succeeded) or 'none'}; "
+        f"failed={failed_text}",
+        file=sys.stderr,
     )
     print(f"Success! Review outputs written to: {output_dir}")
 

@@ -1,4 +1,10 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import type { RateLimitedFetcher } from '../../api/http.js';
+import {
+  defaultAcademicResearchConfigFile,
+  legacyAcademicResearchConfigFiles,
+} from '../../lib/env-files.js';
 
 export interface ScholarWork {
   title?: string;
@@ -12,6 +18,34 @@ export interface ScholarWork {
 }
 
 const BASE = 'https://api.openalex.org';
+
+/**
+ * Resolve OPENALEX_API_KEY from the environment or the workbench
+ * academic-research.json (`openalex_api_key`), matching onboarding storage.
+ */
+export function resolveOpenAlexApiKey(
+  env: NodeJS.ProcessEnv = process.env,
+  platform = process.platform,
+  home = homedir(),
+): string | null {
+  const envValue = env.OPENALEX_API_KEY?.trim();
+  if (envValue) return envValue;
+  const candidates = [
+    env.AI4S_ACADEMIC_CONFIG_FILE?.trim() || defaultAcademicResearchConfigFile(env, platform, home),
+    ...legacyAcademicResearchConfigFiles(env, platform, home),
+  ];
+  for (const candidate of candidates) {
+    if (!candidate || !existsSync(candidate)) continue;
+    try {
+      const config = JSON.parse(readFileSync(candidate, 'utf8')) as Record<string, unknown>;
+      const value = String(config.openalex_api_key ?? '').trim();
+      if (value) return value;
+    } catch {
+      // Unreadable or invalid JSON: fall through.
+    }
+  }
+  return null;
+}
 
 function stripDoi(doi: string): string {
   return doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').trim();

@@ -113,6 +113,12 @@ function fixtureStatus(overrides = {}) {
         optional: true,
         masked_key: null,
       },
+      openalex: {
+        configured: false,
+        source: "none",
+        optional: true,
+        masked_key: null,
+      },
     },
     build_artifacts: {
       runtime: {
@@ -481,6 +487,7 @@ test("wizard stays visible until every provider is configured", () => {
           zotero: { configured: true, source: "environment", optional: true },
           pubmed: { configured: true, source: "private_config", optional: true },
           easyscholar: { configured: true, source: "private_config", optional: true },
+          openalex: { configured: true, source: "private_config", optional: true },
         },
       }),
     ),

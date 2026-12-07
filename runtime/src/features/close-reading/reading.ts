@@ -25,6 +25,8 @@ export const draftUnitSchema = z.discriminatedUnion('kind', [
 export const submissionSchema = z.object({
   question: nonBlank.optional(), lang: reviewLanguageSchema.optional(),
   units: z.array(draftUnitSchema).max(200).optional(), sections: sectionsSchema.partial().optional(),
+  /** replace drops prior AI units for this item; append (default) keeps them. */
+  mode: z.enum(['append', 'replace']).optional(),
 });
 type Submission = z.infer<typeof submissionSchema>;
 
@@ -72,6 +74,18 @@ export async function prepareReading(directory: string, ctx: ToolContext, librar
     const prepared = await acquireSources(directory, ctx, library, itemKey, revision, options, previous);
     mergePreparedSnapshot(prepared, reading, previous);
     await writeReviewFile(join(directory, 'prepared.json'), JSON.stringify(preparedSchema.parse(prepared)) + '\n');
+    // Drop prior AI units that are not tied to a live annotation so a re-prepare
+    // + resubmit path cannot silently accumulate orphans (#11).
+    if (reading?.units?.some((unit) => unit.source !== 'user_annotation' && !unit.annotation_key)) {
+      const kept = reading.units.filter((unit) => unit.source === 'user_annotation' || Boolean(unit.annotation_key));
+      const keptIds = new Set(kept.map((unit) => unit.unit_id));
+      reading.units = kept;
+      for (const section of sectionNames) {
+        reading.sections[section] = reading.sections[section].filter((id) => keptIds.has(id));
+      }
+      reading.updated_at = new Date().toISOString();
+      await saveReading(directory, reading);
+    }
     const { abstract, annotations_snapshot, ...summary } = prepared;
     return {
       ...summary, abstract_sha256: prepared.text_status === 'abstract_only' ? abstract?.content_sha256 : undefined,
@@ -213,9 +227,16 @@ export function updateSupport(unit: Unit, byId: Map<string, Unit>, status: Readi
   };
 }
 
-export async function assembleReading(directory: string, prepared: Prepared, previous?: Reading) {
+export async function assembleReading(
+  directory: string,
+  prepared: Prepared,
+  previous?: Reading,
+  options: { replaceAiUnits?: boolean } = {},
+) {
   const verify = verifier(directory, prepared);
-  const oldUnits = previous?.units ?? [];
+  const oldUnits = (previous?.units ?? []).filter((unit) =>
+    options.replaceAiUnits ? unit.source === 'user_annotation' || Boolean(unit.annotation_key) : true,
+  );
   let sequence = previous?.unit_sequence ?? 0;
   const newId = () => {
     if (++sequence > 9_999) throw new Error('Close-reading unit ID limit reached.');
@@ -277,13 +298,17 @@ export async function submitReading(directory: string, revision: number, draft: 
     const prepared = await requirePreparation(directory, revision);
     const previous = await loadReading(directory);
     if (previous && previous.revision >= revision) {
-      throw new Error('Close-reading revision conflict. Prepare a new revision before submitting.');
+      throw new Error(
+        'Close-reading revision conflict. Prepare a new revision and resubmit all units.',
+      );
     }
     const submitted = draft.units ?? [];
     if (submitted.length && (prepared.text_status === 'no_text' || prepared.text_status === 'annotations_only')) {
       throw new Error('No PDF text or abstract is available for AI excerpts or synthesis.');
     }
-    const { reading, newId, verify, finalize } = await assembleReading(directory, prepared, previous);
+    const { reading, newId, verify, finalize } = await assembleReading(directory, prepared, previous, {
+      replaceAiUnits: draft.mode === 'replace',
+    });
     const refs = new Map<string, string>();
     for (const unit of reading.units) {
       refs.set(unit.unit_id, unit.unit_id);

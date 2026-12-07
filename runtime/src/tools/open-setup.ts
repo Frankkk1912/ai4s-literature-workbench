@@ -7,16 +7,16 @@ const open_setup: ToolDefinition = {
   name: 'open_setup',
   title: 'Open the key-entry page',
   description:
-    'Open the local setup page in the user\'s default browser so they can paste an optional key into a masked form. The page opens already signed in, offers one key at a time with a reason and a link to get it, and can be skipped. Pass `keys` with only the keys that unlock something the user asked for (zotero, pubmed, easyscholar). Tell the user in plain words that a page has opened and what to do there. Never ask the user for a key in chat and never pass one to this tool; this tool does not accept or return keys. If `opened` is false the browser could not be launched: give the user `url` and the `fallback_code` to type into it, or point them to the double-click setup file named in INSTALL.md. Call setup_status afterwards to check the result; a Zotero key needs the app restarted before it takes effect.',
+    'Open the local setup page in the user\'s default browser so they can paste an optional key into a masked form. The page opens already signed in, offers one key at a time with a reason and a link to get it, and can be skipped. Pass `keys` with only the keys that unlock something the user asked for (zotero, pubmed, easyscholar, openalex). Tell the user in plain words that a page has opened and what to do there. Never ask the user for a key in chat and never pass one to this tool; this tool does not accept or return keys. If `opened` is false the browser could not be launched: give the user `url` and the `fallback_code` to type into it, or point them to the double-click setup file named in INSTALL.md. Call setup_status afterwards to check the result; a Zotero key needs the app restarted before it takes effect.',
   inputSchema: {
     keys: z
-      .array(z.enum(['zotero', 'pubmed', 'easyscholar']))
+      .array(z.enum(['zotero', 'pubmed', 'easyscholar', 'openalex']))
       .optional()
-      .describe('Which keys to offer, in order. Omit for all three.'),
+      .describe('Which keys to offer, in order. Omit for all four.'),
     language: z.enum(['zh', 'en']).optional().describe('Language the page opens in. Defaults to Chinese.'),
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
-  handler: async (args: { keys?: Array<'zotero' | 'pubmed' | 'easyscholar'>; language?: 'zh' | 'en' }) => {
+  handler: async (args: { keys?: Array<'zotero' | 'pubmed' | 'easyscholar' | 'openalex'>; language?: 'zh' | 'en' }) => {
     const session = await startSetupSession({ keys: args.keys, uiLanguage: args.language });
     const minutes = Math.round((session.expiresAt - Date.now()) / 60_000);
     const zh = args.language !== 'en';

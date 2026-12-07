@@ -22,6 +22,7 @@ export type CapabilityId =
   | 'zotero_read'
   | 'zotero_save'
   | 'pubmed_key'
+  | 'openalex_key'
   | 'journal_metrics'
   | 'partition_columns';
 
@@ -30,6 +31,7 @@ export const CAPABILITY_IDS: readonly CapabilityId[] = [
   'zotero_read',
   'zotero_save',
   'pubmed_key',
+  'openalex_key',
   'journal_metrics',
   'partition_columns',
 ];
@@ -77,6 +79,7 @@ export interface SetupFacts {
     localSave?: boolean;
   };
   pubmedKey: boolean;
+  openalexKey: boolean;
   easyscholarKey: boolean;
   addon: AddonState;
   /** The add-on's own version, read silently from its heartbeat (presence) file; null when only the config file was read. */
@@ -264,6 +267,19 @@ export function evaluateSetup(facts: SetupFacts, wanted: readonly CapabilityId[]
           `Optional: get a free PubMed key (${core.PROVIDERS.pubmed.apply_url}) and paste it into the setup page. Search works without it.`,
         ),
     action: facts.pubmedKey ? undefined : openSetup(['pubmed'], '打开设置页', 'Open the setup page'),
+  });
+
+  items.push({
+    id: 'openalex_key',
+    group: classify(facts.openalexKey, want.has('openalex_key')),
+    title: text('多库检索（OpenAlex）', 'Multi-database search (OpenAlex)'),
+    detail: facts.openalexKey
+      ? text('OpenAlex 密钥已设置。', 'Your OpenAlex key is set.')
+      : text(
+          `可选：免费申请一个 OpenAlex 密钥（${core.PROVIDERS.openalex.apply_url}），粘贴到设置页。不填时检索只用 PubMed。`,
+          `Optional: get a free OpenAlex key (${core.PROVIDERS.openalex.apply_url}) and paste it into the setup page. Without it, search is PubMed-only.`,
+        ),
+    action: facts.openalexKey ? undefined : openSetup(['openalex'], '打开设置页', 'Open the setup page'),
   });
 
   items.push({
@@ -576,6 +592,7 @@ export function buildSetupStatus(
       zotero_key_accepted: facts.zotero.cloudOk,
       zotero_key_can_write: facts.zotero.write,
       pubmed_key_present: facts.pubmedKey,
+      openalex_key_present: facts.openalexKey,
       easyscholar_key_present: facts.easyscholarKey,
       addon: facts.addon,
       addon_version: facts.addonVersion || null,
@@ -631,6 +648,7 @@ export function gatherFacts(sources: FactSources): SetupFacts {
       localSave: sources.localApi && Boolean(sources.localServerId),
     },
     pubmedKey: status.providers.pubmed.configured,
+    openalexKey: status.providers.openalex.configured,
     easyscholarKey: status.providers.easyscholar.configured,
     addon: addonState(status.zotero_desktop_xpi),
     // Only the add-on's heartbeat (presence) can fill this; the config file cannot.

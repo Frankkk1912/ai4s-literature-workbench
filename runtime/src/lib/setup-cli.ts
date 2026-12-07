@@ -8,7 +8,7 @@ import { startSetupSession } from './setup-session.js';
 
 const REQUIRED_NODE = [22, 13] as const;
 const PAIRING_TTL_MS = 15 * 60_000;
-const VALID_KEYS = new Set<ProviderName>(['zotero', 'pubmed', 'easyscholar']);
+const VALID_KEYS = new Set<ProviderName>(['zotero', 'pubmed', 'easyscholar', 'openalex']);
 
 export interface SetupCliOptions {
   /** Print the address and exit at once. Used by tests and by the launcher self-check. */

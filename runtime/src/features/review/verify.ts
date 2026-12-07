@@ -59,6 +59,10 @@ const CLAIM_WORDS = /\b(?:more|less|fewer|greater|higher|lower|better|worse|stro
 const VALUE = String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
 const NUMBER = new RegExp(String.raw`(?<![\p{Script=Latin}\d.])${VALUE}(?:\s?%)?(?![\d]|\.\d)`, 'giu');
 const MEASURE = new RegExp(String.raw`(?<![\p{Script=Latin}])(?<label>hazard ratios?|odds ratios?|confidence intervals?|[pP][ -]?values?|HR|OR|CI|[pP]|风险比|危险比|优势比|比值比|置信区间|可信区间|[pP]值)(?![\p{Script=Latin}])\s*(?<operator><=|>=|[<>=≤≥~≈]|:|was\b|of\b|为)?\s*[([]?\s*(?<first>${VALUE})(?:\s*(?:-|to\b|至|,|~)\s*(?<last>${VALUE}))?`, 'giu');
+const CITATION_MARKERS = /\[@[^\]]*\]|［@[^\]]*］/gu;
+const INLINE_PMID_DOI = /\b(?:PMID|pmid)\s*[:：]?\s*\d+\b|\b(?:doi|DOI)\s*[:：]?\s*10\.\S+/gu;
+const RESIDUE_OR_PROTEIN = /\b(?:Cys|Ser|Thr|Tyr|Lys|Arg|His|Asp|Glu|Asn|Gln|Gly|Ala|Val|Leu|Ile|Met|Phe|Trp|Pro|p|GPX|NLRP|Trx|IL|TNF|NF)\s*-?\d+\b/giu;
+const SECTION_OR_FIGURE = /第\s*[\d.]+\s*节|\b(?:Figure|Fig\.?|Table|Section|Chapter)\s*[\d.]+/giu;
 
 function canonicalNumber(raw: string): string {
   const value = raw.replace(/[\s,%]/gu, '');
@@ -69,8 +73,23 @@ function canonicalNumber(raw: string): string {
   return raw.endsWith('%') ? normalized + '%' : normalized;
 }
 
+/** Strip citations / residue IDs / section refs and superscripts before quantity audit (#15). */
+function prepareQuantityText(text: string): string {
+  // Drop order-of-magnitude notation (10⁵) so superscript digits are not audited as quantities.
+  const withoutSuperscripts = text
+    .replace(/\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, ' ')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/gu, '');
+  return withoutSuperscripts
+    .replace(CITATION_MARKERS, ' ')
+    .replace(INLINE_PMID_DOI, ' ')
+    .replace(RESIDUE_OR_PROTEIN, ' ')
+    .replace(SECTION_OR_FIGURE, ' ');
+}
+
 function quantities(text: string): Map<string, string> {
-  const normalized = normalizeForMatch(text.replaceAll('&lt;', '<').replaceAll('&gt;', '>'));
+  const normalized = normalizeForMatch(
+    prepareQuantityText(text.replaceAll('&lt;', '<').replaceAll('&gt;', '>')),
+  );
   const result = new Map<string, string>();
   for (const [raw] of normalized.matchAll(NUMBER)) result.set(canonicalNumber(raw), raw);
   for (const match of normalized.matchAll(MEASURE)) {

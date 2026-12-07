@@ -517,6 +517,7 @@ test("validate/save uses only approved official endpoints, persists after valida
     zotero: "zotero-admin-secret-value",
     pubmed: "pubmed-admin-secret-value",
     easyscholar: "easy-admin-secret-value",
+    openalex: "openalex-admin-secret-value",
   };
   const mockFetch = async (url, options = {}) => {
     requests.push({ url: new URL(String(url)), options });
@@ -532,6 +533,10 @@ test("validate/save uses only approved official endpoints, persists after valida
     }
     if (String(url).includes("einfo.fcgi"))
       return new Response(JSON.stringify({ einforesult: {} }), { status: 200 });
+    if (String(url).includes("api.openalex.org"))
+      return new Response(JSON.stringify({ meta: { count: 1 }, results: [{}] }), {
+        status: 200,
+      });
     return new Response(JSON.stringify({ code: 200, data: {} }), {
       status: 200,
     });
@@ -569,6 +574,7 @@ test("validate/save uses only approved official endpoints, persists after valida
   assert.equal(status.providers.zotero.source, "private_config");
   assert.equal(status.providers.pubmed.source, "private_config");
   assert.equal(status.providers.easyscholar.source, "private_config");
+  assert.equal(status.providers.openalex.source, "private_config");
   assert.ok(
     readFileSync(started.paths.zoteroEnv, "utf8").includes(secrets.zotero),
   );
@@ -577,6 +583,7 @@ test("validate/save uses only approved official endpoints, persists after valida
   );
   assert.equal(academic.pubmed_api_key, secrets.pubmed);
   assert.equal(academic.easyscholar_secret_key, secrets.easyscholar);
+  assert.equal(academic.openalex_api_key, secrets.openalex);
 
   assert.ok(
     requests.every(({ url }) =>
@@ -584,6 +591,7 @@ test("validate/save uses only approved official endpoints, persists after valida
         "https://api.zotero.org",
         "https://eutils.ncbi.nlm.nih.gov",
         "https://www.easyscholar.cc",
+        "https://api.openalex.org",
       ].includes(url.origin),
     ),
   );
@@ -596,10 +604,14 @@ test("validate/save uses only approved official endpoints, persists after valida
   const easy = requests.find(
     ({ url }) => url.origin === "https://www.easyscholar.cc",
   );
+  const openalex = requests.find(
+    ({ url }) => url.origin === "https://api.openalex.org",
+  );
   assert.equal(zotero.url.search, "");
   assert.equal(zotero.options.headers["Zotero-API-Key"], secrets.zotero);
   assert.equal(pubmed.url.searchParams.get("api_key"), secrets.pubmed);
   assert.equal(easy.url.searchParams.get("secretKey"), secrets.easyscholar);
+  assert.equal(openalex.url.searchParams.get("api_key"), secrets.openalex);
 
   const exposedSurfaces = JSON.stringify({
     responses,

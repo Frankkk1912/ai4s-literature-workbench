@@ -19,6 +19,7 @@ import {
 	saveAcademicKey,
 	saveZoteroKey,
 	verifyEasyScholarKey,
+	verifyOpenAlexKey,
 	verifyPubmedKey,
 	verifyZoteroKey,
 } from "../runtime/src/lib/onboarding-core.mjs";
@@ -33,6 +34,7 @@ export {
 	saveAcademicKey,
 	saveZoteroKey,
 	verifyEasyScholarKey,
+	verifyOpenAlexKey,
 	verifyPubmedKey,
 	verifyZoteroKey,
 } from "../runtime/src/lib/onboarding-core.mjs";
@@ -63,12 +65,20 @@ async function configureProvider(provider, paths, dependencies = {}) {
 			"pubmed_api_key",
 			key,
 		);
-	} else {
+	} else if (provider === "easyscholar") {
 		capabilities = await verifyEasyScholarKey(key, fetchImpl);
 		saveAcademicKey(
 			paths.academicConfig,
 			[paths.legacyAcademicConfig, ...(paths.extraLegacyAcademicConfigs ?? [])],
 			"easyscholar_secret_key",
+			key,
+		);
+	} else {
+		capabilities = await verifyOpenAlexKey(key, fetchImpl);
+		saveAcademicKey(
+			paths.academicConfig,
+			[paths.legacyAcademicConfig, ...(paths.extraLegacyAcademicConfigs ?? [])],
+			"openalex_api_key",
 			key,
 		);
 	}
