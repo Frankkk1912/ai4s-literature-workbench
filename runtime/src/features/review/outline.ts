@@ -173,6 +173,7 @@ export async function checkReviewOutline(directory: string, options: {
   let section_count = 0;
   let claim_count = 0;
   let supported_claims = 0;
+  const singleSourceClaims: Array<{ claim_id: string; line?: number; section: string }> = [];
   function checkSection(section: OutlineSection): boolean {
     section_count++;
     let supported = false;
@@ -209,7 +210,7 @@ export async function checkReviewOutline(directory: string, options: {
             add('missing_abstract_only_label', `Add ${ABSTRACT_ONLY_LABEL} to this claim.`);
           }
         }
-        if (itemKeys.size === 1) add('single_source', 'All supporting cards come from one item.');
+        if (itemKeys.size === 1) singleSourceClaims.push({ claim_id: claim.claim_id, line: claim.line, section: section.title });
       }
     }
     if (supported && section.move_id) supportedMoves.add(section.move_id);
@@ -220,6 +221,13 @@ export async function checkReviewOutline(directory: string, options: {
     return supported;
   }
   for (const section of sections) checkSection(section);
+  // #33: fold per-claim single_source noise into one summary so coverage_gap stays visible.
+  if (singleSourceClaims.length) {
+    issues.push({
+      code: 'single_source',
+      message: `${singleSourceClaims.length} claim(s) are single-source (all supporting cards come from one item).`,
+    });
+  }
   if (!sections.length) issues.push({ code: 'unsupported_section', message: 'Outline has no sections or claims.' });
   const required_moves = writing_mode ? requiredMoves[writing_mode] : [];
   const covered_moves = required_moves.filter((move) => supportedMoves.has(move));

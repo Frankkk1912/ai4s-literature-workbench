@@ -222,6 +222,27 @@ describe('review tool handlers', () => {
     });
   });
 
+  it('folds many single_source outline claims into one summary info (#33)', async () => {
+    const mock = reviewMock(dataDir);
+    const quote = 'The calibration recorded a plateau in the simulated field.';
+    mock.items.set('A', article('A', { abstractNote: quote }));
+    await call('review_project_init', { ...init, scope: { item_keys: ['A'] } }, mock.ctx);
+    await call('review_corpus_build', { slug }, mock.ctx);
+    await call('review_evidence_add', { slug, cards: { item_key: 'A', quote, claim: 'A plateau occurred', claim_type: 'finding' } }, mock.ctx);
+    const lines = Array.from({ length: 9 }, (_, index) => `- Claim ${index + 1} [@EC-A-0001].`);
+    const result = await call('review_outline_check', {
+      slug, outline_text: ['# Findings', '## Results', ...lines].join('\n'),
+    }, mock.ctx);
+    expect(result.structuredContent).toMatchObject({
+      ok: true,
+      summary: { by_code: { single_source: 1 } },
+      issues: [expect.objectContaining({
+        code: 'single_source',
+        message: '9 claim(s) are single-source (all supporting cards come from one item).',
+      })],
+    });
+  });
+
   it('maps Chinese numbered and alias-only headings to writing-mode moves (#25)', async () => {
     const mock = reviewMock(dataDir);
     const quote = 'The calibration recorded a plateau in the simulated field.';

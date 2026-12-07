@@ -77,8 +77,10 @@ describe('review draft verification', () => {
       'A plateau was recorded [@EC-ITEMA-0002; @EC-ITEMB-0001].',
     ].join('\n\n');
     const report = await verifyReviewDraft(directory, clean);
-    expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 3, marker_count: 4 } });
-    expect(report.issues.every(({ code }) => code === 'single_source')).toBe(true);
+    expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 1, marker_count: 4 } });
+    expect(report.issues).toEqual([expect.objectContaining({
+      code: 'single_source', message: '3 sentence(s) are single-source (all resolved citations come from one item).',
+    })]);
     expect(report.semantic_skeleton[1]).toMatchObject({ quotes: [statistics], verdict: null });
     const altered = await verifyReviewDraft(directory, 'Recorded OR was 0.75 with p > 0.05 [@EC-ITEMB-0001].');
     expect(altered.issues.find(({ code }) => code === 'number_mismatch')?.message).toMatch(/OR was 0\.75.*p > 0\.05/);

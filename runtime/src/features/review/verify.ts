@@ -179,6 +179,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
   // Soft line breaks inside a paragraph are not sentence boundaries (CommonMark).
   const segmentation = { ignoreComments: Boolean(writing_mode), joinWrappedLines: true };
   let marker_count = 0;
+  let singleSourceCount = 0;
   for (const sentence of segmentDraft(draft, segmentation)) {
     const firstIssue = issues.length;
     const itemKeys = new Set<string>();
@@ -285,7 +286,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
       paragraphs.set(sentence.paragraph_start, paragraph);
     }
     if (itemKeys.size === 1 && sentence.prose) {
-      add('single_source', 'All resolved citations for this sentence come from one item.', undefined, undefined, [...itemKeys][0]);
+      singleSourceCount++;
     }
     if (writing_mode ? tiers.size > 0 : sentence.markers.length > 0 || claim_like) {
       const id = `S-${sentence.line}-${sentence.column}`;
@@ -331,6 +332,16 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
       line: first.line, column: first.column, sentence: first.text,
       marker: null, card_id: null, item_key: null,
       message: 'This paragraph has no verified evidence card. Cite its substantive claims or confirm it only states an author aim, hypothesis, or transition.',
+    });
+  }
+  // #33: one summary instead of one info row per single-source sentence.
+  if (singleSourceCount) {
+    issues.push({
+      code: 'single_source',
+      severity: severities.single_source!,
+      line: 1, column: 1, sentence: '',
+      marker: null, card_id: null, item_key: null,
+      message: `${singleSourceCount} sentence(s) are single-source (all resolved citations come from one item).`,
     });
   }
   if (marker_count === 0) {
