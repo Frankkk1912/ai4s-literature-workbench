@@ -70,6 +70,7 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'review_verify_draft',
   'review_export',
   'zotero_apply_review_notes',
+  'zotero_apply_artifact_note',
   'close_reading_annotations',
   'close_reading_prepare',
   'close_reading_text',

@@ -56,6 +56,7 @@ import { reviewEvidenceAdd, reviewEvidenceList } from './review-evidence.js';
 import { reviewExport, reviewVerifyDraft } from './review-draft.js';
 import { reviewOutlineCheck } from './review-outline-check.js';
 import { zoteroApplyReviewNotes } from './apply-review-notes.js';
+import { zoteroApplyArtifactNote } from './apply-artifact-note.js';
 import { closeReadingTools } from './close-reading.js';
 
 export const tools: ToolDefinition[] = [
@@ -127,5 +128,6 @@ export const tools: ToolDefinition[] = [
   reviewVerifyDraft,
   reviewExport,
   zoteroApplyReviewNotes,
+  zoteroApplyArtifactNote,
   ...closeReadingTools,
 ];
