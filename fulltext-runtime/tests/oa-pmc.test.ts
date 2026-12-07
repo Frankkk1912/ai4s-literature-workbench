@@ -116,16 +116,27 @@ describe('PMC download and validation', () => {
     documentVersion: 'unknown' as const, fileRole: 'main_article' as const,
   });
 
-  it('fails the "preparing to download" HTML page as DOWNLOAD_NOT_PDF', async () => {
+  it('fails the "preparing to download" HTML page as DOWNLOAD_NOT_PDF with Content-Type and final URL', async () => {
     const h = harness({ 'pmc.ncbi.nlm.nih.gov': () => new Response(INTERSTITIAL, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }) });
     await expect(h.adapter.download(candidate(WEBSITE))).rejects.toMatchObject({
-      code: 'DOWNLOAD_NOT_PDF', message: expect.stringContaining('HTML page'),
+      code: 'DOWNLOAD_NOT_PDF',
+      message: expect.stringMatching(/text\/html.*final URL:.*pmc\.ncbi\.nlm\.nih\.gov\/articles\/PMC123456\/pdf\//is),
+    });
+    await expect(h.adapter.download(candidate(WEBSITE))).rejects.toMatchObject({
+      message: expect.stringMatching(/interstitial|bot-protection|not a corrupt file/i),
     });
   });
 
-  it('also catches an HTML page served with a PDF content type', async () => {
+  it('also catches an HTML page served with a PDF content type and still names the URL', async () => {
     const h = harness({ 'pmc.ncbi.nlm.nih.gov': () => new Response(INTERSTITIAL, { status: 200, headers: { 'content-type': 'application/pdf' } }) });
-    await expect(h.adapter.download(candidate(WEBSITE))).rejects.toMatchObject({ code: 'DOWNLOAD_NOT_PDF' });
+    const error = await h.adapter.download(candidate(WEBSITE)).then(
+      () => { throw new Error('expected DOWNLOAD_NOT_PDF'); },
+      (value) => value,
+    );
+    expect(error).toMatchObject({ code: 'DOWNLOAD_NOT_PDF' });
+    expect(error.message).toContain('application/pdf');
+    expect(error.message).toContain(WEBSITE);
+    expect(error.message).toMatch(/not a corrupt file/i);
   });
 
   it('downloads a bucket PDF and the verifier accepts the downloaded bytes as-is', async () => {
