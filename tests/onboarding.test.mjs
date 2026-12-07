@@ -70,6 +70,7 @@ test("redacted status detects keys without exposing values or hidden providers",
 		"zotero",
 		"pubmed",
 		"easyscholar",
+		"openalex",
 	]);
 	assert.equal(status.zotero_desktop_xpi.status, "manual_install_required");
 	assert.match(
@@ -353,11 +354,12 @@ test("setup preserves skip behavior and records all providers as offered", async
 			},
 		});
 		const report = JSON.parse(readFileSync(output, "utf8"));
-		assert.equal(prompts.length, 3);
+		assert.equal(prompts.length, 4);
 		assert.deepEqual(report.setup_results, {
 			zotero: { status: "skipped" },
 			pubmed: { status: "skipped" },
 			easyscholar: { status: "skipped" },
+			openalex: { status: "skipped" },
 		});
 		assert.equal(report.first_run, false);
 		assert.equal(report.onboarding_completed, true);

@@ -172,7 +172,7 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
   const scholar = new ScholarGraph({
     fetcher,
     mailto: config.contactEmail,
-    apiKey: config.openalexApiKey ?? resolveOpenAlexApiKey(),
+    apiKey: config.openalexApiKey ?? resolveOpenAlexApiKey() ?? undefined,
   });
 
   const ctx: ToolContext = {

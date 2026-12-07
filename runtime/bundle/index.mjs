@@ -213178,7 +213178,7 @@ async function buildContext(config2, overrides = {}) {
   const scholar2 = new ScholarGraph({
     fetcher,
     mailto: config2.contactEmail,
-    apiKey: config2.openalexApiKey ?? resolveOpenAlexApiKey()
+    apiKey: config2.openalexApiKey ?? resolveOpenAlexApiKey() ?? void 0
   });
   const ctx = {
     config: config2,
