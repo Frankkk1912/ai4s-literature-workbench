@@ -2922,6 +2922,12 @@ def command_merge_rank(args: argparse.Namespace) -> None:
         baseline_records = baseline_payload.get("records", baseline_payload if isinstance(baseline_payload, list) else [])
     ranked, delta = search_quality.apply_incremental(ranked, baseline_records)
     ranked = search_quality.sort_ranked(ranked)
+    total_before_truncation = len(ranked)
+    if total_before_truncation > args.top_n:
+        print(
+            f"truncated {total_before_truncation} -> {args.top_n} (--top-n)",
+            file=sys.stderr,
+        )
     output = {
         "created_at": current_date(),
         "query_plan": load_json(args.query_plan) if args.query_plan else None,
@@ -2931,6 +2937,7 @@ def command_merge_rank(args: argparse.Namespace) -> None:
         "input_count": len(all_records),
         "deduplicated_count": len(deduped),
         "top_n": args.top_n,
+        "total_before_truncation": total_before_truncation,
         "records": ranked[: args.top_n],
     }
     if delta is not None:

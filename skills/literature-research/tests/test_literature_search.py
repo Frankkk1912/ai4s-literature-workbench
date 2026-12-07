@@ -339,6 +339,51 @@ class TestMergeRankEndToEnd(unittest.TestCase):
         # Top record should have EXAMPLE-GENE in title
         self.assertIn("EXAMPLE-GENE", scored[0]["title"])
 
+    def test_merge_rank_top_n_truncation_warning(self) -> None:
+        """#2: --top-n must warn on stderr and record total_before_truncation."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            input_path = tmp_path / "source.json"
+            output_path = tmp_path / "ranked_all.json"
+            records = [
+                {
+                    "id": f"id-{i}",
+                    "source": "pubmed",
+                    "title": f"Paper {i} EXAMPLE-GENE heart",
+                    "abstract": "cardiac EXAMPLE-GENE",
+                    "journal": "J",
+                    "year": 2020 + i,
+                    "doi": f"10.1/{i}",
+                    "url": f"https://example.com/{i}",
+                    "issns": [],
+                    "authors": [],
+                }
+                for i in range(5)
+            ]
+            input_path.write_text(
+                json.dumps({"source": "pubmed", "records": records}),
+                encoding="utf-8",
+            )
+            stderr = io.StringIO()
+            args = argparse.Namespace(
+                inputs=[str(input_path)],
+                output=str(output_path),
+                csv=None,
+                query_plan=None,
+                keywords="EXAMPLE-GENE",
+                top_n=3,
+                baseline=None,
+                citation_weight="none",
+            )
+            with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()):
+                ls.command_merge_rank(args)
+            err = stderr.getvalue()
+            self.assertIn("truncated 5 -> 3 (--top-n)", err)
+            payload = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["total_before_truncation"], 5)
+            self.assertEqual(payload["top_n"], 3)
+            self.assertEqual(len(payload["records"]), 3)
+
 
 class TestRenderReport(unittest.TestCase):
     """Snapshot test: report contains expected section headers."""
