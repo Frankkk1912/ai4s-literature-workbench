@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import type { ToolDefinition } from '../registry/registry.js';
-import { ok, requireCloudLibrary } from '../registry/registry.js';
 import { executeAiSummaries } from '../features/ai-summaries/apply.js';
+import { ok, type ToolDefinition } from '../registry/registry.js';
+import { requireCloudLibrary } from './write-helpers.js';
 
 const applyAiSummaries: ToolDefinition = {
   name: 'zotero_apply_ai_summaries',
   title: 'Apply one-sentence AI summaries',
   description:
-    'Persist explicitly requested one-sentence summaries based only on title and abstract. Writes only a versioned AI4S-Summary block in Zotero Extra, preserves Abstract and every other field/tag/collection/Extra block, validates live input hashes and item versions, and saves an internal hashed plan plus receipt. Default language is Chinese. Use refresh only when the user explicitly asks to overwrite existing summaries.',
+    'Persist explicitly requested one-sentence summaries based only on title and abstract. Writes only a versioned AI4S-Summary block in Zotero Extra, preserves Abstract and every other field/tag/collection/Extra block, validates live cloud input hashes and item versions (version_source=cloud), and saves an internal hashed plan plus receipt. Default language is Chinese. Use refresh only when the user explicitly asks to overwrite existing summaries.',
   inputSchema: {
     trigger: z.literal('explicit-user-request'),
     mode: z.enum(['missing', 'refresh']).optional(),
@@ -17,12 +17,12 @@ const applyAiSummaries: ToolDefinition = {
       title_sha256: z.string().regex(/^[a-f0-9]{64}$/),
       abstract_sha256: z.string().regex(/^[a-f0-9]{64}$/),
       text: z.string().min(1).max(240),
-      language: z.string().max(35).optional(),
+      language: z.string().min(2).max(16).optional(),
     })).min(1).max(50),
     library_type: z.enum(['user', 'group']).optional(),
-    library_id: z.number().int().optional(),
+    library_id: z.number().int().positive().optional(),
   },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   handler: async (args, ctx) => {
     const library = requireCloudLibrary(ctx, args);
     const result = await executeAiSummaries(ctx, library, {

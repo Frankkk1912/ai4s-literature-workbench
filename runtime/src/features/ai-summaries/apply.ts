@@ -83,7 +83,11 @@ function prepareAction(item: any, recommendation: AiSummaryRecommendation, mode:
 export async function executeAiSummaries(
   ctx: ToolContext,
   library: LibraryRef,
-  input: { trigger: 'explicit-user-request'; mode: SummaryMode; items: AiSummaryRecommendation[] },
+  input: {
+    trigger: 'explicit-user-request';
+    mode: SummaryMode;
+    items: AiSummaryRecommendation[];
+  },
 ): Promise<Record<string, unknown>> {
   if (input.trigger !== 'explicit-user-request') throw new Error('AI Summary writes require explicit user request');
   const duplicateKeys = input.items.map((item) => item.item_key)
@@ -92,13 +96,15 @@ export async function executeAiSummaries(
   const now = new Date().toISOString();
   const actions = [];
   for (const recommendation of input.items) {
+    // Writes go through the cloud Web API; always validate against that counter (#42).
     const item = await ctx.web.getItem(library, recommendation.item_key);
     actions.push(prepareAction(item, recommendation, input.mode, now));
   }
   const plan: Record<string, any> = {
     schema_version: '1.0', plan_type: 'zotero-ai-summaries', created_at: now, plan_hash: '',
     target: { library_type: library.type, library_id: library.id }, trigger: input.trigger,
-    mode: input.mode, actions: actions.map(({ final_extra: _extra, ...action }) => action),
+    mode: input.mode, version_source: 'cloud',
+    actions: actions.map(({ final_extra: _extra, ...action }) => action),
   };
   plan.plan_hash = aiSummaryPlanHash(plan);
   const root = summaryDirectory(ctx.config.dataDir, library);
@@ -106,6 +112,7 @@ export async function executeAiSummaries(
   const planPath = join(root, 'plans', `${stem}.json`);
   const receiptPath = join(root, 'receipts', `${stem}.json`);
   await persistJson(planPath, plan);
+
 
   const results: Array<Record<string, unknown>> = [];
   for (const action of actions) {
@@ -157,5 +164,8 @@ export async function executeAiSummaries(
     updated_at: new Date().toISOString(), results, summary,
   };
   await persistJson(receiptPath, receipt);
-  return { status: receipt.status, plan_hash: plan.plan_hash, plan_path: planPath, receipt_path: receiptPath, summary };
+  return {
+    status: receipt.status, plan_hash: plan.plan_hash, plan_path: planPath, receipt_path: receiptPath,
+    version_source: 'cloud', summary,
+  };
 }
