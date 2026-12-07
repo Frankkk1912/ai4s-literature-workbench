@@ -22,12 +22,20 @@ const MESSAGES: Record<ErrorCode, string> = {
 };
 
 export class FulltextError extends Error {
-  constructor(readonly code: ErrorCode, message = MESSAGES[code]) {
+  readonly httpStatus?: number | null;
+
+  constructor(
+    readonly code: ErrorCode,
+    message = MESSAGES[code],
+    options?: { httpStatus?: number | null },
+  ) {
     super(message);
     this.name = 'FulltextError';
+    this.httpStatus = options?.httpStatus;
   }
 }
 
 export function asFulltextError(error: unknown): FulltextError {
-  return new FulltextError(error instanceof FulltextError ? error.code : 'PUBLISHER_ROUTE_CHANGED');
+  if (error instanceof FulltextError) return error;
+  return new FulltextError('PUBLISHER_ROUTE_CHANGED');
 }

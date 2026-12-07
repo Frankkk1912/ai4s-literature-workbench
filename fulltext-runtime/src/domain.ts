@@ -55,6 +55,10 @@ export interface Candidate extends RetrievalSource {
 export interface DownloadedPdf {
   bytes: Uint8Array;
   contentType: string | null;
+  /** Final URL after redirects, when the downloader tracked it. */
+  finalUrl?: string;
+  /** HTTP status of the successful download response, when known. */
+  httpStatus?: number;
 }
 
 export interface PdfVerification {
@@ -67,6 +71,14 @@ export interface PdfVerification {
   titleMatch: boolean;
   /** True when PDF text contains `arXiv:<id>` or `arxiv.org/abs/<id>` for the target. */
   arxivMatch?: boolean;
+}
+
+/** Compact per-candidate attempt for receipt diagnostics (no PDF bytes or local paths). */
+export interface RetrievalAttempt {
+  provider: string;
+  url: string;
+  http_status: number | null;
+  outcome: string;
 }
 
 export interface VerifiedRecord {
@@ -92,6 +104,7 @@ export interface JobRecord {
     errorCode?: ErrorCode;
     message?: string;
     verified?: VerifiedRecord;
+    attempts?: RetrievalAttempt[];
   }>;
   handoffId?: string;
   handoffHash?: string;

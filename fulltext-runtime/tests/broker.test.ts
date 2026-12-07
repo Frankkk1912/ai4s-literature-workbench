@@ -115,6 +115,39 @@ describe('FulltextBroker OA-only jobs', () => {
     await waitFor(broker, submitted.jobId, 'failed');
   });
 
+  it('writes both failed candidates into the receipt attempts array', async () => {
+    const root = await temporaryDirectory();
+    const store = new FulltextStore(join(root, 'data'), join(root, 'exchange'));
+    const adapter: FulltextAdapter = {
+      providerNames: () => ['pmc', 'candidate-oa-url'],
+      async resolveCandidates() {
+        return [
+          { provider: 'pmc', url: 'https://pmc.example.org/a.pdf', accessMode: 'open_access_http', documentVersion: 'version_of_record', fileRole: 'main_article' },
+          { provider: 'candidate-oa-url', url: 'https://oa.example.org/b.pdf', accessMode: 'open_access_http', documentVersion: 'version_of_record', fileRole: 'main_article' },
+        ];
+      },
+      async download(candidate) {
+        if (candidate.provider === 'pmc') {
+          throw new FulltextError('RATE_LIMITED', 'Host paused', { httpStatus: 403 });
+        }
+        throw new FulltextError('DOWNLOAD_NOT_PDF', 'HTML interstitial', { httpStatus: 200 });
+      },
+    };
+    const broker = new FulltextBroker(store, adapter, async () => {
+      throw new Error('verifier should not run');
+    });
+    const submitted = await broker.submit(request([{}]));
+    const status = await waitFor(broker, submitted.jobId, 'failed');
+    expect(status.records[0]).toMatchObject({ error_code: 'DOWNLOAD_NOT_PDF' });
+    // Compact status stays free of attempt URLs; the receipt file carries them.
+    expect(JSON.stringify(status)).not.toContain('pmc.example.org');
+    const receipt = JSON.parse(await readFile(store.jobReceiptPath(submitted.jobId), 'utf8'));
+    expect(receipt.records[0].attempts).toEqual([
+      { provider: 'pmc', url: 'https://pmc.example.org/a.pdf', http_status: 403, outcome: 'RATE_LIMITED' },
+      { provider: 'candidate-oa-url', url: 'https://oa.example.org/b.pdf', http_status: 200, outcome: 'DOWNLOAD_NOT_PDF' },
+    ]);
+  });
+
   it('accepts weak_title when the caller supplied explicit candidate_urls', async () => {
     const root = await temporaryDirectory();
     const bytes = new TextEncoder().encode('%PDF-1.4\nfixture title-only PDF bytes\n');
@@ -300,9 +333,10 @@ describe('institutional HTTP routing', () => {
     });
     expect(h.saveJob.mock.calls.map(([job]) => job.state)).toEqual(expect.arrayContaining(['retrieving_institutional_pdf', 'validating_institutional_candidate']));
     expect(persisted?.request).toEqual({ requestId: 'a'.repeat(64), routePolicy });
-    const outputs = [JSON.stringify(status), JSON.stringify(h.saveJob.mock.calls), rawHandoff,
-      await readFile(h.store.jobPath(jobId), 'utf8'), await readFile(h.store.jobReceiptPath(jobId), 'utf8')];
-    expect(outputs.join('\n')).not.toMatch(/https:\/\/example\.edu|fixture-marker|oa-signature/);
+    // Compact status and handoff stay URL-free; receipt attempts may name the candidate URL.
+    expect([JSON.stringify(status), rawHandoff].join('\n')).not.toMatch(/https:\/\/example\.edu|fixture-marker|oa-signature/);
+    const receipt = JSON.parse(await readFile(h.store.jobReceiptPath(jobId), 'utf8'));
+    expect(receipt.records[0].attempts?.some((attempt: { provider: string }) => attempt.provider === 'institutional-openurl')).toBe(true);
   });
 
   it('stops before institutional resolution when OA verifies and bars automatic attachments for PMID-only parents', async () => {
@@ -358,9 +392,18 @@ describe('institutional HTTP routing', () => {
       expect(status.records[0]).toMatchObject({
         error_code: 'PUBLISHER_ROUTE_CHANGED', message: 'The HTTP request could not be completed. Check network access or try another legal source.',
       });
-      const outputs = [JSON.stringify(status), JSON.stringify(diagnostic.mock.calls),
-        await readFile(h.store.jobPath(jobId), 'utf8'), await readFile(h.store.jobReceiptPath(jobId), 'utf8')];
-      expect(outputs.join('\n')).not.toMatch(/https:\/\/example\.edu|fixture-marker|Fixture transport exception/);
+      // Status and stderr stay free of resolver URLs/secrets; receipt attempts keep host+path only.
+      expect([JSON.stringify(status), JSON.stringify(diagnostic.mock.calls)].join('\n'))
+        .not.toMatch(/https:\/\/example\.edu|fixture-marker|Fixture transport exception/);
+      const receipt = JSON.parse(await readFile(h.store.jobReceiptPath(jobId), 'utf8'));
+      expect(receipt.records[0].attempts).toEqual([
+        expect.objectContaining({
+          provider: 'institutional-openurl',
+          url: 'https://example.edu/resolve',
+          outcome: 'PUBLISHER_ROUTE_CHANGED',
+        }),
+      ]);
+      expect(JSON.stringify(receipt)).not.toContain('fixture-marker');
     } finally {
       diagnostic.mockRestore();
     }

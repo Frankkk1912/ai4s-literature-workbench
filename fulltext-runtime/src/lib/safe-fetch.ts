@@ -23,7 +23,7 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 type LookupLike = (hostname: string) => Promise<Array<{ address: string }>>;
 type HttpResponse = Pick<Response, 'status' | 'ok' | 'body'> & { headers: Pick<Headers, 'get'> };
 type FetchLike = (url: URL, init: RequestInit) => Promise<HttpResponse>;
-type HopResult = { location: string } | { bytes: Uint8Array; contentType: string | null };
+type HopResult = { location: string } | { bytes: Uint8Array; contentType: string | null; finalUrl: string; httpStatus: number };
 
 export function parseHttpUrl(value: string, base?: URL): URL {
   let url: URL;
@@ -112,16 +112,21 @@ function institutionalGate(response: HttpResponse, url: URL, bytes: Uint8Array):
 /**
  * Some hosts (PMC among them) answer a PDF URL with an HTML page such as
  * "Preparing to download..." that only a browser can complete. Fail that
- * candidate early with a clear reason instead of handing HTML to the parser.
+ * candidate early with a clear reason instead of handing HTML to the parser
+ * (which would look like a corrupt PDF).
  */
-function rejectHtmlInsteadOfPdf(response: HttpResponse, bytes: Uint8Array): void {
+function rejectHtmlInsteadOfPdf(response: HttpResponse, bytes: Uint8Array, finalUrl: string): void {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 2048));
   if (head.trimStart().startsWith('%PDF-') || head.includes('%PDF-')) return;
-  const html = /(?:text\/html|application\/xhtml)/i.test(response.headers.get('content-type') ?? '')
+  const contentType = response.headers.get('content-type') ?? 'unknown';
+  const html = /(?:text\/html|application\/xhtml)/i.test(contentType)
     || /<(?:!doctype\s+html|html\b|head\b|body\b)/i.test(head);
   if (html) {
-    throw new FulltextError('DOWNLOAD_NOT_PDF',
-      'The PDF URL returned an HTML page (for example a "preparing to download" interstitial) instead of a PDF.');
+    throw new FulltextError(
+      'DOWNLOAD_NOT_PDF',
+      `The PDF URL returned an HTML page instead of a PDF (Content-Type: ${contentType}; final URL: ${finalUrl}). This is usually a publisher interstitial or bot-protection page, not a corrupt file.`,
+      { httpStatus: response.status },
+    );
   }
 }
 
@@ -172,13 +177,24 @@ export class SafeHttpClient {
             const prefix = await readBytes(response, 32_768, true).catch(() => new Uint8Array());
             institutionalGate(response, url, prefix);
           }
-          if (response.status === 403 || response.status === 429) throw new FulltextError('RATE_LIMITED');
-          if (!response.ok) throw new FulltextError('NO_OPEN_ACCESS_COPY');
-          if (options.pdf && classifyUrl(url) !== 'main_article') throw new FulltextError('MAIN_ARTICLE_NOT_VERIFIED');
+          if (response.status === 403 || response.status === 429) {
+            throw new FulltextError('RATE_LIMITED', undefined, { httpStatus: response.status });
+          }
+          if (!response.ok) {
+            throw new FulltextError('NO_OPEN_ACCESS_COPY', undefined, { httpStatus: response.status });
+          }
+          if (options.pdf && classifyUrl(url) !== 'main_article') {
+            throw new FulltextError('MAIN_ARTICLE_NOT_VERIFIED', undefined, { httpStatus: response.status });
+          }
           const bytes = await readBytes(response, maxBytes);
           if (options.institutional) institutionalGate(response, url, bytes);
-          if (options.pdf) rejectHtmlInsteadOfPdf(response, bytes);
-          return { bytes, contentType: response.headers.get('content-type') };
+          if (options.pdf) rejectHtmlInsteadOfPdf(response, bytes, url.href);
+          return {
+            bytes,
+            contentType: response.headers.get('content-type'),
+            finalUrl: url.href,
+            httpStatus: response.status,
+          };
         } finally {
           await response?.body?.cancel().catch(() => undefined);
           await dispatcher.destroy();
