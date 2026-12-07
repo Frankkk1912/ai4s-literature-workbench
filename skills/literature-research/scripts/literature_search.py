@@ -3483,7 +3483,13 @@ def command_review(args: argparse.Namespace) -> None:
         plan["problem_decomposition"] = decomposition
         plan["query_concepts"] = {"pubmed": trace_query_concepts("pubmed", plan["pubmed_query"], decomposition)}
     openalex_key = get_openalex_api_key(args)
-    use_openalex = bool(openalex_key) and not getattr(args, "no_openalex", False)
+    skip_openalex = bool(getattr(args, "no_openalex", False))
+    use_openalex = bool(openalex_key) and not skip_openalex
+    openalex_skip_reason = None
+    if skip_openalex:
+        openalex_skip_reason = "skipped by --no-openalex"
+    elif not openalex_key:
+        openalex_skip_reason = "no API key"
     openalex_query = ""
     year_filter = ""
     if use_openalex:
@@ -3503,10 +3509,18 @@ def command_review(args: argparse.Namespace) -> None:
         plan["openalex_query"] = ""
         plan["openalex_filters"] = {}
         plan["openalex_api_key"] = False
-        if not getattr(args, "no_openalex", False) and not openalex_key:
+        if openalex_skip_reason == "no API key":
             plan["screening_notes"].append(
                 "OpenAlex was skipped because OPENALEX_API_KEY is not configured; this review is PubMed-only."
             )
+    # OpenAlex is always part of the default multi-db attempt unless --no-openalex.
+    sources_attempted = ["pubmed"]
+    if not skip_openalex:
+        sources_attempted.append("openalex")
+    if args.arxiv:
+        sources_attempted.append("arxiv")
+    if args.wos_export:
+        sources_attempted.append("web-of-science-official-export")
     enabled_sources = ["pubmed"]
     if use_openalex:
         enabled_sources.append("openalex")
@@ -3514,6 +3528,10 @@ def command_review(args: argparse.Namespace) -> None:
         enabled_sources.append("arxiv")
     if args.wos_export:
         enabled_sources.append("web-of-science-official-export")
+    sources_succeeded: list[str] = []
+    sources_failed: list[dict[str, str]] = []
+    if openalex_skip_reason and not skip_openalex:
+        sources_failed.append({"source": "openalex", "reason": openalex_skip_reason})
     plan["workflow"] = "default-retrieval-review" if use_openalex else "common-pubmed-first-review"
     plan["source_routing"] = {
         "enabled": enabled_sources,
@@ -3522,6 +3540,9 @@ def command_review(args: argparse.Namespace) -> None:
         "arxiv_conditional": bool(args.arxiv),
         "web_of_science_export_conditional": bool(args.wos_export),
     }
+    plan["sources_attempted"] = list(sources_attempted)
+    plan["sources_succeeded"] = list(sources_succeeded)
+    plan["sources_failed"] = list(sources_failed)
     plan["limits"] = {"per_source_retrieval": args.limit, "ranked_top_n": args.top_n}
     plan["conditional_enrichment"] = {
         "citation_provider": args.citation_provider,
@@ -3557,6 +3578,7 @@ def command_review(args: argparse.Namespace) -> None:
             )
         )
         source_files.append(str(pubmed_path))
+        sources_succeeded.append("pubmed")
 
         if use_openalex:
             openalex_path = temporary_dir / "openalex.json"
@@ -3571,6 +3593,7 @@ def command_review(args: argparse.Namespace) -> None:
                     )
                 )
                 source_files.append(str(openalex_path))
+                sources_succeeded.append("openalex")
             except (RateLimitError, RuntimeError, OSError, ValueError) as exc:
                 # OpenAlex is a supplementary source: a rate limit or outage must
                 # not throw away the PubMed results that already came back.
@@ -3583,6 +3606,9 @@ def command_review(args: argparse.Namespace) -> None:
                 plan["source_routing"]["enabled"] = [s for s in plan["source_routing"]["enabled"] if s != "openalex"]
                 plan["source_routing"]["degraded"] = [{"source": "openalex", "reason": kind, "detail": str(exc)[:300]}]
                 plan.setdefault("screening_notes", []).append(warning)
+                sources_failed.append({"source": "openalex", "reason": kind})
+                plan["sources_failed"] = list(sources_failed)
+                plan["sources_succeeded"] = list(sources_succeeded)
                 write_json(search_plan_path, plan)
 
         if args.arxiv:
@@ -3595,6 +3621,7 @@ def command_review(args: argparse.Namespace) -> None:
                 )
             )
             source_files.append(str(arxiv_path))
+            sources_succeeded.append("arxiv")
 
         if args.wos_export:
             wos_path = temporary_dir / "wos.json"
@@ -3607,6 +3634,12 @@ def command_review(args: argparse.Namespace) -> None:
                 )
             )
             source_files.append(str(wos_path))
+            sources_succeeded.append("web-of-science-official-export")
+
+        plan["sources_attempted"] = list(sources_attempted)
+        plan["sources_succeeded"] = list(sources_succeeded)
+        plan["sources_failed"] = list(sources_failed)
+        write_json(search_plan_path, plan)
 
         command_merge_rank(
             argparse.Namespace(
@@ -3731,6 +3764,19 @@ def command_review(args: argparse.Namespace) -> None:
             top_n=args.top_n,
             output=str(report_path),
         )
+    )
+    final_plan = load_json(search_plan_path)
+    attempted = final_plan.get("sources_attempted") or sources_attempted
+    succeeded = final_plan.get("sources_succeeded") or sources_succeeded
+    failed = final_plan.get("sources_failed") or sources_failed
+    failed_text = ", ".join(
+        f"{item.get('source')} ({item.get('reason')})" for item in failed
+    ) or "none"
+    print(
+        f"Sources: attempted={','.join(attempted)}; "
+        f"succeeded={','.join(succeeded) or 'none'}; "
+        f"failed={failed_text}",
+        file=sys.stderr,
     )
     print(f"Success! Review outputs written to: {output_dir}")
 

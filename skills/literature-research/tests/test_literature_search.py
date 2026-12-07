@@ -1088,7 +1088,7 @@ class TestWorkflowPlanning(unittest.TestCase):
             ls, "command_search_pubmed", side_effect=pubmed
         ), patch.object(ls, "get_openalex_api_key", return_value=None), patch.object(
             ls, "command_search_openalex"
-        ) as openalex:
+        ) as openalex, contextlib.redirect_stderr(io.StringIO()) as stderr:
             args = type("Args", (), {
                 "question": "GPLD1",
                 "pubmed_query": None,
@@ -1123,6 +1123,11 @@ class TestWorkflowPlanning(unittest.TestCase):
             self.assertEqual(plan["source_routing"]["enabled"], ["pubmed"])
             self.assertFalse(plan["openalex_api_key"])
             self.assertIn("OPENALEX_API_KEY", " ".join(plan["screening_notes"]))
+            self.assertEqual(plan["sources_attempted"], ["pubmed", "openalex"])
+            self.assertEqual(plan["sources_succeeded"], ["pubmed"])
+            self.assertEqual(plan["sources_failed"], [{"source": "openalex", "reason": "no API key"}])
+            self.assertIn("attempted=pubmed,openalex", stderr.getvalue())
+            self.assertIn("failed=openalex (no API key)", stderr.getvalue())
 
     def test_review_falls_back_to_pubmed_when_openalex_is_rate_limited(self) -> None:
         def pubmed(args: object) -> None:
@@ -1171,7 +1176,14 @@ class TestWorkflowPlanning(unittest.TestCase):
             plan = ls.load_json(Path(output_dir) / "search_plan.json")
             self.assertEqual(plan["source_routing"]["enabled"], ["pubmed"])
             self.assertEqual(plan["source_routing"]["degraded"][0]["source"], "openalex")
+            self.assertEqual(plan["sources_attempted"], ["pubmed", "openalex"])
+            self.assertEqual(plan["sources_succeeded"], ["pubmed"])
+            self.assertEqual(
+                plan["sources_failed"],
+                [{"source": "openalex", "reason": "rate limit (HTTP 429)"}],
+            )
             self.assertIn("PubMed results only", stderr.getvalue())
+            self.assertIn("failed=openalex (rate limit (HTTP 429))", stderr.getvalue())
 
     def test_review_rejects_journal_filters_when_default_metrics_are_disabled(self) -> None:
         with tempfile.TemporaryDirectory() as parent:
