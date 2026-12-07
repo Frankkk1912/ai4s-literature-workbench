@@ -13,7 +13,9 @@
 //
 // esbuild is resolved from the package's own node_modules, so run `npm ci` there first.
 import { builtinModules, createRequire } from 'node:module';
-import { cpSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import {
+  cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -47,6 +49,9 @@ export async function buildBundle({ packageDir, entry = join(packageDir, 'src', 
     result = await esbuild.build({
       entryPoints: [entry],
       outfile,
+      // Keep embedded source paths relative to the package, not the caller's cwd,
+      // so `npm run bundle` and CI drift checks produce byte-identical output.
+      absWorkingDir: packageDir,
       bundle: true,
       platform: 'node',
       format: 'esm',
@@ -79,12 +84,12 @@ export async function buildBundle({ packageDir, entry = join(packageDir, 'src', 
   return outfile;
 }
 
-/** Builds <packageDir>/bundle/ : index.mjs plus the files that must ship beside it. */
-export async function bundlePackage(packageDir) {
+/** Builds a self-contained bundle directory: index.mjs plus the files that must ship beside it.
+ *  Default output is <packageDir>/bundle/. Pass outDir to write elsewhere (drift checks). */
+export async function bundlePackage(packageDir, { outDir = join(packageDir, 'bundle') } = {}) {
   if (!existsSync(join(packageDir, 'src', 'index.ts'))) {
     throw new BundleError(`${join(packageDir, 'src', 'index.ts')} does not exist.`);
   }
-  const outDir = join(packageDir, 'bundle');
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const outfile = await buildBundle({ packageDir, outfile: join(outDir, 'index.mjs') });
@@ -99,11 +104,28 @@ export async function bundlePackage(packageDir) {
   if (existsSync(publicSource)) {
     cpSync(publicSource, join(outDir, 'public', 'onboarding'), { recursive: true });
   }
+  // License notices are plain text. Copy with LF so Windows checkouts (CRLF via
+  // text=auto on extensionless LICENSE files) still produce byte-identical bundles.
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'licenses']) {
     const source = join(packageDir, name);
-    if (existsSync(source)) cpSync(source, join(outDir, name), { recursive: true });
+    if (existsSync(source)) copyTreeLf(source, join(outDir, name));
   }
   return outfile;
+}
+
+/** Recursively copies files, rewriting text payloads to LF line endings. */
+function copyTreeLf(source, destination) {
+  const info = statSync(source);
+  if (info.isDirectory()) {
+    mkdirSync(destination, { recursive: true });
+    for (const entry of readdirSync(source)) {
+      copyTreeLf(join(source, entry), join(destination, entry));
+    }
+    return;
+  }
+  const text = readFileSync(source, 'utf8').replace(/\r\n/g, '\n');
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, text);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

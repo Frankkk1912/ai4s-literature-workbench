@@ -130,27 +130,31 @@ for (const file of [
   cpSync(join(repoRoot, file), join(pluginRoot, file));
 }
 
-// Rewrite every host's source entries to bundles. Keep the root .mcp.json relative
-// for other hosts; CodeBuddy expands its own plugin-root variable.
+// Repository manifests already launch the committed self-contained bundles (so a
+// marketplace git copy needs no rewrite). Keep the root .mcp.json relative for
+// other hosts; CodeBuddy expands its own plugin-root variable.
 for (const [file, prefix] of [
   ['.mcp.json', '.'],
   ['.codebuddy-plugin/plugin.json', '${CODEBUDDY_PLUGIN_ROOT}'],
 ]) {
   const config = readJson(file);
-  const rewrites = new Map([
-    [`${prefix}/runtime/dist/index.js`, `${prefix}/runtime/bundle/index.mjs`],
-    [`${prefix}/fulltext-runtime/dist/index.js`, `${prefix}/fulltext-runtime/bundle/index.mjs`],
-  ]);
-  let rewritten = 0;
+  const expected = [
+    `${prefix}/runtime/bundle/index.mjs`,
+    `${prefix}/fulltext-runtime/bundle/index.mjs`,
+  ];
+  const found = [];
   for (const server of Object.values(config.mcpServers)) {
-    server.args = server.args.map((arg) => {
-      if (!rewrites.has(arg)) return arg;
-      rewritten += 1;
-      return rewrites.get(arg);
-    });
+    for (const arg of server.args || []) {
+      if (typeof arg === 'string' && arg.includes('/dist/')) {
+        fail(`${file} still points at dist (${arg}); marketplace installs need bundle entries.`);
+      }
+      if (expected.includes(arg)) found.push(arg);
+    }
   }
   if (JSON.stringify(config).includes('database-browser')) fail(`${file} must not start a database-browser runtime.`);
-  if (rewritten !== rewrites.size) fail(`${file} no longer has the expected dist entries (rewrote ${rewritten} of ${rewrites.size}).`);
+  if (found.length !== expected.length || new Set(found).size !== expected.length) {
+    fail(`${file} must launch ${expected.join(' and ')} (found ${found.join(', ') || 'none'}).`);
+  }
   writeFileSync(join(pluginRoot, file), `${JSON.stringify(config, null, 2)}\n`);
 }
 

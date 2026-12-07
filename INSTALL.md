@@ -39,7 +39,7 @@ Needed by every route except the Claude Desktop `.mcpb`. `<plugin-root>` is the 
 
 **2a. Archive (no build).** Download from `https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/<file>`: the zip and `SHA256SUMS.txt`. Check the zip (`shasum -a 256 <file>` on Mac, `Get-FileHash <file>` in PowerShell) and do not use it if the checksum differs. Extract it; that folder is `<plugin-root>`. It already holds `runtime/bundle/` and `fulltext-runtime/bundle/`.
 
-**2b. Source (build once).** `dist/` is build output and is not in git, so run this once after cloning or after installing from the GitHub address:
+**2b. Source (only when bundles are missing).** Marketplace and git installs ship committed `runtime/bundle/` and `fulltext-runtime/bundle/` entries, so MCP hosts start with only Node—no `npm install` and no bootstrap. Run bootstrap only when those bundles are absent (or when you need a local `dist/` / `node_modules` developer checkout):
 
 ```text
 node <plugin-root>/scripts/bootstrap.mjs
@@ -47,7 +47,7 @@ node <plugin-root>/scripts/bootstrap.mjs
 
 Run it with `node`, never with `.ps1` or `.sh` files.
 
-**Which one you have:** `<plugin-root>/runtime/bundle/index.mjs` exists means archive, so nothing needs building.
+**Which one you have:** `<plugin-root>/runtime/bundle/index.mjs` exists means nothing needs building (release archive or a checkout that ships the committed bundles).
 
 **Node.js.** Running archive or source tools needs Node.js 22.13 or newer (check `node --version`), except the Claude Desktop `.mcpb`. Uploading the zip for skills-only Chat does not need Node.js. If it is missing or older, say "I need Node.js, a free standard tool, installed first", give https://nodejs.org/ (current LTS), and re-run once it is installed.
 
@@ -92,7 +92,7 @@ codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-work
 codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
-The text after `@` is the marketplace name Codex registered. It registered `ai4s-literature-workbench`, not `personal` (the name in `.codex-plugin/marketplace.json` has no effect). If `plugin add` says the plugin is not found, read the name from `codex plugin marketplace list` and use that. If it still fails, use the `config.toml` route under ChatGPT desktop (same file, no skills). Then build once (source only) and restart Codex. Codex may block GitHub until the user approves.
+The text after `@` is the marketplace name Codex registered. It registered `ai4s-literature-workbench`, not `personal` (the name in `.codex-plugin/marketplace.json` has no effect). If `plugin add` says the plugin is not found, read the name from `codex plugin marketplace list` and use that. If it still fails, use the `config.toml` route under ChatGPT desktop (same file, no skills). Then restart Codex (committed bundles need no build). Codex may block GitHub until the user approves.
 
 ### ChatGPT desktop
 
@@ -133,13 +133,13 @@ Ask the user to restart ChatGPT desktop. Skills are not loaded by this route. Sa
 
 Try in order and say which you used.
 
-**1. Plugin marketplace (unverified).** Add `https://github.com/Frankkk1912/ai4s-literature-workbench` as a plugin marketplace in the app and install `ai4s-literature-workbench`. Then build once (source only) and restart.
+**1. Plugin marketplace (unverified).** Add `https://github.com/Frankkk1912/ai4s-literature-workbench` as a plugin marketplace in the app and install `ai4s-literature-workbench`. Then restart (committed bundles need no build).
 
 **2. MCP config file (verified on Windows 11 for the source shape; Mac and archive paths unverified).**
 
 - File: `~/.workbuddy/mcp.json` (Windows: `%USERPROFILE%\.workbuddy\mcp.json`). The name has no leading dot, unlike this repository's `.mcp.json`. Do not create a second file under another name.
 - Add to the existing file. Keep servers already in it. If a name below is present, do not add it again.
-- For a source build, use `runtime/dist/index.js` and `fulltext-runtime/dist/index.js` instead of the bundle paths.
+- Prefer the committed bundle paths below. A local developer `dist/` build may still use `runtime/dist/index.js` and `fulltext-runtime/dist/index.js` when those files exist.
 
 ```json
 {
@@ -172,11 +172,11 @@ Unverified.
 /plugin install ai4s-literature-workbench@ai4s-literature-workbench
 ```
 
-Then build once (source only) and restart.
+Then restart (committed bundles need no build).
 
 ### Trae and Qoder
 
-From the clone (built once) or the extracted archive, replace the folder with the user's project:
+From the clone (bundles already present) or the extracted archive, replace the folder with the user's project:
 
 ```text
 node scripts/install-host.mjs --host trae --target <project-folder>

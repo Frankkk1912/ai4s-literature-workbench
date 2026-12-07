@@ -67,7 +67,24 @@ for (const [host, variable] of [
 }
 
 test('the shared project MCP config stays relative for non-plugin hosts', () => {
-  assert.deepEqual(projectMcp['ai4s-literature-zotero'].args, ['./runtime/dist/index.js']);
-  assert.deepEqual(projectMcp['ai4s-literature-fulltext'].args, ['./fulltext-runtime/dist/index.js']);
+  assert.deepEqual(projectMcp['ai4s-literature-zotero'].args, ['./runtime/bundle/index.mjs']);
+  assert.deepEqual(projectMcp['ai4s-literature-fulltext'].args, ['./fulltext-runtime/bundle/index.mjs']);
   for (const server of Object.values(projectMcp)) assert.equal(server.cwd, '.');
+});
+
+test('Cursor / Agent Plugins mcp.json launches committed bundles from CURSOR_PLUGIN_ROOT', () => {
+  const cursor = readJson('mcp.json');
+  assert.deepEqual(Object.keys(cursor.mcpServers).sort(), Object.keys(projectMcp).sort());
+  assert.deepEqual(cursor.mcpServers['ai4s-literature-zotero'].args, [
+    '${CURSOR_PLUGIN_ROOT}/runtime/bundle/index.mjs',
+  ]);
+  assert.deepEqual(cursor.mcpServers['ai4s-literature-fulltext'].args, [
+    '${CURSOR_PLUGIN_ROOT}/fulltext-runtime/bundle/index.mjs',
+  ]);
+  assert.equal(cursor.mcpServers['ai4s-literature-zotero'].cwd, '${CURSOR_PLUGIN_ROOT}');
+  assert.equal(cursor.mcpServers['ai4s-literature-fulltext'].cwd, '${CURSOR_PLUGIN_ROOT}');
+  assert.deepEqual(
+    cursor.mcpServers['ai4s-literature-zotero'].env,
+    projectMcp['ai4s-literature-zotero'].env,
+  );
 });

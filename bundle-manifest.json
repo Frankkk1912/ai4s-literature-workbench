@@ -32,13 +32,13 @@
       "id": "runtime",
       "path": "runtime",
       "kind": "mcp-runtime",
-      "markers": ["package.json", "package-lock.json", "src/index.ts", "tsconfig.json"]
+      "markers": ["package.json", "package-lock.json", "src/index.ts", "tsconfig.json", "bundle/index.mjs"]
     },
     {
       "id": "fulltext-runtime",
       "path": "fulltext-runtime",
       "kind": "mcp-runtime",
-      "markers": ["package.json", "package-lock.json", "src/index.ts", "tsconfig.json"]
+      "markers": ["package.json", "package-lock.json", "src/index.ts", "tsconfig.json", "bundle/index.mjs"]
     },
     {
       "id": "literature-metrics",
@@ -50,7 +50,11 @@
   "host_manifests": [
     ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
-    ".mcp.json"
+    ".codebuddy-plugin/plugin.json",
+    ".cursor-plugin/plugin.json",
+    ".mcp.json",
+    "mcp.json",
+    "plugin.json"
   ],
   "support": ["scripts", "tests", "docs"],
   "packages": [
@@ -78,16 +82,16 @@
   ],
   "artifacts": [
     {
-      "path": "runtime/dist/index.js",
+      "path": "runtime/bundle/index.mjs",
       "role": "mcp-stdio-entry",
       "mcp_server": "ai4s-literature-zotero",
-      "produced_by": "cd runtime && npm ci && npm run build"
+      "produced_by": "cd runtime && npm ci && npm run bundle"
     },
     {
-      "path": "fulltext-runtime/dist/index.js",
+      "path": "fulltext-runtime/bundle/index.mjs",
       "role": "mcp-stdio-entry",
       "mcp_server": "ai4s-literature-fulltext",
-      "produced_by": "cd fulltext-runtime && npm ci && npm run build"
+      "produced_by": "cd fulltext-runtime && npm ci && npm run bundle"
     }
   ]
 }
