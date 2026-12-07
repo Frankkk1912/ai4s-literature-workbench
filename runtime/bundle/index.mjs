@@ -205261,7 +205261,7 @@ function selectVocabularyEntries(vocabulary, text2, collectionKey, limit) {
 }
 
 // src/tools/semantic-tag-context.ts
-function project2(item) {
+function project2(item, versionSource) {
   const data2 = item?.data ?? item ?? {};
   if (["attachment", "note", "annotation"].includes(String(data2.itemType ?? ""))) return null;
   const tags = Array.isArray(data2.tags) ? data2.tags : [];
@@ -205269,6 +205269,7 @@ function project2(item) {
   return {
     item_key: item?.key ?? data2.key,
     version: item?.version ?? data2.version,
+    version_source: versionSource,
     item_type: data2.itemType,
     title: data2.title ?? "(untitled)",
     abstract: abstract.slice(0, 6e3),
@@ -205282,7 +205283,7 @@ function project2(item) {
 var semanticTagContext = {
   name: "zotero_semantic_tag_context",
   title: "Prepare semantic-tag context",
-  description: "Read one item set or collection for Agent semantic tagging. Returns title/abstract evidence, existing AI4S:Semantic tags, automatic tags, the current vocabulary revision, and a compact reusable English vocabulary subset. Use the returned revision and item versions with zotero_apply_semantic_tags. No writes.",
+  description: "Read one item set or collection for Agent semantic tagging. Returns title/abstract evidence, existing AI4S:Semantic tags, automatic tags, the current vocabulary revision, and a compact reusable English vocabulary subset. Item versions come from the cloud Web API whenever a key is available (the same counter zotero_apply_semantic_tags validates), with version_source set to cloud or local. Use the returned revision and item versions with zotero_apply_semantic_tags. No writes.",
   inputSchema: {
     item_keys: external_exports.array(external_exports.string().regex(/^[A-Z0-9]{8}$/)).min(1).max(50).optional(),
     collection_key: external_exports.string().regex(/^[A-Z0-9]{8}$/).optional(),
@@ -205302,12 +205303,28 @@ var semanticTagContext = {
     const items = [];
     let totalResults;
     let libraryVersion;
+    const preferCloud = ctx.web.hasKey === true;
+    const versionSource = preferCloud ? "cloud" : "local";
+    const readItem = async (key) => preferCloud ? ctx.web.getItem(library, key) : ctx.router.getItem(key, { library });
     if (args.item_keys) {
       for (const key of args.item_keys) {
-        const projected = project2(await ctx.router.getItem(key, { library }));
+        const projected = project2(await readItem(key), versionSource);
         if (projected) items.push(projected);
       }
       totalResults = items.length;
+    } else if (preferCloud) {
+      const result = await ctx.web.listItems(library, {
+        collectionKey: args.collection_key,
+        top: true,
+        limit: args.limit ?? 25,
+        start: args.start ?? 0
+      });
+      for (const item of result.data) {
+        const projected = project2(item, versionSource);
+        if (projected) items.push(projected);
+      }
+      totalResults = result.totalResults;
+      libraryVersion = result.lastModifiedVersion;
     } else {
       const result = await ctx.router.searchItems({
         library,
@@ -205317,7 +205334,7 @@ var semanticTagContext = {
         start: args.start ?? 0
       });
       for (const item of result.data) {
-        const projected = project2(item);
+        const projected = project2(item, versionSource);
         if (projected) items.push(projected);
       }
       totalResults = result.totalResults;
@@ -205333,6 +205350,7 @@ var semanticTagContext = {
       totalResults,
       libraryVersion,
       start: args.start ?? 0,
+      version_source: versionSource,
       vocabulary: {
         revision: vocabulary.revision,
         language: vocabulary.language,
@@ -205348,7 +205366,7 @@ var semanticTagContext = {
         language: "en",
         specific_entity_requires_principal_subject: true
       }
-    }, `Prepared ${items.length} item(s) with vocabulary revision ${vocabulary.revision} (${selected.entries.length}/${selected.total} entries).`);
+    }, `Prepared ${items.length} item(s) with vocabulary revision ${vocabulary.revision} (${selected.entries.length}/${selected.total} entries) using ${versionSource} versions.`);
   }
 };
 var semantic_tag_context_default = semanticTagContext;
@@ -205375,6 +205393,10 @@ function regularItem(data2) {
 function timestampName() {
   return (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
 }
+function differentVersionScale2(expected, current) {
+  return expected !== null && current !== null && expected > 0 && current > 0 && Math.max(expected, current) / Math.min(expected, current) >= 10;
+}
+var VERSION_CONFLICT_HINT = "version-conflict: expected_version does not match the cloud Web API item version. zotero_semantic_tag_context must return cloud versions (version_source=cloud); local API counters are a separate sequence and will always 412.";
 async function persistJson(path, value) {
   await mkdir12(dirname18(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}`;
@@ -205484,12 +205506,18 @@ async function executeSemanticTags(ctx, library, input) {
       const finalTags = [...retained, ...desired.map(({ entry }) => ({ tag: semanticTag(entry.canonical) }))];
       const reasonCodes = [];
       let decision = "update";
+      let expectedVersion = recommendation.expected_version;
       if (!regularItem(data2)) {
         decision = "skip";
         reasonCodes.push("non-bibliographic-item");
       } else if (currentVersion !== recommendation.expected_version) {
-        decision = "skip";
-        reasonCodes.push("version-conflict");
+        if (differentVersionScale2(recommendation.expected_version, currentVersion) && currentVersion !== null) {
+          expectedVersion = currentVersion;
+          reasonCodes.push("local-cloud-version-refreshed");
+        } else {
+          decision = "skip";
+          reasonCodes.push(VERSION_CONFLICT_HINT);
+        }
       } else if (JSON.stringify(finalTags) === JSON.stringify(rawTags.map(normalizedTag))) {
         decision = "unchanged";
         reasonCodes.push("already-current");
@@ -205497,7 +205525,7 @@ async function executeSemanticTags(ctx, library, input) {
       if (!desired.length) reasonCodes.push("no-confident-tag");
       return {
         item_key: recommendation.item_key,
-        expected_version: recommendation.expected_version,
+        expected_version: expectedVersion,
         title: String(data2.title ?? "(untitled)"),
         evidence_depth: recommendation.evidence_depth,
         desired: desired.map(({ entry, proposal }) => ({
@@ -205536,9 +205564,10 @@ async function executeSemanticTags(ctx, library, input) {
     const successfulActions = [];
     for (const action of actions) {
       if (action.decision === "skip") {
+        const conflicted = action.reason_codes.some((code) => code.startsWith("version-conflict"));
         results.push({
           item_key: action.item_key,
-          outcome: action.reason_codes.includes("version-conflict") ? "conflicted" : "skipped",
+          outcome: conflicted ? "conflicted" : "skipped",
           zotero_version: action.expected_version,
           before_semantic_tags: action.before_semantic_tags,
           after_semantic_tags: action.before_semantic_tags,
@@ -207425,12 +207454,16 @@ async function syncLiteratureProject(ctx, lib, input) {
     else metricsMissing += 1;
   }
   const enrichment = evidenceDocument?.easyscholar_enrichment;
+  const enrichmentStatus = typeof enrichment?.status === "string" ? enrichment.status : null;
+  const metricsApplied = metricsById.size > 0;
   const metrics = {
     updated: metricsById.size,
-    missing: metricsMissing,
+    missing: metricsApplied || enrichmentStatus ? metricsMissing : 0,
     preprintsSkipped: metricsPreprintsSkipped,
     displayYear: metricYear,
-    status: typeof enrichment?.status === "string" ? enrichment.status : metricsById.size ? "present-without-summary" : "not-run"
+    status: enrichmentStatus ?? (metricsApplied ? "present-without-summary" : "skipped-no-enrichment-input"),
+    applied: metricsApplied,
+    skipped_reason: metricsApplied || enrichmentStatus ? null : "no-enrichment-input"
   };
   let priorityMetadata;
   const priorityLevels = /* @__PURE__ */ new Map();
@@ -207637,6 +207670,8 @@ var syncLiteratureProjectTool = {
       metrics_preprint_skipped: result.metrics.preprintsSkipped,
       display_metric_year: result.metrics.displayYear,
       metrics_status: result.metrics.status,
+      metrics_applied: result.metrics.applied,
+      metrics_skipped_reason: result.metrics.skipped_reason,
       ...result.reviewId ? { review_id: result.reviewId } : {},
       ...result.createReview ? { create_review: result.createReview } : {}
     };
@@ -208168,6 +208203,7 @@ var corpusEntrySchema = external_exports.object({
   item_version: nonnegativeInt,
   title: nonBlank,
   doi: nonBlank.nullable(),
+  pmid: nonBlank.nullable().optional(),
   attachment_key: attachmentKeySchema.nullable(),
   text_status: external_exports.enum(["full_text", "abstract_only", "no_text"]),
   text_source: external_exports.enum(["zotero_cloud_fulltext", "pdf_bytes", "local_ft_cache"]).nullable(),
@@ -208901,6 +208937,7 @@ async function buildEntry(directory, ctx, project4, item, options) {
     item_version: itemVersion(item),
     title: field(data2.title)?.trim() ?? item_key,
     doi: normalizeDoi5(data2.DOI),
+    pmid: pubmedId({}, data2) ?? null,
     attachment_key: null,
     text_status: "no_text",
     text_source: null,
@@ -209847,23 +209884,43 @@ async function listReviewHighlights(directory, router, options) {
   const query = options.query && normalizeForMatch(options.query).toLowerCase();
   const candidates = [];
   const unavailable2 = [];
+  const corpus_text_unavailable = [];
   const offset = options.offset ?? 0;
   const limit = options.limit ?? 8;
   let total = 0;
+  if (itemKeys) {
+    for (const key of itemKeys) {
+      if (!corpus.entries.some((entry) => entry.item_key === key)) {
+        unavailable2.push({ item_key: key, reason: "not_in_corpus" });
+      }
+    }
+  }
   for (const item of corpus.entries) {
     if (itemKeys && !itemKeys.has(item.item_key)) continue;
-    const attachments = /* @__PURE__ */ new Set([item.attachment_key, ...item.other_attachment_keys ?? []]);
+    const attachments = [.../* @__PURE__ */ new Set([item.attachment_key, ...item.other_attachment_keys ?? []])].filter((key) => Boolean(key));
+    if (!attachments.length) {
+      unavailable2.push({
+        item_key: item.item_key,
+        attachment_key: null,
+        annotation_count: item.annotations_count ?? 0,
+        reason: "no_pdf_attachment"
+      });
+      continue;
+    }
+    let itemAnnotationCount = 0;
+    let listedAny = false;
     for (const attachment_key of attachments) {
-      if (!attachment_key) continue;
       try {
         const annotations = await listAttachmentAnnotations(router, project4.library, attachment_key);
+        listedAny = true;
         for (const annotation of annotations.sort((a, b) => a.item_key.localeCompare(b.item_key, "en"))) {
           if (annotation.annotation_type !== "highlight" || !annotation.text) continue;
           if (query && !normalizeForMatch(annotation.text).toLowerCase().includes(query)) continue;
+          itemAnnotationCount += 1;
           const index = total++;
           if (index < offset || candidates.length >= limit) continue;
-          const page = annotationPage(annotation.position);
           const corpus_source = attachment_key === item.attachment_key && item.text_status === "full_text";
+          const page = annotationPage(annotation.position);
           candidates.push({
             item_key: item.item_key,
             attachment_key,
@@ -209876,11 +209933,38 @@ async function listReviewHighlights(directory, router, options) {
           });
         }
       } catch {
-        unavailable2.push({ item_key: item.item_key, attachment_key });
+        unavailable2.push({
+          item_key: item.item_key,
+          attachment_key,
+          reason: "annotation_lookup_failed"
+        });
       }
     }
+    if (listedAny && itemAnnotationCount === 0 && (item.annotations_count ?? 0) > 0) {
+      unavailable2.push({
+        item_key: item.item_key,
+        attachment_key: item.attachment_key,
+        annotation_count: item.annotations_count,
+        reason: "no_highlight_text"
+      });
+    } else if (listedAny && itemAnnotationCount > 0 && item.text_status !== "full_text") {
+      corpus_text_unavailable.push({
+        item_key: item.item_key,
+        attachment_key: item.attachment_key,
+        annotation_count: itemAnnotationCount,
+        reason: "corpus_text_unavailable"
+      });
+    }
   }
-  return { candidates, total, offset, unavailable: unavailable2 };
+  return {
+    candidates,
+    total,
+    offset,
+    unavailable: unavailable2,
+    corpus_text_unavailable,
+    annotations_applied: true,
+    annotations_skipped_reason: null
+  };
 }
 
 // src/features/close-reading/annotations.ts
@@ -210922,14 +211006,31 @@ import { basename as basename5, join as join33 } from "node:path";
 async function loadDraftSources(directory) {
   const project4 = await loadReviewProject(directory);
   const [corpus, evidence] = await Promise.all([loadReviewCorpus(directory, project4), readEvidence(directory)]);
+  const items = new Map(corpus.entries.map((item) => [item.item_key, item]));
+  const byPmid = /* @__PURE__ */ new Map();
+  const byDoi = /* @__PURE__ */ new Map();
+  for (const item of corpus.entries) {
+    if (item.pmid && !byPmid.has(item.pmid)) byPmid.set(item.pmid, item);
+    if (item.doi && !byDoi.has(item.doi)) byDoi.set(item.doi, item);
+  }
   return {
     project: project4,
-    items: new Map(corpus.entries.map((item) => [item.item_key, item])),
+    items,
+    byPmid,
+    byDoi,
     cards: new Map(evidence.cards.map((card) => [card.card_id, card]))
   };
 }
 function resolveDraftReference(reference3, sources) {
   if (reference3.kind === "invalid") return { code: "fabricated_key" };
+  if (reference3.kind === "pmid") {
+    const item2 = sources.byPmid.get(reference3.key);
+    return item2 ? { item: item2 } : { code: "unknown_item" };
+  }
+  if (reference3.kind === "doi") {
+    const item2 = sources.byDoi.get(reference3.key);
+    return item2 ? { item: item2 } : { code: "unknown_item" };
+  }
   if (reference3.kind === "item") {
     const item2 = sources.items.get(reference3.key);
     return item2 ? { item: item2 } : { code: "unknown_item" };
@@ -210945,17 +211046,26 @@ import { join as join32 } from "node:path";
 
 // src/features/review/draft-markers.ts
 var MARKER2 = /[\[［][^\S\r\n]*[@＠][^\[［\]］\r\n]*[\]］]/gu;
+var INLINE_PMID = /\bPMID\s*[:：]?\s*(\d{5,9})\b/giu;
+var INLINE_DOI = /\b(?:doi\s*:\s*|https?:\/\/(?:dx\.)?doi\.org\/)(10\.\d{4,9}\/[^\s\]］）,;，；>]+)/giu;
 var LOCATOR = /^(?:pp?(?:\.\s*|\s+)|pages?\s+|第\s*)?([\p{L}\p{N}]+?(?:\s*[-‐‑–—−]\s*[\p{L}\p{N}]+?)?)(?:\s*页)?$/iu;
 var SEGMENTER = new Intl.Segmenter("en", { granularity: "sentence" });
 var NEWLINE = /\r\n?|\n/g;
 var HEADING2 = /^ {0,3}#{1,6}(?:[ \t]+|$)/u;
 var LIST_PREFIX = /^(?: {0,3}>[ \t]*)*(?: {0,3}(?:[-+*]|\d+[.)])[ \t]+)?/u;
+function normalizeDoiKey(value) {
+  return value.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/[.\s]+$/u, "").toLowerCase();
+}
 function reference2(text2) {
   const match = /^@\s*([^,;\s]+)(?:\s*,\s*(.*))?$/u.exec(text2.trim());
   const key = match?.[1] ?? text2.trim().replace(/^@/u, "");
   const locator = match?.[2]?.trim().match(LOCATOR)?.[1]?.replace(/\s*[-‐‑–—−]\s*/gu, "\u2013");
   if (!match || match[2] !== void 0 && !locator) return { kind: "invalid", key };
   if (/^EC-[A-Z0-9]+-\d{4}$/u.test(key) && !key.endsWith("-0000")) return { kind: "card", key, locator };
+  const pmid = key.match(/^pmid:(\d{5,9})$/iu)?.[1];
+  if (pmid) return { kind: "pmid", key: pmid, ...locator ? { locator } : {} };
+  const doi = key.match(/^doi:(10\.\d+\/.+)$/iu)?.[1];
+  if (doi) return { kind: "doi", key: normalizeDoiKey(doi), ...locator ? { locator } : {} };
   const itemKey4 = key.replace(/^item:/iu, "");
   if (/^[A-Z0-9]+$/u.test(itemKey4)) return { kind: "item", key: itemKey4, locator };
   return { kind: "invalid", key };
@@ -210993,13 +211103,50 @@ function maskComments(draft) {
     (comment) => comment.replace(/[^\r\n]+/gu, (line) => " ".repeat(line.length))
   );
 }
-function scanMarkers(draft, masked, position) {
+function scanBracketMarkers(draft, masked, position) {
   return Array.from(masked.matchAll(MARKER2), (match) => {
     const end = match.index + match[0].length;
     const text2 = draft.slice(match.index, end);
     const references = text2.slice(1, -1).normalize("NFKC").replaceAll("\u3001", ",").split(";").map(reference2);
     return { ...position(match.index), end, text: text2, references };
   });
+}
+function maskMarkers(masked, markers) {
+  if (!markers.length) return masked;
+  const chars2 = [...masked];
+  for (const marker of markers) {
+    for (let index = marker.start; index < marker.end; index++) {
+      if (chars2[index] !== "\n" && chars2[index] !== "\r") chars2[index] = " ";
+    }
+  }
+  return chars2.join("");
+}
+function scanInlineIdentifiers(draft, masked, position) {
+  const markers = [];
+  for (const match of masked.matchAll(INLINE_PMID)) {
+    const end = match.index + match[0].length;
+    markers.push({
+      ...position(match.index),
+      end,
+      text: draft.slice(match.index, end),
+      references: [{ kind: "pmid", key: match[1] }]
+    });
+  }
+  for (const match of masked.matchAll(INLINE_DOI)) {
+    const end = match.index + match[0].length;
+    markers.push({
+      ...position(match.index),
+      end,
+      text: draft.slice(match.index, end),
+      references: [{ kind: "doi", key: normalizeDoiKey(match[1]) }]
+    });
+  }
+  return markers;
+}
+function scanMarkers(draft, masked, position) {
+  const bracket = scanBracketMarkers(draft, masked, position);
+  const inline2 = scanInlineIdentifiers(draft, maskMarkers(masked, bracket), position);
+  return [...bracket, ...inline2].sort((a, b) => a.start - b.start || a.end - b.end);
 }
 function parseDraftMarkers(draft) {
   return scanMarkers(draft, maskCode(draft), linePositions(draft));
@@ -211089,6 +211236,8 @@ var SEVERITIES = {
   page_mismatch: "error",
   number_mismatch: "error",
   uncited_claim: "error",
+  no_markers_found: "error",
+  fulltext_item_without_card: "warning",
   abstract_only_support: "warning",
   single_source: "info",
   semantic_unsupported: "error",
@@ -211192,7 +211341,7 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     }
     return pages;
   };
-  const segmentation = writing_mode ? { ignoreComments: true, joinWrappedLines: true } : void 0;
+  const segmentation = { ignoreComments: Boolean(writing_mode), joinWrappedLines: true };
   let marker_count = 0;
   for (const sentence of segmentDraft(draft, segmentation)) {
     const firstIssue = issues.length;
@@ -211215,6 +211364,7 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
       });
     };
     marker_count += sentence.markers.length;
+    const itemOnlyFulltext = /* @__PURE__ */ new Map();
     for (const marker of sentence.markers) {
       for (const reference3 of marker.references) {
         const result = resolveDraftReference(reference3, sources);
@@ -211223,7 +211373,7 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
           const messages = {
             fabricated_key: `Invalid citation reference "${reference3.key}".`,
             unknown_card: `Evidence card "${reference3.key}" does not exist.`,
-            unknown_item: `Item "${card2?.item_key ?? reference3.key}" is outside the current corpus.`
+            unknown_item: reference3.kind === "pmid" ? `PMID ${reference3.key} is outside the current corpus.` : reference3.kind === "doi" ? `DOI ${reference3.key} is outside the current corpus.` : `Item "${card2?.item_key ?? reference3.key}" is outside the current corpus.`
           };
           add(
             result.code,
@@ -211240,9 +211390,12 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
           if (!writing_mode && item.text_status === "abstract_only" && item.abstract_text && await pagesFor(item)) {
             quotes.add(item.abstract_text);
             tiers.add("abstract");
+          } else if (!writing_mode && item.text_status === "full_text") {
+            itemOnlyFulltext.set(item.item_key, marker);
           }
           continue;
         }
+        itemOnlyFulltext.delete(item.item_key);
         cardIds.add(card.card_id);
         const cardIssue = (code, message) => add(code, message, marker, card.card_id, card.item_key);
         const stale = item.content_sha256 !== card.content_sha256 || (item.text_status === "abstract_only" ? null : item.attachment_key) !== card.attachment_key;
@@ -211260,6 +211413,20 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
           quotes.add(card.quote);
           tiers.add(card.support_tier);
         }
+      }
+    }
+    for (const [item_key, marker] of itemOnlyFulltext) {
+      add(
+        "fulltext_item_without_card",
+        `Full-text item "${item_key}" was cited without an evidence card, so quotes cannot be audited. Use [@EC-\u2026] instead of [@item:${item_key}].`,
+        marker,
+        void 0,
+        item_key
+      );
+      const item = sources.items.get(item_key);
+      if (item?.abstract_text) {
+        quotes.add(item.abstract_text);
+        tiers.add("abstract");
       }
     }
     const measures = quantities(sentence.prose);
@@ -211338,6 +211505,21 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
       message: "This paragraph has no verified evidence card. Cite its substantive claims or confirm it only states an author aim, hypothesis, or transition."
     });
   }
+  if (marker_count === 0) {
+    const kept = issues.filter((issue2) => issue2.code !== "uncited_claim" && issue2.code !== "uncited_paragraph");
+    issues.length = 0;
+    issues.push({
+      code: "no_markers_found",
+      severity: severities.no_markers_found,
+      line: 1,
+      column: 1,
+      sentence: "",
+      marker: null,
+      card_id: null,
+      item_key: null,
+      message: "No citation markers found. Expected [@EC-\u2026], [@item:KEY], inline PMID <digits>, or doi:10.\u2026 / https://doi.org/10.\u2026."
+    }, ...kept);
+  }
   if (pending.size) throw new Error(`Unknown semantic verdict ID(s): ${[...pending.keys()].join(", ")}.`);
   const summary = {
     sentence_count: sentences.length,
@@ -211354,6 +211536,7 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     else if (issue2.severity === "warning") summary.warnings++;
     else summary.infos++;
   }
+  const fulltextWithoutCard = (summary.by_code.fulltext_item_without_card ?? 0) > 0;
   return {
     schema_version: "1.0",
     draft_sha256,
@@ -211362,6 +211545,8 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     issues,
     sentences,
     semantic_skeleton,
+    fulltext_audit_applied: !fulltextWithoutCard,
+    fulltext_audit_skipped_reason: fulltextWithoutCard ? "fulltext_item_without_card: cite [@EC-\u2026] evidence cards for full-text corpus items" : null,
     ...writing_mode && { writing_mode }
   };
 }

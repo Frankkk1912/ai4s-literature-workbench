@@ -139343,6 +139343,7 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 var MESSAGES = {
   NO_STABLE_IDENTIFIER: "Provide a stable identifier for the selected record.",
   NO_OPEN_ACCESS_COPY: "No legal open-access copy was found.",
+  NO_MATCHING_PROVIDER: "No fulltext provider matched this identifier, so no open-access candidate URL was attempted.",
   INSTITUTION_ACCESS_UNAVAILABLE: "Institutional HTTP retrieval is unavailable for this record. Check the resolver configuration and required identifiers.",
   AUTH_REQUIRED: "The institutional route requires sign-in.",
   CAPTCHA_OR_CHALLENGE: "The institutional route returned an interactive challenge.",
@@ -140015,6 +140016,9 @@ var FulltextBroker = class {
       return code;
     }
     noteRateLimit();
+    if (!candidates.length) {
+      return institutional ? "INSTITUTION_ACCESS_UNAVAILABLE" : "NO_MATCHING_PROVIDER";
+    }
     let lastCode = institutional ? "INSTITUTION_ACCESS_UNAVAILABLE" : "NO_OPEN_ACCESS_COPY";
     for (const candidate of candidates) {
       if ((await this.requireJob(id)).state === "canceled") return;
@@ -144605,7 +144609,7 @@ function pmcBucketHttpsUrl(value, versionPrefix) {
   if (!key.startsWith(`${versionPrefix}/`) || !/^[\w.-]+\/[\w.-]+\.pdf$/i.test(key)) return null;
   return `${PMC_BUCKET}/${key}`;
 }
-var RXIV_DOI = /^10\.1101\/[a-z0-9._-]+$/i;
+var RXIV_DOI = /^10\.(?:1101|64898)\/[a-z0-9._-]+$/i;
 function rxivServerFromRepository(repositoryId) {
   const match = /^(biorxiv|medrxiv):\s*(.+)$/i.exec(repositoryId.trim());
   if (!match) return null;
@@ -144663,7 +144667,9 @@ var OaAdapter = class {
     }
     const arxivId = (record2.arxivId ? normalizeArxivId(record2.arxivId) : null) ?? arxivIdFromRepository(record2.repositoryId ?? "");
     if (arxivId) candidates.push(this.arxivCandidate(arxivId));
-    if (record2.doi) candidates.push(...await this.rxivCandidates(record2).catch(() => []));
+    if (record2.doi || record2.repositoryId) {
+      candidates.push(...await this.rxivCandidates(record2).catch(() => []));
+    }
     for (const url2 of record2.candidateUrls) {
       candidates.push({
         provider: "candidate-oa-url",
@@ -144759,8 +144765,9 @@ var OaAdapter = class {
   /**
    * bioRxiv/medRxiv preprint PDFs. A repository_id with an explicit server
    * prefix builds the documented `content/<doi>v1.full.pdf` URL directly; a
-   * bare 10.1101 DOI asks the public api.biorxiv.org details endpoint which
-   * server hosts it (and its latest version) before building the same URL.
+   * bare 10.1101 / 10.64898 DOI asks the public api.biorxiv.org details
+   * endpoint which server hosts it (and its latest version) before building
+   * the same URL.
    */
   async rxivCandidates(record2) {
     const explicit = record2.repositoryId ? rxivServerFromRepository(record2.repositoryId) : null;
