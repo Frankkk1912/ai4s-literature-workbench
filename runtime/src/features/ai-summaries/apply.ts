@@ -87,6 +87,7 @@ export async function executeAiSummaries(
     trigger: 'explicit-user-request';
     mode: SummaryMode;
     items: AiSummaryRecommendation[];
+    dry_run?: boolean;
   },
 ): Promise<Record<string, unknown>> {
   if (input.trigger !== 'explicit-user-request') throw new Error('AI Summary writes require explicit user request');
@@ -113,6 +114,32 @@ export async function executeAiSummaries(
   const receiptPath = join(root, 'receipts', `${stem}.json`);
   await persistJson(planPath, plan);
 
+  if (input.dry_run) {
+    return {
+      dry_run: true,
+      status: 'preview',
+      plan_hash: plan.plan_hash,
+      plan_path: planPath,
+      version_source: 'cloud',
+      actions: actions.map((action) => ({
+        item_key: action.item_key,
+        decision: action.decision,
+        expected_version: action.expected_version,
+        live_version: action.live_version,
+        text: action.text,
+        final_extra_preview: action.final_extra,
+        reason_codes: action.reason_codes,
+      })),
+      summary: {
+        create: actions.filter((action) => action.decision === 'create').length,
+        refresh: actions.filter((action) => action.decision === 'refresh').length,
+        unchanged: actions.filter((action) => action.decision === 'unchanged').length,
+        stale: actions.filter((action) => action.decision === 'stale').length,
+        skip: actions.filter((action) => action.decision === 'skip').length,
+        conflict: actions.filter((action) => action.decision === 'conflict').length,
+      },
+    };
+  }
 
   const results: Array<Record<string, unknown>> = [];
   for (const action of actions) {
@@ -165,6 +192,7 @@ export async function executeAiSummaries(
   };
   await persistJson(receiptPath, receipt);
   return {
+    dry_run: false,
     status: receipt.status, plan_hash: plan.plan_hash, plan_path: planPath, receipt_path: receiptPath,
     version_source: 'cloud', summary,
   };

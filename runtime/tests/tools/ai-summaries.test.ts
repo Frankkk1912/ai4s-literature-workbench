@@ -102,6 +102,21 @@ describe('AI Summary context', () => {
 });
 
 describe('AI Summary application', () => {
+  it('dry-runs a Extra preview without writing (#43)', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ai-summaries-dry-'));
+    const item = { key: 'ITEM0001', version: 4, data: {
+      itemType: 'journalArticle', title, abstractNote: abstract, extra: 'Human note',
+    } };
+    const patchItem = vi.fn();
+    const ctx = { config: { dataDir }, web: { getItem: vi.fn(async () => structuredClone(item)), patchItem } } as any;
+    const result = await executeAiSummaries(ctx, library, {
+      trigger: 'explicit-user-request', mode: 'missing', dry_run: true, items: [recommendation()],
+    });
+    expect(result).toMatchObject({ dry_run: true, status: 'preview', version_source: 'cloud' });
+    expect((result.actions as any[])[0]).toMatchObject({ decision: 'create', text: recommendation().text });
+    expect(patchItem).not.toHaveBeenCalled();
+  });
+
   it('creates only AI4S-Summary Extra, preserves other metadata, and writes plan/receipt', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'ai-summaries-'));
     const item = { key: 'ITEM0001', version: 4, data: {
