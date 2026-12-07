@@ -7,6 +7,17 @@ import { loadReviewProject } from './project.js';
 import type { CorpusEntry } from './schemas.js';
 import { normalizeForMatch, pageOffsets } from './text-layer.js';
 
+/** Expand a chunk so review_passages snippets end on sentence punctuation (#24). */
+export function expandToSentenceBoundary(paragraph: string, start: number, end: number) {
+  let from = start;
+  let to = end;
+  while (from > 0 && !/[.!?。！？\n]/.test(paragraph[from - 1]!)) from--;
+  while (from < to && /\s/.test(paragraph[from]!)) from++;
+  while (to < paragraph.length && !/[.!?。！？]/.test(paragraph[to - 1]!)) to++;
+  if (to < paragraph.length && /[.!?。！？]/.test(paragraph[to]!)) to++;
+  return { start: from, end: to, text: paragraph.slice(from, to) };
+}
+
 export function reviewPageLocation(
   entry: CorpusEntry,
   location: { page: number; page_label: string; char_start: number; paragraph: number },
@@ -53,16 +64,17 @@ export async function searchReviewPassages(directory: string, query: string, lim
       for (const p of paragraphs) {
         const paragraph = page.text.slice(p.char_start, p.char_end);
         for (const chunk of chunkWithOffsets(paragraph)) {
-          const char_start = offset + p.char_start + chunk.start;
-          index.addDoc(String(passages.length), normalizeForMatch(chunk.text));
+          const expanded = expandToSentenceBoundary(paragraph, chunk.start, chunk.end);
+          const char_start = offset + p.char_start + expanded.start;
+          index.addDoc(String(passages.length), normalizeForMatch(expanded.text));
           passages.push({
             item_key: entry.item_key,
             attachment_key: entry.text_status === 'full_text' ? entry.attachment_key : null,
             support_tier: entry.text_status === 'full_text' ? 'full_text' as const : 'abstract' as const,
             ...reviewPageLocation(entry, { page: page.page, page_label: page.page_label, char_start, paragraph: p.index }, page.text.length),
             char_start,
-            char_end: offset + p.char_start + chunk.end,
-            snippet: chunk.text,
+            char_end: offset + p.char_start + expanded.end,
+            snippet: expanded.text,
           });
         }
       }
