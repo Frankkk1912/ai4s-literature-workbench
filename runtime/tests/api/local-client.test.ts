@@ -65,15 +65,19 @@ describe('LocalApiClient', () => {
       expect((await makeLocal(older).probe()).serverId).toBeUndefined();
     });
 
-    it('tells a switched-off setting (403) from a closed Zotero', async () => {
+    it('tells a switched-off setting (403) from a closed Zotero vs other probe failures (#10)', async () => {
       const off = vi.fn(async () => new Response('Forbidden', { status: 403 }));
       expect((await makeLocal(off).probe()).state).toBe('forbidden');
       const closed = vi.fn(async () => {
         throw new TypeError('fetch failed');
       });
-      expect((await makeLocal(closed).probe()).state).toBe('unreachable');
+      expect(await makeLocal(closed).probe()).toMatchObject({ state: 'unreachable', reason: 'connection_refused' });
+      const refused = vi.fn(async () => {
+        throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:23119'), { code: 'ECONNREFUSED' });
+      });
+      expect((await makeLocal(refused).probe()).state).toBe('unreachable');
       const broken = vi.fn(async () => new Response('x', { status: 500 }));
-      expect((await makeLocal(broken).probe()).state).toBe('unreachable');
+      expect(await makeLocal(broken).probe()).toMatchObject({ state: 'error', reason: 'http_500' });
     });
   });
 

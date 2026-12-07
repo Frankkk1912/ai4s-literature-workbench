@@ -162,7 +162,9 @@ export class LibraryRouter {
         if (dataAnswer) return { ...(await cloud()), source: 'cloud' };
         this.capabilities.localApi = false;
         this.capabilities.localState =
-          err instanceof LocalApiError && err.status === 403 ? 'forbidden' : 'unreachable';
+          err instanceof LocalApiError && err.status === 403 ? 'forbidden'
+            : err instanceof LocalApiError ? 'error'
+              : 'unreachable';
         this.lastProbeAt = this.now();
       }
     }
