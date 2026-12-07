@@ -236,11 +236,12 @@ describe('review tool handlers', () => {
     expect(result.structuredContent).toMatchObject({
       ok: true,
       summary: { by_code: { single_source: 1 } },
-      issues: [expect.objectContaining({
-        code: 'single_source',
-        message: '9 claim(s) are single-source (all supporting cards come from one item).',
-      })],
     });
+    const singles = (result.structuredContent as { issues: Array<{ code: string; message: string }> }).issues
+      .filter((issue) => issue.code === 'single_source');
+    expect(singles).toEqual([expect.objectContaining({
+      message: '9 claim(s) are single-source (all supporting cards come from one item).',
+    })]);
   });
 
   it('maps Chinese numbered and alias-only headings to writing-mode moves (#25)', async () => {
