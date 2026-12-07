@@ -79,13 +79,24 @@ Use `proposal_background` for 开题报告背景 / 立项依据 or
 | `rationale_hypothesis` | 立项依据与研究假设. In a proposal, connect the gap and evidence to the proposed approach and a testable hypothesis or research question. |
 | `study_aim` | 研究目的. In an introduction, state the study aim that addresses the gap and any prespecified hypothesis relevant to it. |
 
-Pass the selected `writing_mode` to both validators. In JSON outlines, put the
-move ID in `sections[].section_id`. In Markdown outlines, start the section
-heading with the ID, for example `## field_context 领域背景`. Put at least one
-claim citing a saved evidence card directly under each required move. In the final move,
-cite the rationale supporting the proposed hypothesis, question, or aim.
-The draft can carry the moves in continuous prose. The agent checks their
-order and scientific content.
+Pass the selected `writing_mode` to both validators.
+
+| Writing mode | Required move IDs (in order) |
+| --- | --- |
+| `proposal_background` | `field_context`, `mechanism`, `knowledge_gap`, `rationale_hypothesis` |
+| `manuscript_introduction` | `field_context`, `mechanism`, `knowledge_gap`, `study_aim` |
+
+In JSON outlines, put the move ID in `sections[].section_id`. In Markdown
+outlines, either start the heading with the English ID
+(`## field_context 领域背景`) **or** use a recognized bilingual alias after an
+optional number (`## 1. 研究背景`, `## 分子机制`, `## 知识空缺`, `## 研究目的` /
+`## 立项依据`). Accepted aliases include 领域背景/研究背景/背景 →
+`field_context`; 分子机制/机制 → `mechanism`; 知识空缺/知识空白/空白/缺口 →
+`knowledge_gap`; 立项依据/假说/立题 → `rationale_hypothesis`; 研究目的/目的 →
+`study_aim`. Put at least one claim citing a saved evidence card directly under
+each required move. In the final move, cite the rationale supporting the
+proposed hypothesis, question, or aim. The draft can carry the moves in
+continuous prose. The agent checks their order and scientific content.
 
 Every substantive claim must cite a saved evidence card with `[@EC-…]`.
 Prefer cards promoted from verified close reading. Follow the Evidence Order

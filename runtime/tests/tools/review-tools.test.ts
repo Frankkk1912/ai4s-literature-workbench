@@ -222,6 +222,58 @@ describe('review tool handlers', () => {
     });
   });
 
+  it('maps Chinese numbered and alias-only headings to writing-mode moves (#25)', async () => {
+    const mock = reviewMock(dataDir);
+    const quote = 'The calibration recorded a plateau in the simulated field.';
+    const card = 'EC-A-0001';
+    const claim = 'A plateau occurred';
+    mock.items.set('A', article('A', { abstractNote: quote }));
+    await call('review_project_init', { ...init, scope: { item_keys: ['A'] } }, mock.ctx);
+    await call('review_corpus_build', { slug }, mock.ctx);
+    await call('review_evidence_add', { slug, cards: { item_key: 'A', quote, claim, claim_type: 'finding' } }, mock.ctx);
+
+    const claimLine = `- ${claim} (仅有摘要) [@${card}].`;
+    const numbered = [
+      '# 论文引言',
+      '## 1. 研究背景', claimLine,
+      '## 2. 分子机制', claimLine,
+      '## 3. 知识空缺', claimLine,
+      '## 4. 研究目的', claimLine,
+    ].join('\n');
+    const numberedResult = await call('review_outline_check', {
+      slug, outline_text: numbered, writing_mode: 'manuscript_introduction',
+    }, mock.ctx);
+    expect(numberedResult.structuredContent).toMatchObject({
+      ok: true, covered_moves: ['field_context', 'mechanism', 'knowledge_gap', 'study_aim'], missing_moves: [],
+    });
+    expect(numberedResult.content[0]?.text).toContain('Required moves covered: 4/4');
+
+    const aliasesOnly = [
+      '# 开题报告背景',
+      '## 领域背景', claimLine,
+      '## 机制', claimLine,
+      '## 空白', claimLine,
+      '## 立项依据', claimLine,
+    ].join('\n');
+    const aliasResult = await call('review_outline_check', {
+      slug, outline_text: aliasesOnly, writing_mode: 'proposal_background',
+    }, mock.ctx);
+    expect(aliasResult.structuredContent).toMatchObject({
+      ok: true, covered_moves: ['field_context', 'mechanism', 'knowledge_gap', 'rationale_hypothesis'], missing_moves: [],
+    });
+
+    const unmapped = await call('review_outline_check', {
+      slug,
+      writing_mode: 'manuscript_introduction',
+      outline_text: ['# Draft', '## 1. 前言', claimLine].join('\n'),
+    }, mock.ctx);
+    expect(unmapped.structuredContent).toMatchObject({ ok: false, missing_moves: expect.arrayContaining(['field_context']) });
+    const missing = (unmapped.structuredContent as { issues: Array<{ code: string; message: string }> }).issues
+      .find((issue) => issue.code === 'missing_required_move');
+    expect(missing?.message).toMatch(/No section maps to move `field_context`/u);
+    expect(missing?.message).toMatch(/outline\.json with section_id/u);
+  });
+
   it('lists Zotero highlights as paginated candidates and still requires a verbatim corpus hit', async () => {
     const mock = reviewMock(dataDir);
     const quote = gold['en-single-column.pdf'].quotes[0]!.quote;
