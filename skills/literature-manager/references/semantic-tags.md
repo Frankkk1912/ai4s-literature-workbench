@@ -1,7 +1,10 @@
 # Agent Semantic Tags Workflow
 
 Use this workflow when Frank asks to generate, refresh, display, or clean Agent
-Tags for imported papers, selected Zotero items, or a collection.
+Tags for imported papers, selected Zotero items, or a collection. After a new
+import or project sync, wait for **Pause 3** in `literature-manager/SKILL.md`
+(recommend/preview tags vs fetch fulltext vs stop) before starting. Do not run
+this workflow automatically at the end of `zotero_sync_literature_project`.
 
 ## Data ownership
 
@@ -28,16 +31,21 @@ Tags for imported papers, selected Zotero items, or a collection.
    any. A narrow entity is eligible only when it is a principal study subject.
 5. Assign zero to four tags. Do not fill absent dimensions. Returning zero is
    preferable to a vague label.
-6. Call `zotero_apply_semantic_tags` with the exact context vocabulary revision
-   and item versions. This automatically applies the restricted change and
-   saves a hashed plan and receipt; no second confirmation is required because
-   Frank enabled automatic Agent tagging.
-7. If the vocabulary or item version changed, re-read context. Never bypass a
+6. Show a compact preview of the proposed `AI4S:Semantic:*` changes (counts and
+   representative labels; keep detail in files or tool output, not a pasted
+   full dump). Wait for an explicit go-ahead before applying.
+7. After that go-ahead, call `zotero_apply_semantic_tags` with the exact context
+   vocabulary revision and item versions. The tool applies only the restricted
+   semantic namespace (plus clearing `type: 1` automatic tags on those items)
+   and saves a hashed plan and receipt internally — there is no separate
+   `plan_hash` gate, but never skip the preview go-ahead.
+8. If the vocabulary or item version changed, re-read context. Never bypass a
    revision conflict.
 
 ## Newly imported evidence
 
-There is no `semantic_tag_candidates.json` draft file. After a reviewed import:
+There is no `semantic_tag_candidates.json` draft file. After a reviewed import
+and Pause 3 (user chose recommend/preview Agent Tags):
 
 1. Take the resulting Zotero item keys from the import receipt (or the target
    collection).
@@ -46,12 +54,12 @@ There is no `semantic_tag_candidates.json` draft file. After a reviewed import:
 3. Reconcile agent-proposed English candidates with the current vocabulary.
    Candidate canonical text is not authority to create a duplicate; an accurate
    alias match must be reused.
-4. Call `zotero_apply_semantic_tags`. Preserve the semantic receipt beside the
-   import receipt in the run handoff.
+4. Preview, wait for go-ahead, then call `zotero_apply_semantic_tags`. Preserve
+   the semantic receipt beside the import receipt in the run handoff.
 
 `zotero_sync_literature_project` never writes Agent Tags; keep tagging as this
-separate opt-in workflow. The library vocabulary, not a single research run,
-owns the canonical terminology.
+separate opt-in workflow after Pause 3. The library vocabulary, not a single
+research run, owns the canonical terminology.
 
 ## Vocabulary portability
 

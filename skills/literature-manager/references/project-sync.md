@@ -4,8 +4,11 @@ Use this route after `literature-research` writes the search-record `report.md`
 and ranked evidence. It keeps one project collection, selected papers, and one
 current AI4S search-record Note together without turning audit mechanics into
 user work. The Note is provenance for the search, not a literature review.
-Project sync does not write Agent Tags (`AI4S:Semantic:*`); use the separate
-semantic-tag workflow when Frank asks for those.
+Project sync does not write Agent Tags (`AI4S:Semantic:*`). After sync finishes
+bibliographic creates/reuses and Priority tags, honor **Pause 3**
+(recommend/preview Agent Tags vs fetch fulltext vs stop) before any semantic
+tagging. Use the separate semantic-tag workflow only when Frank chooses that
+option or asks for tags on an existing collection.
 
 ## User Contract
 

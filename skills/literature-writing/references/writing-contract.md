@@ -12,6 +12,10 @@ or sync receipts can supply item keys and library scope.
 
 ## Evidence Order
 
+After `review_corpus_build` (or an equivalent fulltext/corpus status handoff),
+honor **Pause 4** in `literature-writing/SKILL.md`: short status with file
+paths, then close-read selected papers first / draft the outline / stop.
+
 1. For reviews, proposal backgrounds, and introductions, always call `review_passages` with
    `source: "close_reading"` to display eligible verified units before outlining.
    Filter by item or reading section and page through relevant candidates.

@@ -128,6 +128,22 @@ for it explicitly.
   arrives as a CSV/TSV export the user downloaded, imported by
   `literature-research`.
 
+## User confirmation pauses
+
+Do not chain natural-language search through Zotero import, Agent Tags,
+fulltext, and writing in one uninterrupted pass. Honor the workbench pauses:
+
+| Pause | This skill's duty |
+| --- | --- |
+| 2 | Before any new import / project sync from a ranked shortlist, confirm the user already chose import (or ask import / trim / stop). Artifacts stay in `ranked_all.json`, `report.md`, and selection/Priority files — do not paste the full list into chat. |
+| 3 | After import (or sync) has written bibliographic records and Priority tags, **stop before Agent Tags**. Offer recommend/preview Agent Tags, fetch fulltext first, or stop. |
+| 4 | After fulltext attach or when corpus status is known, hand off to `literature-writing`, which asks outline vs close-read vs stop. |
+
+Skip a pause only when the user's request already answered that step (for
+example “import these DOIs” or “attach PDFs only”). Sync never writes Agent
+Tags; that remains the separate `zotero_apply_semantic_tags` path after Pause 3
+and an explicit go-ahead on the preview.
+
 ## Quick Start
 For a recurring deep-search project, prefer the high-level MCP tool
 `zotero_sync_literature_project`. It keeps selected ranked evidence and one
@@ -135,7 +151,8 @@ AI4S-owned search-record Note in the same collection. The first sync binds the
 project and requires a collection name; later runs need only the project slug
 and reuse the binding to update the same Note. Omit a selection artifact only
 when all ranked records are intended for the collection. Read
-[project-sync.md](references/project-sync.md) for the risk boundaries.
+[project-sync.md](references/project-sync.md) for the risk boundaries. Do not
+start sync until Pause 2 is satisfied.
 
 The lower-level reviewed import-plan path remains available for explicitly
 high-risk or standalone batch imports.
@@ -271,13 +288,25 @@ Use the institution’s own resolver configuration and keep resolver addresses
 out of suggestions. If the job reports a rate-limit warning, report it and
 wait for the host cooldown or request budget to reset.
 
-For Agent Tags, read [semantic-tags.md](references/semantic-tags.md). Call
-`zotero_semantic_tag_context`, reconcile at most four English tags per item
-against the returned library vocabulary, then call
-`zotero_apply_semantic_tags`. Frank has enabled automatic application for this
-restricted workflow: it replaces only `AI4S:Semantic:*`, removes `type: 1`
-automatic tags on the same items, preserves every other tag, and saves an
-internal hashed plan plus receipt without a separate approval round.
+For Agent Tags, read [semantic-tags.md](references/semantic-tags.md). Honor
+**Pause 3** after import/sync and Priority tags: short status (collection,
+import receipt path, Priority summary) and options —
+
+1. **Recommend / preview Agent Tags next** (often the default when the user
+   asked for tagging) — call `zotero_semantic_tag_context`, reconcile at most
+   four English tags per item against the library vocabulary, show a compact
+   preview (or a short sidecar file), then wait for an explicit go-ahead
+   before `zotero_apply_semantic_tags`.
+2. **Fetch fulltext first** — run the OA-First Fulltext Attach sequence below,
+   then return to tagging or hand off to writing.
+3. **Stop here** — leave import + Priority as-is; no Agent Tags and no
+   fulltext yet.
+
+The apply tool replaces only `AI4S:Semantic:*`, removes `type: 1` automatic
+tags on the same items, preserves every other tag, and saves an internal
+hashed plan plus receipt (no separate `plan_hash` round). Still never call it
+in the same uninterrupted turn as import unless the user already asked to
+apply tags, and never auto-write tags during `zotero_sync_literature_project`.
 
 When Frank asks to find, merge, rename, or delete duplicate or unused tags,
 use `zotero_tag_manager` in that same reference. Scan, plan, dry-run, then
@@ -418,50 +447,62 @@ the `AI4S-Summary` Extra contract.
 
 ## Workflow
 1. Confirm the evidence source. If there is no ranked evidence file, run
-   `literature-research` first.
-2. For a recurring report project, use `zotero_sync_literature_project` with
+   `literature-research` first (including its Pause 1 / Pause 2).
+2. **Pause 2**: if a ranked shortlist is new and the user has not already
+   chosen import, stop with import this shortlist / trim first / stop. Do not
+   write Zotero yet.
+3. For a recurring report project, use `zotero_sync_literature_project` with
    the search-record `report.md`, EasyScholar-enriched ranked evidence, project
    slug, and search date. Exact DOI/PMID operations and available create/reuse
    metrics use local identifier matching over Web API lists and return a compact result.
-3. On `needs_review`, `large-create-batch`, or
+   Sync writes Priority when recommendations are present; it does **not** write
+   Agent Tags.
+4. On `needs_review`, `large-create-batch`, or
    `previously-synced-would-create`, stop and ask the user before retrying.
    Never automatically supply `confirm_review_id` in the same turn. Show the
    collection name/key, proposed create count, and previously synced IDs.
    Only a large-create batch can resume after explicit user approval;
    previously synced creates and identity/ownership conflicts require resolution.
-4. For lower-level work, export or fetch Zotero items to `zotero_items.json`. Prefer local API for a
+5. For lower-level work, export or fetch Zotero items to `zotero_items.json`. Prefer local API for a
    desktop library and Web API for synced/group libraries.
-5. Run `dedupe-library` if the user asked for library cleanup or if duplicate
+6. Run `dedupe-library` if the user asked for library cleanup or if duplicate
    records would affect collection/tag decisions.
-6. Run `match-evidence` and inspect unmatched records. DOI or PMID matches are
+7. Run `match-evidence` and inspect unmatched records. DOI or PMID matches are
    strong; title-year fuzzy matches require human review.
-7. Run `plan-sync` with project, search date, collection, and tag metadata.
-8. Inspect the sync plan. Resolve collection keys and remove bad matches before
+8. Run `plan-sync` with project, search date, collection, and tag metadata.
+9. Inspect the sync plan. Resolve collection keys and remove bad matches before
    writing.
-9. Run `apply-sync --dry-run`; only then run a non-dry write if Frank approved
+10. Run `apply-sync --dry-run`; only then run a non-dry write if Frank approved
    the exact plan.
-10. For an explicitly requested refresh of existing items or collections,
+11. For an explicitly requested refresh of existing items or collections,
     call `zotero_backfill_metrics` with the collection key (or item keys) —
     the default mode is a no-write dry run. Inspect the update/skip counts,
     then apply only after Frank approves the exact `plan_hash`. Use the CSV
     `plan-metrics-backfill` path only when the metrics come from an audited
     spreadsheet, and `zotero_apply_metrics_plan` to execute that saved plan.
-11. When Agent Tags are requested, run the semantic-tag workflow after import or
-   directly on existing items/collection. Re-read context on any vocabulary or
-   item version conflict.
-12. When Frank asks to clean duplicate or unused tags, call `zotero_tag_manager`:
+12. **Pause 3**: after import/sync and Priority tags, stop before Agent Tags.
+    Offer recommend/preview Agent Tags / fetch fulltext first / stop. Only when
+    the user chooses tagging, run the semantic-tag workflow (preview, then
+    explicit go-ahead, then apply). Re-read context on any vocabulary or item
+    version conflict. A tags-only request on an existing collection may skip
+    straight to this workflow.
+13. When Frank asks to clean duplicate or unused tags, call `zotero_tag_manager`:
     `scan` (and `unused` when looking for zero-use tags), then `plan` with the
     vocabulary revision, `apply` with `mode: dry_run`, and `apply` only after
     Frank confirms that exact `plan_hash`. A merge folds the loser into the
     winner's vocabulary aliases and retags items in the same receipt.
-13. Only when the user explicitly requests AI Summary metadata, run context then
+14. Only when the user explicitly requests AI Summary metadata, run context then
    apply for named items or a collection. Default to Chinese and `missing` mode;
    skip records without abstracts and never infer from the title alone.
-14. When Frank asks for full texts of selected items, run the Open-Access
-   Fulltext Attach sequence: Find Available PDF through the desktop add-on
-   first, then the OA-first Fulltext MCP job and its reviewed handoff.
-15. Hand `zotero_match.json` or `zotero_sync_plan.json` to `literature-writing`
-   when drafting prose.
+15. When Frank asks for full texts of selected items (including from Pause 3),
+   run the Open-Access Fulltext Attach sequence: Find Available PDF through the
+   desktop add-on first, then the OA-first Fulltext MCP job and its reviewed
+   handoff. Afterward, give a short fulltext status (receipt/job paths, counts)
+   and hand off to `literature-writing` for **Pause 4** (outline vs close-read
+   vs stop) when prose is in scope.
+16. Hand `zotero_match.json` or `zotero_sync_plan.json` to `literature-writing`
+   when drafting prose — after Pause 4, not in the same uninterrupted import
+   pass.
 
 For new imports, use `plan-import`, inspect the plan/hash, run MCP dry-run,
 obtain explicit approval, apply to a receipt, then run the read-only duplicate
@@ -479,12 +520,14 @@ Priority when the recommendation changes and the live tag still equals its
 last managed value. Untracked tags and manual overrides are preserved; changing
 those requires Frank's explicit re-rating request.
 
-`zotero_sync_literature_project` does not write Agent Tags. After import or for
-an existing collection, reconcile proposals with `zotero_semantic_tag_context`
-against the persistent vocabulary, then call `zotero_apply_semantic_tags`.
-Final tags use `AI4S:Semantic:<canonical English>`; each item receives zero to
-four, or at most two without an abstract and never a metadata-only mechanism
-tag. There is no `semantic_tag_candidates.json` draft path.
+`zotero_sync_literature_project` does not write Agent Tags. After Pause 3, when
+the user chooses recommend/preview (or for an existing collection they asked to
+tag), reconcile proposals with `zotero_semantic_tag_context` against the
+persistent vocabulary, show the preview, wait for go-ahead, then call
+`zotero_apply_semantic_tags`. Final tags use `AI4S:Semantic:<canonical English>`;
+each item receives zero to four, or at most two without an abstract and never a
+metadata-only mechanism tag. There is no `semantic_tag_candidates.json` draft
+path.
 
 ## MCP and API Boundary
 A Zotero MCP server is optional runtime convenience. Do not make MCP state the
@@ -508,6 +551,9 @@ repeated 429 responses. Local API mode disables the artificial delay.
 
 ## Common Mistakes
 - Do not treat Zotero as a substitute for PubMed/WoS/arXiv retrieval.
+- Do not continue from import straight into Agent Tags, fulltext, and writing
+  without Pause 3 (and Pause 4 in `literature-writing`). Do not let project
+  sync write Agent Tags.
 - Do not import or tag unmatched records without reviewing DOI/PMID/title-year
   evidence.
 - Do not trash or delete duplicate Zotero records from a key list you made up.
@@ -518,10 +564,10 @@ repeated 429 responses. Local API mode disables the artificial delay.
 - Do not run ambiguous, destructive, or broad lower-level library writes
   without a saved plan and dry-run output. Exact-ID recurring project sync is a
   narrow exception: it adds without removing, updates only its AI4S-owned report
-  Note, and keeps its plan/receipt internal. Agent semantic tagging is the other
-  narrow exception explicitly enabled by Frank;
-  its MCP tool creates the plan and receipt internally and can modify only the
-  semantic namespace plus Zotero automatic tags on processed items.
+  Note, and keeps its plan/receipt internal. Agent semantic tagging is another
+  narrow write path: after Pause 3 and an explicit preview go-ahead, its MCP
+  tool creates the plan and receipt internally and can modify only the semantic
+  namespace plus Zotero automatic tags on processed items.
 - Do not generate AI Summary during import, project sync, metrics, Agent Tags,
   or report updates. An explicit user request is required, and the apply tool
   may modify only the unique `AI4S-Summary` Extra block.

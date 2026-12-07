@@ -64,11 +64,34 @@ verification, and citation export.
 - Bilingual report prose: write rigorous English/Chinese sections while
   preserving scientific terminology and evidence traceability.
 
+## User confirmation pause (Pause 4)
+
+Do not jump from a fresh corpus inventory straight into a long outline-and-draft
+pass without asking. After fulltext / corpus status is known — typically right
+after `review_corpus_build`, or after `literature-manager` reports fulltext
+attach status — **stop** with a short status (project slug, full-text /
+abstract / missing-PDF counts, and the corpus or job receipt paths). Keep those
+details in files; do not dump paper lists into chat. Offer:
+
+1. **Close-read selected papers first** (default for this skill's
+   close-reading-first plan) — continue with `review_passages` /
+   `close_reading_*` below.
+2. **Draft the outline** — build `outline.json` or a Markdown outline next,
+   still citing saved evidence cards per `references/writing-contract.md`
+   (close-reading remains required before substantive claims when units exist).
+3. **Stop here** — leave the corpus inventory on disk; no outline or draft yet.
+
+Skip this pause only when the user already chose outline vs close-read (or asked
+only for a narrowly scoped export/check). Earlier pauses (search plan, Zotero
+import, Agent Tags vs fulltext) live in `literature-research` and
+`literature-manager`; do not re-run that whole chain here.
+
 ## Close-Reading-First Workflow for Reviews, Proposal Backgrounds, and Introductions
 
 1. Resolve the Zotero library and collection or item keys. Call
    `review_project_init` with the review question and scope, then
    `review_corpus_build` to inventory full text, abstracts, and missing PDFs.
+   Then honor **Pause 4** above before outlining or a deep close-read pass.
 2. For each review, proposal background, or introduction, call `review_passages` with
    `source: "close_reading"` and the project slug before outlining. The tool
    automatically displays verified local units that match the current corpus
@@ -126,3 +149,5 @@ verification, and citation export.
   `ai_synthesis` from the evidence pool.
 - Do not invent evidence-card or item keys, and do not export a collection
   review until `review_verify_draft` reports no errors.
+- Do not skip Pause 4 after corpus/fulltext status is known, and do not assume
+  the corpus was chosen in the same uninterrupted search→import→tag pass.
