@@ -64,7 +64,7 @@ const closeReadingLocalTools = [
 describe('workbench tool profile', () => {
   const config = { toolProfile: 'workbench', readOnly: false, oauth: { enabled: false } } as any;
 
-  it('exposes 44 workbench tools, including the three setup tools', () => {
+  it('exposes 46 workbench tools, including the three setup tools', () => {
     expect(selectActiveTools(config).map((tool) => tool.name)).toEqual([
       'setup_status',
       'open_setup',

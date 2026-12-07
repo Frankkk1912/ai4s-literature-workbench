@@ -6,7 +6,7 @@
 // Steps:
 //   1. `git archive` the current HEAD into a temp folder (tracked files only)
 //   2. Read root mcp.json, expand ${CURSOR_PLUGIN_ROOT}, start each server
-//   3. Confirm tools/list matches the workbench profile (43 + 6 tools)
+//   3. Confirm tools/list matches the workbench profile (46 + 6 tools)
 //
 // The MCP client SDK is loaded from this checkout's runtime/node_modules; the
 // archived plugin tree never sees that folder.
@@ -32,6 +32,8 @@ const EXPECTED_RUNTIME_TOOLS = [
   'review_corpus_build',
   'review_evidence_add',
   'review_evidence_list',
+  'review_evidence_remove',
+  'review_evidence_update',
   'review_export',
   'review_outline_check',
   'review_passages',
@@ -40,6 +42,7 @@ const EXPECTED_RUNTIME_TOOLS = [
   'setup_status',
   'zotero_ai_summary_context',
   'zotero_apply_ai_summaries',
+  'zotero_apply_artifact_note',
   'zotero_apply_citation_plan',
   'zotero_apply_close_reading_notes',
   'zotero_apply_dedupe_plan',
@@ -238,7 +241,7 @@ try {
         XDG_CONFIG_HOME: join(homeDir, '.config'),
         CURSOR_PLUGIN_ROOT: pluginRoot,
         ...(zotero.env || {}),
-        // Workbench profile is required for the expected 43-tool list.
+        // Workbench profile is required for the expected 46-tool list.
         LITERATURE_ZOTERO_MCP_TOOL_PROFILE: 'workbench',
         ZOTEUS_LOCAL: 'off',
         ZOTEUS_EMBEDDINGS: 'off',
@@ -248,7 +251,7 @@ try {
     report(`ai4s-literature-zotero tools/list returns ${EXPECTED_RUNTIME_TOOLS.length} workbench tools`, true);
     process.stdout.write(`      tools: ${tools.sort().join(', ')}\n`);
   } catch (error) {
-    report('ai4s-literature-zotero tools/list returns 43 workbench tools', false, error instanceof Error ? error.message : String(error));
+    report('ai4s-literature-zotero tools/list returns 46 workbench tools', false, error instanceof Error ? error.message : String(error));
   }
 
   try {

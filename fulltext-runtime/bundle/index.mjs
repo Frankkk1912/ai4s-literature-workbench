@@ -139361,15 +139361,18 @@ var MESSAGES = {
   BROWSER_LAUNCH_FAILED: "The system browser could not be launched. Open your institution\u2019s gateway in your browser or use Zotero Find Available PDF."
 };
 var FulltextError = class extends Error {
-  constructor(code, message = MESSAGES[code]) {
+  constructor(code, message = MESSAGES[code], options) {
     super(message);
     this.code = code;
     this.name = "FulltextError";
+    this.httpStatus = options?.httpStatus;
   }
   code;
+  httpStatus;
 };
 function asFulltextError(error2) {
-  return new FulltextError(error2 instanceof FulltextError ? error2.code : "PUBLISHER_ROUTE_CHANGED");
+  if (error2 instanceof FulltextError) return error2;
+  return new FulltextError("PUBLISHER_ROUTE_CHANGED");
 }
 
 // src/lib/canonical.ts
@@ -139606,7 +139609,15 @@ var FulltextStore = class {
         evidence_id: record2.evidenceId,
         zotero_item_key: record2.zoteroItemKey,
         state: record2.state,
-        error_code: record2.errorCode ?? null
+        error_code: record2.errorCode ?? null,
+        ...record2.attempts?.length ? {
+          attempts: record2.attempts.map((attempt) => ({
+            provider: attempt.provider,
+            url: attempt.url,
+            http_status: attempt.http_status,
+            outcome: attempt.outcome
+          }))
+        } : {}
       })),
       updated_at: job.updatedAt
     });
@@ -139671,6 +139682,26 @@ var loadPdfjs = createPdfjsLoader({
 
 // src/verification.ts
 var DOI_PATTERN = /10\.\d{4,9}\/[\w.()/:;-]+/gi;
+var ARXIV_ID = /^(?:[a-z-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/i;
+function normalizeArxivId(value) {
+  if (!value) return null;
+  const id = value.trim().replace(/^arxiv:\s*/i, "");
+  return ARXIV_ID.test(id) ? id : null;
+}
+function arxivIdFromDoi(doi) {
+  if (!doi) return null;
+  const match = /^10\.48550\/arxiv\.(.+)$/i.exec(normalizeDoi(doi));
+  return match ? normalizeArxivId(match[1] ?? "") : null;
+}
+function arxivBase(id) {
+  return id.replace(/v\d+$/i, "");
+}
+function arxivAppearsInText(text, arxivId) {
+  const base = arxivBase(arxivId).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!base) return false;
+  const needle = `${base}(?:v\\d+)?`;
+  return new RegExp(`(?:arxiv:\\s*|arxiv\\.org/abs/)${needle}\\b`, "i").test(text);
+}
 function tokens(value) {
   return new Set(value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").split(/\s+/u).filter((token) => token.length >= 3));
 }
@@ -139729,9 +139760,12 @@ async function verifyPdf(bytes, target) {
   const text = chunks.join(" ");
   const expectedDoi = normalizeDoi(target.doi);
   const foundDois = new Set((text.match(DOI_PATTERN) ?? []).map(normalizeDoi));
-  const doiMatch = foundDois.has(expectedDoi);
+  const doiMatch = Boolean(expectedDoi) && foundDois.has(expectedDoi);
+  const expectedArxiv = normalizeArxivId(target.arxivId) ?? arxivIdFromDoi(target.doi);
+  const arxivMatch = Boolean(expectedArxiv && arxivAppearsInText(text, expectedArxiv));
+  const identifierMatch = doiMatch || arxivMatch;
   const titleMatch = titleMatches(target.title, text);
-  const level = doiMatch && titleMatch ? "strong_identifier" : doiMatch ? "unverified" : titleMatch ? "weak_title" : "mismatch";
+  const level = identifierMatch && titleMatch ? "strong_identifier" : identifierMatch ? "unverified" : titleMatch ? "weak_title" : "mismatch";
   return {
     sha256: sha256(bytes),
     md5: md5(bytes),
@@ -139739,11 +139773,25 @@ async function verifyPdf(bytes, target) {
     pageCount: doc.numPages,
     level,
     doiMatch,
-    titleMatch
+    titleMatch,
+    arxivMatch
   };
 }
 
 // src/broker.ts
+function identifierMatched(verification) {
+  return verification.doiMatch || Boolean(verification.arxivMatch);
+}
+function attemptUrl(url2) {
+  try {
+    const parsed = new URL(url2);
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.toString();
+  } catch {
+    return url2;
+  }
+}
 function now() {
   return (/* @__PURE__ */ new Date()).toISOString();
 }
@@ -140020,30 +140068,59 @@ var FulltextBroker = class {
       return institutional ? "INSTITUTION_ACCESS_UNAVAILABLE" : "NO_MATCHING_PROVIDER";
     }
     let lastCode = institutional ? "INSTITUTION_ACCESS_UNAVAILABLE" : "NO_OPEN_ACCESS_COPY";
+    const attempts = [];
+    const pushAttempt = async (attempt) => {
+      attempts.push(attempt);
+      await this.setRecord(id, record2.evidenceId, void 0, void 0, void 0, attempts);
+    };
     for (const candidate of candidates) {
       if ((await this.requireJob(id)).state === "canceled") return;
       if (candidate.fileRole !== "main_article") {
         lastCode = "MAIN_ARTICLE_NOT_VERIFIED";
+        await pushAttempt({
+          provider: candidate.provider,
+          url: attemptUrl(candidate.url),
+          http_status: null,
+          outcome: lastCode
+        });
         continue;
       }
-      await this.setRecord(id, record2.evidenceId, "candidate_found");
+      await this.setRecord(id, record2.evidenceId, "candidate_found", void 0, void 0, attempts);
       try {
-        await this.setRecord(id, record2.evidenceId, "downloading");
+        await this.setRecord(id, record2.evidenceId, "downloading", void 0, void 0, attempts);
         const download = await this.adapter.download(candidate);
         await this.transition(
           id,
           institutional ? "validating_institutional_candidate" : "validating_oa_candidates",
           "Validating downloaded PDF artifacts."
         );
-        await this.setRecord(id, record2.evidenceId, "validating");
+        await this.setRecord(id, record2.evidenceId, "validating", void 0, void 0, attempts);
         const doi = normalizeDoi(record2.doi ?? "");
-        const verification = await this.verifier(download.bytes, { doi, title: record2.title });
-        if (verification.level !== "strong_identifier" || !verification.doiMatch || !verification.titleMatch) {
-          lastCode = verification.doiMatch ? "MAIN_ARTICLE_NOT_VERIFIED" : "IDENTITY_MISMATCH";
+        const arxivId = normalizeArxivId(record2.arxivId) ?? arxivIdFromDoi(record2.doi) ?? void 0;
+        const verification = await this.verifier(download.bytes, { doi, title: record2.title, arxivId });
+        const idOk = identifierMatched(verification);
+        const explicitCandidate = record2.candidateUrls.length > 0;
+        const acceptWeakTitle = explicitCandidate && verification.level === "weak_title" && verification.titleMatch;
+        const acceptStrong = verification.level === "strong_identifier" && idOk && verification.titleMatch;
+        const httpStatus = download.httpStatus ?? 200;
+        if (!acceptStrong && !acceptWeakTitle) {
+          lastCode = idOk ? "MAIN_ARTICLE_NOT_VERIFIED" : "IDENTITY_MISMATCH";
+          await pushAttempt({
+            provider: candidate.provider,
+            url: attemptUrl(candidate.url),
+            http_status: httpStatus,
+            outcome: lastCode
+          });
           continue;
         }
         await this.store.writeArtifact(verification.sha256, download.bytes);
         const { provider, accessMode, documentVersion, fileRole } = candidate;
+        await pushAttempt({
+          provider: candidate.provider,
+          url: attemptUrl(candidate.url),
+          http_status: httpStatus,
+          outcome: "verified"
+        });
         await this.setRecord(id, record2.evidenceId, "verified", void 0, {
           evidenceId: record2.evidenceId,
           zoteroItemKey: record2.zoteroItemKey,
@@ -140051,11 +140128,18 @@ var FulltextBroker = class {
           title: record2.title,
           source: { provider, accessMode, documentVersion, fileRole },
           verification
-        });
+        }, attempts);
         return;
       } catch (error2) {
-        lastCode = asFulltextError(error2).code;
+        const fulltextError = asFulltextError(error2);
+        lastCode = fulltextError.code;
         noteRateLimit(lastCode);
+        await pushAttempt({
+          provider: candidate.provider,
+          url: attemptUrl(candidate.url),
+          http_status: fulltextError.httpStatus ?? null,
+          outcome: lastCode
+        });
       }
     }
     return lastCode;
@@ -140087,7 +140171,11 @@ var FulltextBroker = class {
           content_type: "application/pdf",
           page_count: record2.verification.pageCount
         },
-        verification: { level: "strong_identifier", doi_match: true, title_match: true }
+        verification: {
+          level: record2.verification.level === "weak_title" ? "weak_title" : "strong_identifier",
+          doi_match: identifierMatched(record2.verification),
+          title_match: true
+        }
       }))
     };
     const handoffHash = `sha256:${sha256(canonicalJson(base))}`;
@@ -140103,17 +140191,20 @@ var FulltextBroker = class {
       await this.store.saveJob(job);
     });
   }
-  async setRecord(id, evidenceId, state, errorCode, verified) {
+  async setRecord(id, evidenceId, state, errorCode, verified, attempts) {
     await this.withMutation(async () => {
       const job = await this.requireJob(id);
       if (job.state === "canceled") return;
       const record2 = job.records.find((entry) => entry.evidenceId === evidenceId);
       if (!record2) throw new Error("Missing record in fulltext job.");
-      record2.state = state;
-      record2.errorCode = errorCode;
-      record2.message = errorCode ? new FulltextError(errorCode).message : void 0;
+      if (state !== void 0) {
+        record2.state = state;
+        record2.errorCode = errorCode;
+        record2.message = errorCode ? new FulltextError(errorCode).message : void 0;
+        if (state === "auth_required") job.userActionRequired = true;
+      }
       if (verified) record2.verified = verified;
-      if (state === "auth_required") job.userActionRequired = true;
+      if (attempts) record2.attempts = attempts.map((attempt) => ({ ...attempt }));
       job.updatedAt = now();
       await this.store.saveJob(job);
     });
@@ -144419,14 +144510,16 @@ function institutionalGate(response, url2, bytes) {
   }
   if (response.status === 401 || html && (/<input\b[^>]*\btype\s*=\s*["']?password\b/i.test(body) || /<(?:title|h1)[^>]*>\s*(?:sign[ -]in|log[ -]in|institutional login)\b/i.test(body) || /\/(?:login|logon|signin|sign-in|sso|saml2?)(?:[/.\-_]|$)/i.test(url2.pathname) && /\b(?:sign[ -]in|log[ -]in|authenticate)\b/i.test(body))) throw new FulltextError("AUTH_REQUIRED");
 }
-function rejectHtmlInsteadOfPdf(response, bytes) {
+function rejectHtmlInsteadOfPdf(response, bytes, finalUrl) {
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 2048));
   if (head.trimStart().startsWith("%PDF-") || head.includes("%PDF-")) return;
-  const html = /(?:text\/html|application\/xhtml)/i.test(response.headers.get("content-type") ?? "") || /<(?:!doctype\s+html|html\b|head\b|body\b)/i.test(head);
+  const contentType = response.headers.get("content-type") ?? "unknown";
+  const html = /(?:text\/html|application\/xhtml)/i.test(contentType) || /<(?:!doctype\s+html|html\b|head\b|body\b)/i.test(head);
   if (html) {
     throw new FulltextError(
       "DOWNLOAD_NOT_PDF",
-      'The PDF URL returned an HTML page (for example a "preparing to download" interstitial) instead of a PDF.'
+      `The PDF URL returned an HTML page instead of a PDF (Content-Type: ${contentType}; final URL: ${finalUrl}). This is usually a publisher interstitial or bot-protection page, not a corrupt file.`,
+      { httpStatus: response.status }
     );
   }
 }
@@ -144470,13 +144563,24 @@ var SafeHttpClient = class {
             const prefix = await readBytes(response, 32768, true).catch(() => new Uint8Array());
             institutionalGate(response, url2, prefix);
           }
-          if (response.status === 403 || response.status === 429) throw new FulltextError("RATE_LIMITED");
-          if (!response.ok) throw new FulltextError("NO_OPEN_ACCESS_COPY");
-          if (options.pdf && classifyUrl(url2) !== "main_article") throw new FulltextError("MAIN_ARTICLE_NOT_VERIFIED");
+          if (response.status === 403 || response.status === 429) {
+            throw new FulltextError("RATE_LIMITED", void 0, { httpStatus: response.status });
+          }
+          if (!response.ok) {
+            throw new FulltextError("NO_OPEN_ACCESS_COPY", void 0, { httpStatus: response.status });
+          }
+          if (options.pdf && classifyUrl(url2) !== "main_article") {
+            throw new FulltextError("MAIN_ARTICLE_NOT_VERIFIED", void 0, { httpStatus: response.status });
+          }
           const bytes = await readBytes(response, maxBytes);
           if (options.institutional) institutionalGate(response, url2, bytes);
-          if (options.pdf) rejectHtmlInsteadOfPdf(response, bytes);
-          return { bytes, contentType: response.headers.get("content-type") };
+          if (options.pdf) rejectHtmlInsteadOfPdf(response, bytes, url2.href);
+          return {
+            bytes,
+            contentType: response.headers.get("content-type"),
+            finalUrl: url2.href,
+            httpStatus: response.status
+          };
         } finally {
           await response?.body?.cancel().catch(() => void 0);
           await dispatcher.destroy();
@@ -144588,18 +144692,18 @@ function loadConfig(env = process.env) {
 function normalizeDoi2(value) {
   return value.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").toLowerCase();
 }
-var ARXIV_ID = /^(?:[a-z-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/i;
-function normalizeArxivId(value) {
+var ARXIV_ID2 = /^(?:[a-z-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/i;
+function normalizeArxivId2(value) {
   const id = value.trim().replace(/^arxiv:\s*/i, "");
-  return ARXIV_ID.test(id) ? id : null;
+  return ARXIV_ID2.test(id) ? id : null;
 }
-function arxivIdFromDoi(doi) {
+function arxivIdFromDoi2(doi) {
   const match = /^10\.48550\/arxiv\.(.+)$/i.exec(normalizeDoi2(doi));
-  return match ? normalizeArxivId(match[1] ?? "") : null;
+  return match ? normalizeArxivId2(match[1] ?? "") : null;
 }
 function arxivIdFromRepository(repositoryId) {
   const match = /^arxiv:\s*(.+)$/i.exec(repositoryId.trim());
-  return match ? normalizeArxivId(match[1] ?? "") : null;
+  return match ? normalizeArxivId2(match[1] ?? "") : null;
 }
 var PMCID = /^PMC\d+$/;
 var PMC_BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com";
@@ -144662,10 +144766,10 @@ var OaAdapter = class {
       const doi = normalizeDoi2(record2.doi);
       candidates.push(...await this.pmcCandidates(doi).catch(() => []));
       candidates.push(...await this.unpaywallCandidates(doi).catch(() => []));
-      const arxivId2 = arxivIdFromDoi(doi);
+      const arxivId2 = arxivIdFromDoi2(doi);
       if (arxivId2) candidates.push(this.arxivCandidate(arxivId2));
     }
-    const arxivId = (record2.arxivId ? normalizeArxivId(record2.arxivId) : null) ?? arxivIdFromRepository(record2.repositoryId ?? "");
+    const arxivId = (record2.arxivId ? normalizeArxivId2(record2.arxivId) : null) ?? arxivIdFromRepository(record2.repositoryId ?? "");
     if (arxivId) candidates.push(this.arxivCandidate(arxivId));
     if (record2.doi || record2.repositoryId) {
       candidates.push(...await this.rxivCandidates(record2).catch(() => []));
@@ -148954,22 +149058,25 @@ function createServer(broker) {
   });
   server.registerTool("fulltext_fetch_submit", {
     title: "Submit an asynchronous OA-first fulltext job",
-    description: "Queues up to 50 selected Zotero-parent targets. Institutional policies try the configured resolver after OA. Poll fulltext_job_status for the result and handoff.",
+    description: "Queues up to 50 selected Zotero-parent targets. Every record still needs a stable identifier (DOI, PMID, arXiv ID, or repository ID). Optional candidate_urls are explicit manual OA PDF links; when they are supplied, PDF identity may accept a title-only (weak_title) match. Institutional policies try the configured resolver after OA. Poll fulltext_job_status for the result and handoff.",
     inputSchema: {
       request_id: requestId,
       route_policy: external_exports.enum(["oa_only", "oa_then_current_entitlement", "oa_then_institutional"]),
       records: external_exports.array(external_exports.object({
         evidence_id: external_exports.string().trim().min(1).max(300),
         zotero_item_key: itemKey,
-        doi: external_exports.string().trim().min(1).max(300).optional(),
-        pmid: external_exports.string().trim().regex(/^\d{1,20}$/).optional(),
-        arxiv_id: external_exports.string().trim().min(3).max(100).optional(),
-        repository_id: external_exports.string().trim().min(3).max(300).optional(),
+        doi: external_exports.string().trim().min(1).max(300).optional().describe("Parent DOI when known."),
+        pmid: external_exports.string().trim().regex(/^\d{1,20}$/).optional().describe("PubMed ID when known."),
+        arxiv_id: external_exports.string().trim().min(3).max(100).optional().describe("arXiv id when known."),
+        repository_id: external_exports.string().trim().min(3).max(300).optional().describe("Repository id such as arxiv:\u2026 or biorxiv:\u2026."),
         title: external_exports.string().trim().min(1).max(2e3),
         year: external_exports.number().int().min(1e3).max(3e3).optional(),
         item_type: external_exports.string().trim().min(1).max(100),
-        candidate_urls: external_exports.array(url).max(20).optional()
-      }).refine((record2) => Boolean(record2.doi || record2.pmid || record2.arxiv_id || record2.repository_id), "Each record requires DOI, PMID, arXiv ID, or repository ID.")).min(1).max(50).refine(
+        candidate_urls: external_exports.array(url).max(20).optional().describe("Optional explicit OA PDF URLs. An identifier is still required; candidate_urls alone are rejected. When supplied, verification may accept weak_title (title match without DOI in the PDF) because the caller confirmed the URL.")
+      }).refine(
+        (record2) => Boolean(record2.doi || record2.pmid || record2.arxiv_id || record2.repository_id),
+        "Each record requires an identifier (DOI, PMID, arXiv ID, or repository ID); candidate_urls alone are not enough."
+      )).min(1).max(50).refine(
         (records) => new Set(records.map((record2) => record2.evidence_id)).size === records.length && new Set(records.map((record2) => record2.zotero_item_key)).size === records.length,
         "Record evidence IDs and Zotero item keys must be unique."
       )
