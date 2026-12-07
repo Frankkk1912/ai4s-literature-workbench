@@ -244,7 +244,10 @@ export interface ProjectSyncInput {
 export interface ProjectSyncResult {
   status: 'complete' | 'needs_review' | 'blocked'; collectionName: string; collectionKey?: string;
   created: number; reused: number; unchanged?: number; report: 'created' | 'updated' | 'unchanged' | 'pending'; risks: string[]; reviewId?: string;
-  metrics: { updated: number; missing: number; preprintsSkipped: number; displayYear: number; status: string };
+  metrics: {
+    updated: number; missing: number; preprintsSkipped: number; displayYear: number; status: string;
+    applied: boolean; skipped_reason: string | null;
+  };
   createReview?: {
     collection_name: string; collection_key: string | null; collection_exists: boolean;
     new_items: number; previously_synced: number; evidence_ids: string[];
@@ -282,12 +285,19 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
     else metricsMissing += 1;
   }
   const enrichment = evidenceDocument?.easyscholar_enrichment;
+  const enrichmentStatus = typeof enrichment?.status === 'string' ? enrichment.status : null;
+  // metricsMissing counts input records that lack EasyScholar fields — not Zotero library state.
+  // When this call had no enrichment input at all, do not pretend every selected item is missing.
+  const metricsApplied = metricsById.size > 0;
   const metrics = {
     updated: metricsById.size,
-    missing: metricsMissing,
+    missing: metricsApplied || enrichmentStatus ? metricsMissing : 0,
     preprintsSkipped: metricsPreprintsSkipped,
     displayYear: metricYear,
-    status: typeof enrichment?.status === 'string' ? enrichment.status : metricsById.size ? 'present-without-summary' : 'not-run',
+    status: enrichmentStatus
+      ?? (metricsApplied ? 'present-without-summary' : 'skipped-no-enrichment-input'),
+    applied: metricsApplied,
+    skipped_reason: metricsApplied || enrichmentStatus ? null : 'no-enrichment-input',
   };
 
   let priorityMetadata: ImportPlan['priority'] | undefined;

@@ -30,6 +30,8 @@ const syncLiteratureProjectTool: ToolDefinition = {
       report: result.report, risks: result.risks, metrics_updated: result.metrics.updated,
       metrics_missing: result.metrics.missing, metrics_preprint_skipped: result.metrics.preprintsSkipped,
       display_metric_year: result.metrics.displayYear, metrics_status: result.metrics.status,
+      metrics_applied: result.metrics.applied,
+      metrics_skipped_reason: result.metrics.skipped_reason,
       ...(result.reviewId ? { review_id: result.reviewId } : {}),
       ...(result.createReview ? { create_review: result.createReview } : {}),
     };
