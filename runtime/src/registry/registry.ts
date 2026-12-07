@@ -104,12 +104,14 @@ export function registerAllTools(
   defs: ToolDefinition[],
   ctx: ToolContext,
 ): void {
+  const catalogByName = new Map((ctx.toolCatalog ?? []).map((tool) => [tool.name, tool]));
   for (const def of defs) {
     server.registerTool(
       def.name,
       {
         title: def.title,
-        description: def.description,
+        // Prefer the profile-filtered catalog description when present (#39).
+        description: catalogByName.get(def.name)?.description ?? def.description,
         inputSchema: def.inputSchema,
         outputSchema: def.outputSchema,
         annotations: { title: def.title, openWorldHint: true, ...def.annotations },

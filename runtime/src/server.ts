@@ -22,7 +22,7 @@ import { registerAllTools, type ToolContext, type ToolDefinition } from './regis
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 import { tools } from './tools/index.js';
-import type { HiddenToolInfo, HiddenToolReason } from './lib/tool-profiles.js';
+import { filterToolDescription, type HiddenToolInfo, type HiddenToolReason } from './lib/tool-profiles.js';
 
 export interface ContextOverrides {
   /** Per-user Zotero API key (multi-tenant); defaults to config.apiKey. */
@@ -191,10 +191,11 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
     searchIndexPath,
   };
   ctx.hiddenTools = listHiddenTools(config);
+  const hiddenNames = new Set(ctx.hiddenTools.map((tool) => tool.name));
   ctx.toolCatalog = selectActiveTools(config).map((t) => ({
     name: t.name,
     title: t.title,
-    description: t.description,
+    description: filterToolDescription(t.description, hiddenNames),
     deferLoading: t.deferLoading,
   }));
   return ctx;
