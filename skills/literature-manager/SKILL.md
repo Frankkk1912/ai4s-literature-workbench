@@ -240,8 +240,12 @@ sync) and Frank wants their full texts, attach PDFs in this order:
 
 1. Start with Zotero’s **Find Available PDF (Workbench)** item menu or call
    `zotero_find_available_pdf` with the selected item keys. The tool uses
-   Zotero Desktop’s resolvers and asks for confirmation. If it reports a clean
-   skip because Zotero or the add-on is unavailable, continue with step 2.
+   Zotero Desktop’s resolvers and asks for confirmation. Successful PDFs land
+   in Zotero storage (for example `…/Zotero/storage/<attachmentKey>/`), not in
+   a user output directory; found items include `storage_path` when the add-on
+   can resolve it, otherwise `path_applied: false` with `path_skipped_reason`.
+   If it reports a clean skip because Zotero or the add-on is unavailable,
+   continue with step 2.
 2. Call `zotero_fulltext_context` for items still missing PDFs. Confirm the
    exact parent DOI and title. A known PMID may help the institutional resolver
    but cannot qualify a parent for automatic attachment.

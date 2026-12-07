@@ -338,7 +338,10 @@ describe('internal find-pdf channel', () => {
     const job = await channel.createFindPdfJob(payload);
     await ack(channel, job, {
       items: [
-        { item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012' },
+        {
+          item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012',
+          storage_path: '/Users/frank/Zotero/storage/IJKL9012/paper.pdf', path_applied: true,
+        },
         { item_key: 'EFGH5678', status: 'not_found' },
         { item_key: 'MNOP3456', status: 'skipped', error: 'Item already has a file attachment.' },
         { item_key: 'QRST7890', status: 'failed', error: 'Item is not present in this Zotero library.' },
@@ -347,7 +350,10 @@ describe('internal find-pdf channel', () => {
     const received = await channel.readAck(job);
     expect(received?.status).toBe('completed');
     expect(received?.items).toHaveLength(4);
-    expect(received?.items?.[0]).toMatchObject({ item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012' });
+    expect(received?.items?.[0]).toMatchObject({
+      item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012',
+      storage_path: '/Users/frank/Zotero/storage/IJKL9012/paper.pdf', path_applied: true,
+    });
     // found without an attachment key, and failed without an error, are both invalid.
     await ack(channel, job, { items: [{ item_key: 'ABCD1234', status: 'found' }] });
     await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
@@ -357,6 +363,20 @@ describe('internal find-pdf channel', () => {
     await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
     await ack(channel, job, { items: [{ item_key: 'ABCD1234', status: 'found', secret: 'nope' }] });
     await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    // path_applied false without a reason is invalid; a path with path_applied false is also invalid.
+    await ack(channel, job, {
+      items: [{ item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012', path_applied: false }],
+    });
+    await expect(channel.readAck(job)).rejects.toThrow('Invalid plugin ack');
+    await ack(channel, job, {
+      items: [{
+        item_key: 'ABCD1234', status: 'found', attachment_key: 'IJKL9012',
+        path_applied: false, path_skipped_reason: 'addon-path-unavailable',
+      }],
+    });
+    expect((await channel.readAck(job))?.items?.[0]).toMatchObject({
+      path_applied: false, path_skipped_reason: 'addon-path-unavailable',
+    });
   });
 
   it('accepts progress receipts while waiting and reuses the pending job for the same keys', async () => {

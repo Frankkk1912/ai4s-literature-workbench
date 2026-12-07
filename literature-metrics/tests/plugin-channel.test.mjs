@@ -1055,7 +1055,10 @@ function findPdfFixture(scope, { agrees = true, findPdf = undefined } = {}) {
   const lookups = [];
   const items = new Map();
   const define = (key, eligible, outcome) => items.set(key, { key, eligible, outcome });
-  define("SMOKE001", true, { key: "PDFKEY01" });            // found, new attachment
+  define("SMOKE001", true, {
+    key: "PDFKEY01",
+    getFilePath: () => "/tmp/Zotero/storage/PDFKEY01/paper.pdf",
+  });            // found, new attachment with storage path
   define("SMOKE002", true, false);                           // Zotero found nothing
   define("SMOKE003", true, new Error("resolver stack failed")); // per-item failure
   define("SMOKE004", false, null);                            // skipped by eligibility
@@ -1105,12 +1108,29 @@ test("a find-pdf job runs Zotero's Find Available PDF and writes a per-item comp
   assert.equal(JSON.stringify(f.lookups), JSON.stringify(["SMOKE001", "SMOKE002", "SMOKE003"]));
   assert.equal(JSON.stringify(receipt.items.map((entry) => entry.status)), JSON.stringify(["found", "not_found", "failed", "skipped"]));
   assert.equal(receipt.items[0].attachment_key, "PDFKEY01");
+  assert.equal(receipt.items[0].storage_path, "/tmp/Zotero/storage/PDFKEY01/paper.pdf");
+  assert.equal(receipt.items[0].path_applied, true);
   assert.match(receipt.items[2].error, /resolver stack failed/);
   // Crash-safe progress: an accepted receipt was written after each item.
   const accepted = f.writes.filter((write) => write.name.endsWith(".ack.json") && write.value.status === "accepted");
   assert.equal(accepted.length, 4);
   assert.equal(accepted[0].value.items.length, 1);
   assert.equal(f.records.has(`${job.job_id}.claim.json`), false, "the claim is cleared with the receipt");
+  await f.channel.stop();
+});
+
+test("a found attachment without getFilePath reports path_applied false instead of omitting the path", async () => {
+  const scope = moduleScope();
+  const f = findPdfFixture(scope);
+  f.items.set("SMOKE001", { key: "SMOKE001", eligible: true, outcome: { key: "PDFKEY01" } });
+  const job = findPdfJob(["SMOKE001"]);
+  f.add(job);
+  await f.channel.start();
+  const receipt = f.records.get(`${job.job_id}.ack.json`);
+  assert.equal(receipt.items[0].attachment_key, "PDFKEY01");
+  assert.equal(receipt.items[0].path_applied, false);
+  assert.equal(receipt.items[0].path_skipped_reason, "addon-path-unavailable");
+  assert.equal(receipt.items[0].storage_path, undefined);
   await f.channel.stop();
 });
 

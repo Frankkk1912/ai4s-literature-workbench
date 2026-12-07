@@ -44,9 +44,13 @@ delay when `--local` is used.
 jobs channel as native-merge: a tightly-schema'd `find-pdf` job names up to 50
 exact item keys, Zotero shows one confirmation dialog, and the receipt carries
 per-item results (found with the new attachment key, not_found, skipped, or
-failed). A retry after an ack timeout reuses the still-pending job instead of
-stacking a second one. When Zotero or the add-on is not running the tool
-reports a clean skip, so the fulltext task continues with the Fulltext MCP.
+failed). Found PDFs are stored under Zotero's storage directory; when the
+add-on can resolve it the receipt includes `storage_path` and
+`path_applied: true`, otherwise `path_applied: false` with
+`path_skipped_reason` (never a silent omission). A retry after an ack timeout
+reuses the still-pending job instead of stacking a second one. When Zotero or
+the add-on is not running the tool reports a clean skip, so the fulltext task
+continues with the Fulltext MCP.
 
 The **Find Available PDF (Workbench)** item menu runs the same desktop
 executor directly. It uses the selected library ID and item key for each
