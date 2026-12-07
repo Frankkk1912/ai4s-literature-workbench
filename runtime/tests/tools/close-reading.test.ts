@@ -384,6 +384,23 @@ describe('close-reading note sync and import', () => {
     expect(mismatch.reading.units[0].quote_status).toBe('unverified');
   });
 
+  it('rejects a frozen plan after reading units are trimmed (#13)', async () => {
+    const mock = await fixtureReading({ noPdf: true, abstract });
+    notesFixture(mock);
+    const reading = await mock.makeExcerpt(abstract, {});
+    const preview = await mock.call(previewTool);
+    expect(preview.status).toBe('preview');
+    const snapshotPath = join(dataDir, 'close-readings', 'user-123', item_key, 'reading.json');
+    const saved = JSON.parse(await readFile(snapshotPath, 'utf8'));
+    expect(saved.units.length).toBeGreaterThan(0);
+    saved.units = [];
+    await writeFile(snapshotPath, JSON.stringify(saved));
+    await expect(mock.apply(preview.plan_hash)).rejects.toThrow(/plan_stale/u);
+    const refreshed = await mock.call(previewTool);
+    expect(await mock.apply(refreshed.plan_hash)).toMatchObject({ status: 'created' });
+    expect(reading.revision).toBe(refreshed.revision);
+  });
+
   it('binds revision, annotation snapshot, channel and handles marker loss, duplicate notes and a missing cloud parent', async () => {
     const mock = await fixtureReading();
     const { notes, writes } = notesFixture(mock);

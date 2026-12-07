@@ -19,6 +19,8 @@ const planType = 'zotero-close-reading-notes';
 const planSchema = z.object({
   schema_version: z.literal('1.0'), plan_type: z.literal(planType),
   reading_id: z.string(), revision: revisionSchema, snapshot_sha256: hashSchema,
+  units_sha256: hashSchema,
+  note_html_sha256: hashSchema,
   target: z.object({ library: reviewLibrarySchema, write_channel: channelSchema }).strict(),
   item_key: attachmentKeySchema, takeover: z.boolean(),
   action: z.object({
@@ -32,6 +34,10 @@ type Action = Plan['action'];
 
 function noteHash(html: string) {
   return textHash(normalizeNote(html, true));
+}
+
+function unitsHash(units: unknown) {
+  return textHash(JSON.stringify(units));
 }
 
 function planHash(plan: Plan) {
@@ -67,10 +73,14 @@ export async function syncReadingNote(
     const reading = await requireReading(directory);
     const target = writeTarget(ctx, reading.library);
     const { library, write_channel } = target;
+    const currentNoteHtml = renderReadingNote(reading);
     const base = {
       schema_version: '1.0', plan_type: planType, target,
       reading_id: reading.reading_id, revision: reading.revision,
-      snapshot_sha256: textHash(JSON.stringify(reading.annotations_snapshot)), item_key: reading.item_key,
+      snapshot_sha256: textHash(JSON.stringify(reading.annotations_snapshot)),
+      units_sha256: unitsHash(reading.units),
+      note_html_sha256: noteHash(currentNoteHtml),
+      item_key: reading.item_key,
     } as const;
     const list = () => findManagedNote(reading.item_key, () => ctx.web.getItem(library, reading.item_key),
       (page) => ctx.web.getItemChildren(library, reading.item_key, { ...page, itemType: 'note', includeTrashed: true }));
@@ -88,7 +98,7 @@ export async function syncReadingNote(
       let action: Action;
       try {
         const note = await list();
-        const note_html = renderReadingNote(reading);
+        const note_html = currentNoteHtml;
         if (!note) {
           if (baseline) throw new NoteConflict('The managed note no longer has its marker or is missing.');
           const occupiedKey = await ctx.web.getItem(library, stableKey).catch((error: unknown) => {
@@ -133,6 +143,13 @@ export async function syncReadingNote(
     if (plan.item_key !== base.item_key || plan.reading_id !== base.reading_id || plan.revision !== base.revision
         || plan.snapshot_sha256 !== base.snapshot_sha256) {
       throw new Error('Close reading or annotation snapshot changed after preview. Preview again.');
+    }
+    // #13: units / rendered note must still match the frozen plan (trimming reading.json after dry-run).
+    if (plan.units_sha256 !== base.units_sha256 || plan.note_html_sha256 !== base.note_html_sha256) {
+      throw Object.assign(
+        new Error('plan_stale: close reading units or note HTML changed after preview. Run dry_run again.'),
+        { code: 'plan_stale' },
+      );
     }
     const { action } = plan;
     const receipt_path = join(plans, `${plan_hash.slice(7)}.${randomUUID()}.receipt.json`);
