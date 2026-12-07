@@ -193379,7 +193379,7 @@ function redactArgs(args) {
 
 // src/lib/server-identity.ts
 var SERVER_NAME = "ai4s-literature-zotero";
-var SERVER_VERSION = "0.9.1";
+var SERVER_VERSION = "0.10.0";
 function detectInstallRoute(env = process.env, entryPath = process.argv[1] ?? "") {
   if (env.CLAUDE_PLUGIN_ROOT) return "plugin";
   if (/Claude Extensions[\\/]/i.test(entryPath)) return "desktop_extension";

@@ -12,9 +12,36 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Changed
 
+### Fixed
+
+## [0.10.0] - 2026-12-07
+
+Minor release after the v0.9.1 real-world plugin fixes and marketplace cold-start work. The Zotero add-on (literature-metrics) moves to 0.10.0 with Find Available PDF so found attachments can report their Zotero storage path. Workbench profile tool counts are now 46 tools, 30 in read-only (was 43 / 28 in 0.9.0 docs).
+
+### Added
+
+- OpenAlex API key can be verified and stored from the local setup page; `setup_status` reports it under Optional / Needs you, and research runs record `sources_attempted` / `sources_succeeded` / `sources_failed` instead of silently degrading to PubMed-only.
+- `zotero_apply_artifact_note` previews and applies a project artifact note with a dry-run `plan_hash` gate.
+- `review_evidence_update` and soft-delete `review_evidence_remove` with tombstones.
+- Literature skills and onboarding docs add four user-confirmation pauses (after the search plan, before Zotero import, before Agent Tags, and before outline vs close-read). Sync still never writes Agent Tags. No new MCP tools for the pauses.
+
+### Changed
+
 - Claude Code: the plugin manifest now loads the Zotero and fulltext tool servers from this release's `.mcpb` files by URL, so installing from the GitHub marketplace needs no clone or build (Node.js 22.13+ on PATH is still required). The release zip keeps launching its own bundled copies, offline. The `.mcpb` bundles now also declare Linux support.
+- Marketplace / host installs that copy `main` without a build now start from committed self-contained esbuild bundles under `runtime/bundle/` and `fulltext-runtime/bundle/` (CI rebuilds and fails on drift).
+- Project sync always writes default Priority 1 without a sidecar; Literature search records fill from real `search_plan.json` run data; report-note HTML drift warns and skips the note instead of blocking the rest of the sync.
+- Documented that project sync does not write Agent Tags; removed the dead `semantic_tag_candidates.json` format from docs (Agent Tags stay on the explicit preview/apply tools).
+- README (EN/CN) workbench tool counts now match main: 46 tools, 30 in read-only.
 
 ### Fixed
+
+- Semantic tags: `zotero_semantic_tag_context` prefers cloud Web API versions so `zotero_apply_semantic_tags` no longer hits 100% `version-conflict` against the local API counter.
+- Fulltext: bioRxiv/medRxiv DOI prefix `10.64898` is recognized; `DOWNLOAD_NOT_PDF` names Content-Type and final URL; receipts record per-candidate `attempts[]`; PDF verify accepts `arXiv:id` in text; linked-file path errors use structured codes.
+- Find Available PDF (add-on): found attachments can include Zotero storage path (`path_applied` / `path_skipped_reason`); local API connection refused is distinguished from other probe errors.
+- Review / close reading: draft verify joins soft-wrapped lines, recognizes inline PMID/DOI markers, warns when full-text items are cited without evidence cards, reduces `number_mismatch` false positives, ignores HTML comments, softens meta/continuation uncited noise, folds `single_source` infos, auto-fills locators from exact page labels, matches quotes truncated at PDF end-of-line hyphens, and rejects stale close-reading note plans after units change; close-reading re-submit uses replace mode so orphan units are not appended.
+- Sync / metrics / tags: no fake `metrics_missing` without enrichment input; metrics Extra compares ignore `retrieved_at` churn; MeSH/semicolon/CJK tag scan judgment; AI summary context reports `version_source` and dry-run can preview without writing; `confirm_plan_hash` with `dry_run` true errors; workbench tool descriptions no longer name hidden tools.
+- Export / report polish: volume/issue/pages sync, zh-CN bibliography polish, `semantic_invalidated`, rtf_scan markdown strip, report HTML soft-break for lists and code-before-emphasis; outline move aliases and clearer missing-move errors.
+- Research / install: merge-rank warns and records `total_before_truncation` on `--top-n`; `uv run` hint when `workbench_tls` import fails; annotations stay visible when corpus text is missing.
 
 ## [0.9.1] - 2026-12-05
 
