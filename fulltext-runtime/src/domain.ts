@@ -65,6 +65,8 @@ export interface PdfVerification {
   level: 'strong_identifier' | 'strong_context' | 'weak_title' | 'unverified' | 'mismatch';
   doiMatch: boolean;
   titleMatch: boolean;
+  /** True when PDF text contains `arXiv:<id>` or `arxiv.org/abs/<id>` for the target. */
+  arxivMatch?: boolean;
 }
 
 export interface VerifiedRecord {

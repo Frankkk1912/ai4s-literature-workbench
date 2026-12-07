@@ -75,6 +75,8 @@ function request(records: Array<Partial<FetchRecord>> = []): any {
       evidenceId: record.evidenceId ?? `doi:10.1000/example-${index}`,
       zoteroItemKey: record.zoteroItemKey ?? `ABCD123${index}`,
       doi: record.doi ?? `10.1000/example-${index}`,
+      arxivId: record.arxivId,
+      pmid: record.pmid,
       title: record.title ?? `Example article ${index}`,
       itemType: record.itemType ?? 'journalArticle', candidateUrls: record.candidateUrls ?? [],
     })) : [{ evidenceId: 'doi:10.1000/example', zoteroItemKey: 'ABCD1234', doi: '10.1000/example', title: 'Example article', itemType: 'journalArticle', candidateUrls: [] }],
@@ -111,6 +113,41 @@ describe('FulltextBroker OA-only jobs', () => {
     await expect(broker.submit({ ...request(), records: [{ ...request().records[0]!, title: 'Different article' }] }))
       .rejects.toEqual(expect.objectContaining({ code: 'REQUEST_ID_CONFLICT' }));
     await waitFor(broker, submitted.jobId, 'failed');
+  });
+
+  it('accepts an arXiv PDF whose text has arXiv:id but not the DataCite DOI', async () => {
+    const root = await temporaryDirectory();
+    const bytes = new TextEncoder().encode('%PDF-1.4\nfixture arxiv verified bytes\n');
+    const adapter: FulltextAdapter = {
+      providerNames: () => ['arxiv'],
+      async resolveCandidates(record) {
+        return record.arxivId
+          ? [{ provider: 'arxiv', url: `https://arxiv.org/pdf/${record.arxivId}`, accessMode: 'open_access_http', documentVersion: 'preprint', fileRole: 'main_article' }]
+          : [];
+      },
+      async download() {
+        return { bytes, contentType: 'application/pdf' };
+      },
+    };
+    const broker = new FulltextBroker(
+      new FulltextStore(join(root, 'data'), join(root, 'exchange')),
+      adapter,
+      async (_bytes, target) => ({
+        sha256: sha256(bytes), md5: 'b'.repeat(32), bytes: bytes.byteLength, pageCount: 1,
+        level: target.arxivId === '2611.20368' ? 'strong_identifier' : 'mismatch',
+        doiMatch: false, titleMatch: true, arxivMatch: target.arxivId === '2611.20368',
+      }),
+    );
+    const submitted = await broker.submit(request([{
+      evidenceId: 'arxiv:2611.20368',
+      zoteroItemKey: 'ARXIV001',
+      doi: '10.48550/arXiv.2611.20368',
+      arxivId: '2611.20368',
+      title: 'HoloGene Methods',
+    }]));
+    const status = await waitFor(broker, submitted.jobId, 'complete');
+    expect(status.counts).toMatchObject({ requested: 1, verified: 1 });
+    expect(status.handoff_id).toMatch(/^fth-/);
   });
 
   it('keeps trying other hosts after one host is rate limited and surfaces the warning', async () => {

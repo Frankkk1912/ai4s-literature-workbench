@@ -8,9 +8,13 @@ import { TERMINAL_JOB_STATES } from './domain.js';
 import type { InstitutionalOpenUrl } from './providers/institutional-openurl.js';
 import { INSTITUTIONAL_NEXT_ACTION, type BrowserLauncher } from './session/system-browser.js';
 import { compactLegacyJob, FulltextStore } from './store.js';
-import { verifyPdf } from './verification.js';
+import { arxivIdFromDoi, normalizeArxivId, verifyPdf } from './verification.js';
 
-type PdfVerifier = (bytes: Uint8Array, target: { doi: string; title: string }) => Promise<PdfVerification>;
+type PdfVerifier = (bytes: Uint8Array, target: { doi: string; title: string; arxivId?: string }) => Promise<PdfVerification>;
+
+function identifierMatched(verification: PdfVerification): boolean {
+  return verification.doiMatch || Boolean(verification.arxivMatch);
+}
 
 function now(): string { return new Date().toISOString(); }
 function jobId(): string { return `ft-${randomUUID()}`; }
@@ -308,9 +312,11 @@ export class FulltextBroker {
           'Validating downloaded PDF artifacts.');
         await this.setRecord(id, record.evidenceId, 'validating');
         const doi = normalizeDoi(record.doi ?? '');
-        const verification = await this.verifier(download.bytes, { doi, title: record.title });
-        if (verification.level !== 'strong_identifier' || !verification.doiMatch || !verification.titleMatch) {
-          lastCode = verification.doiMatch ? 'MAIN_ARTICLE_NOT_VERIFIED' : 'IDENTITY_MISMATCH';
+        const arxivId = normalizeArxivId(record.arxivId) ?? arxivIdFromDoi(record.doi) ?? undefined;
+        const verification = await this.verifier(download.bytes, { doi, title: record.title, arxivId });
+        const idOk = identifierMatched(verification);
+        if (verification.level !== 'strong_identifier' || !idOk || !verification.titleMatch) {
+          lastCode = idOk ? 'MAIN_ARTICLE_NOT_VERIFIED' : 'IDENTITY_MISMATCH';
           continue;
         }
         await this.store.writeArtifact(verification.sha256, download.bytes);
