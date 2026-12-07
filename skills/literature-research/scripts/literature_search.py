@@ -29,7 +29,13 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
 
 # Shared TLS trust (system certs, custom CA env vars, explicit insecure).
 # Lives next to this script; the literature-manager script imports it too.
-import workbench_tls
+try:
+    import workbench_tls
+except ImportError as exc:  # pragma: no cover - exercised via subprocess -I
+    raise SystemExit(
+        "Missing sibling module workbench_tls. "
+        "Run via: uv run literature-research/scripts/literature_search.py ..."
+    ) from exc
 from journal_matching import journal_name_key
 
 sanitize_url = workbench_tls.sanitize_url

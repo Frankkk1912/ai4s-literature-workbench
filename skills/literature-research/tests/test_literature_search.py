@@ -416,6 +416,30 @@ class TestRenderReport(unittest.TestCase):
             Path(tmp_path).unlink(missing_ok=True)
 
 
+class TestWorkbenchTlsImportHint(unittest.TestCase):
+    """#3: bare python -I without sibling modules must point at uv run."""
+
+    def test_import_error_mentions_uv_run(self) -> None:
+        import shutil
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            isolated = Path(tmp)
+            # Copy only the entry script so sibling workbench_tls is missing.
+            shutil.copy2(SCRIPT_DIR / "literature_search.py", isolated / "literature_search.py")
+            result = subprocess.run(
+                [sys.executable, "-I", str(isolated / "literature_search.py"), "--help"],
+                cwd=str(isolated),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            combined = (result.stdout or "") + (result.stderr or "")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("uv run literature-research/scripts/literature_search.py", combined)
+            self.assertIn("workbench_tls", combined)
+
+
 class TestWriteCSVExtraFields(unittest.TestCase):
     """Test that write_csv supports extra_fields parameter."""
 
