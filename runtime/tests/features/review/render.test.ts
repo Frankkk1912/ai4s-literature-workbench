@@ -383,6 +383,17 @@ describe('review export', () => {
     `);
   });
 
+  it('strips markdown headings and emphasis from rtf_scan without breaking cite markers (#28)', async () => {
+    const mock = await project();
+    const draft = '## 1. 标题\n\n结论是 **粗体** 结果 [@ENITEM01].';
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'rtf_scan' }, mock.ctx);
+    expect(result.content).not.toContain('##');
+    expect(result.content).not.toContain('**');
+    // encodeScanRtf escapes braces; the scannable cite payload remains intact.
+    expect(result.content).toContain('\\{Garcia, "A & B < C", 2021\\}');
+    expect(result.content).toMatch(/\\u-?\d+\?/u); // CJK still RTF-escaped
+  });
+
   it('writes an audit table with identifiers, support and applied semantic verdicts', async () => {
     const mock = await project();
     const key = 'ENITEM01';

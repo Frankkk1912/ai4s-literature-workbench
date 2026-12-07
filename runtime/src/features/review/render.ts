@@ -8,7 +8,7 @@ import { bibliographyAuditTable, reviewBibliographyAudit } from './bibliography-
 import { createReviewDocx } from './docx.js';
 import { parseDraftMarkers, type DraftMarker } from './draft-markers.js';
 import { loadDraftSources, resolveDraftReference } from './draft-sources.js';
-import { encodeScanRtf, odfScanMarker, pandocCitekeys, rtfScanCitation } from './export-markers.js';
+import { encodeScanRtf, odfScanMarker, pandocCitekeys, rtfScanCitation, stripMarkdownForScan } from './export-markers.js';
 import { withReviewWrite, writeReviewFile } from './project.js';
 import { field, itemData, literatureItem, pubmedId } from './zotero-items.js';
 
@@ -148,7 +148,7 @@ export async function exportReviewDraft(directory: string, draft: string, option
       const citations = clusters.map((cluster) => rtf
         ? '{' + cluster.map((item) => rtfScanCitation(item, items.get(item.id)!)).join('; ') + '}'
         : cluster.map((item) => odfScanMarker(item, items.get(item.id)!, uris.get(item.id)!)).join(' '));
-      const rendered = renderMarkers(draft, markers, citations).trimEnd() + '\n';
+      const rendered = stripMarkdownForScan(renderMarkers(draft, markers, citations).trimEnd()) + '\n';
       const content = rtf ? encodeScanRtf(rendered) : rendered;
       await writeAudit();
       await writeReviewFile(path, content);
