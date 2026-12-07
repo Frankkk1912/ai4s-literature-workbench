@@ -14,21 +14,22 @@
     "status_shape": "Three groups, works_now, needs_you and optional, each item with Chinese and English text. rendered.zh and rendered.en hold the text to show. Chinese is the default.",
     "smoke_test_runner": "search_helper.run from setup_status (run.posix or run.powershell) replaces uv run; install_search_helper downloads the pinned helper when setup_status lists search under Needs you",
     "smoke_test": "uv run literature-research/scripts/literature_search.py review --question \"setup check\" --pubmed-query \"CRISPR base editing[Title]\" --limit 3 --top-n 3 --output <private-temp>/ai4s-setup-check",
-    "finish": "After the end check, mention key onboarding once and offer the Zotero add-on at https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi (install by hand: Tools, Add-ons, gear menu, Install Add-on From File, restart Zotero). List only missing keys using setup_status.diagnostics.zotero_key_present, pubmed_key_present and easyscholar_key_present; never print diagnostics or key values. If all three are set, say: All keys are set; ask for the key page any time to change one. This counts as mentioning key onboarding. Do not guess when setup_status is unavailable. Ask once about missing keys and the add-on, not keys already set. The partition columns need an EasyScholar key to fill in."
+    "finish": "After the end check, mention key onboarding once and offer the Zotero add-on at https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi (install by hand: Tools, Add-ons, gear menu, Install Add-on From File, restart Zotero). List only missing keys using setup_status.diagnostics.zotero_key_present, pubmed_key_present, openalex_key_present and easyscholar_key_present; never print diagnostics or key values. If all four are set, say: All keys are set; ask for the key page any time to change one. This counts as mentioning key onboarding. Do not guess when setup_status is unavailable. Ask once about missing keys and the add-on, not keys already set. The partition columns need an EasyScholar key to fill in."
   },
   "keys": {
     "rule": "Never in chat and never in a command or tool argument. Optional: search needs no key. Ask only for a key that unlocks something the user asked for.",
     "available_keys": [
       "zotero",
       "pubmed",
-      "easyscholar"
+      "easyscholar",
+      "openalex"
     ],
     "tool": "open_setup",
-    "tool_arguments": "keys: the keys to offer, in order (omit for all three); language: zh or en",
+    "tool_arguments": "keys: the keys to offer, in order (omit for all four); language: zh or en",
     "tool_result": "opened (whether the browser was launched), url (no code in it), keys, message; fallback_code only when opened is false",
     "if_browser_not_opened": "Give the user url and fallback_code to type into the page.",
     "if_tool_missing_or_failing": "Double-click Setup AI4S.bat (Windows) or Setup AI4S.command (Mac) in the archive folder. Only if that fails, give one line: node runtime/bundle/index.mjs --setup (or runtime/dist/index.js on a local developer dist build), after saying how to open a terminal in the plugin folder.",
-    "takes_effect": "PubMed and EasyScholar keys are read on the next search. A Zotero key takes effect after the app restarts; setup_status says so.",
+    "takes_effect": "PubMed, OpenAlex, and EasyScholar keys are read on the next search. A Zotero key takes effect after the app restarts; setup_status says so.",
     "developer_only": "scripts/onboard.mjs. Never mention it to a beginner."
   },
   "hosts": {

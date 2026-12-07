@@ -8,6 +8,7 @@ import {
 	onboardingPaths,
 	redactedStatus,
 	verifyEasyScholarKey,
+	verifyOpenAlexKey,
 	verifyPubmedKey,
 	verifyZoteroKey,
 	ZOTERO_XPI_ONBOARDING,
@@ -104,6 +105,12 @@ test("provider validators return only redacted capabilities", async () => {
 				{ status: 200 },
 			);
 		}
+		if (String(url).includes("api.openalex.org")) {
+			return new Response(
+				JSON.stringify({ meta: { count: 1 }, results: [{}] }),
+				{ status: 200 },
+			);
+		}
 		return new Response(
 			JSON.stringify({ code: 200, data: { officialRank: {} } }),
 			{ status: 200 },
@@ -113,6 +120,7 @@ test("provider validators return only redacted capabilities", async () => {
 	const zotero = await verifyZoteroKey("z-secret", mockFetch);
 	const pubmed = await verifyPubmedKey("p-secret", mockFetch);
 	const easyscholar = await verifyEasyScholarKey("e-secret", mockFetch);
+	const openalex = await verifyOpenAlexKey("o-secret", mockFetch);
 	assert.deepEqual(zotero, {
 		library: true,
 		write: false,
@@ -122,11 +130,13 @@ test("provider validators return only redacted capabilities", async () => {
 	});
 	assert.deepEqual(pubmed, { valid: true });
 	assert.deepEqual(easyscholar, { valid: true });
-	const results = JSON.stringify({ zotero, pubmed, easyscholar });
+	assert.deepEqual(openalex, { valid: true });
+	const results = JSON.stringify({ zotero, pubmed, easyscholar, openalex });
 	assert.equal(results.includes("z-secret"), false);
 	assert.equal(results.includes("p-secret"), false);
 	assert.equal(results.includes("e-secret"), false);
-	assert.equal(requests.length, 3);
+	assert.equal(results.includes("o-secret"), false);
+	assert.equal(requests.length, 4);
 });
 
 test("status command writes a file and can mark the guide as offered", async () => {

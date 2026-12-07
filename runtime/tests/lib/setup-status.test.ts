@@ -17,6 +17,7 @@ const baseFacts = (): SetupFacts => ({
   uvAvailable: true,
   zotero: { keyPresent: false, keyLoadedAtStart: false, cloudOk: false, write: false, localApi: false },
   pubmedKey: false,
+  openalexKey: false,
   easyscholarKey: false,
   addon: 'absent',
 });
@@ -48,7 +49,7 @@ describe('setup status groups', () => {
   it('a fresh install can search, and everything else is optional', () => {
     const items = evaluateSetup(baseFacts());
     expect(groupOf(items, 'search')).toBe('works_now');
-    for (const id of ['zotero_read', 'zotero_save', 'pubmed_key', 'journal_metrics', 'partition_columns']) {
+    for (const id of ['zotero_read', 'zotero_save', 'pubmed_key', 'openalex_key', 'journal_metrics', 'partition_columns']) {
       expect(groupOf(items, id)).toBe('optional');
     }
     expect(items.filter((item) => item.group === 'needs_you')).toHaveLength(0);
@@ -80,6 +81,9 @@ describe('setup status groups', () => {
   it('asking for a capability moves it from optional to needs-you, and a met one stays in works-now', () => {
     expect(groupOf(evaluateSetup(baseFacts(), ['zotero_save']), 'zotero_save')).toBe('needs_you');
     expect(groupOf(evaluateSetup({ ...baseFacts(), pubmedKey: true }, ['pubmed_key']), 'pubmed_key')).toBe('works_now');
+    expect(groupOf(evaluateSetup(baseFacts(), ['openalex_key']), 'openalex_key')).toBe('needs_you');
+    expect(groupOf(evaluateSetup({ ...baseFacts(), openalexKey: true }, ['openalex_key']), 'openalex_key')).toBe('works_now');
+    expect(evaluateSetup(baseFacts()).find((i) => i.id === 'openalex_key')?.detail.en).toMatch(/PubMed-only/);
   });
 
   it('distinguishes a key that works, a read-only key, a key saved after start, and a rejected key', () => {

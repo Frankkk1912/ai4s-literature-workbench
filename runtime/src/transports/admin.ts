@@ -22,7 +22,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const SESSION_COOKIE = 'ai4s_onboarding_session';
 const SESSION_CSRF_COOKIE = 'ai4s_onboarding_csrf';
 const PAIR_CSRF_COOKIE = 'ai4s_onboarding_pair_csrf';
-const PROVIDERS = new Set<ProviderName>(['zotero', 'pubmed', 'easyscholar']);
+const PROVIDERS = new Set<ProviderName>(['zotero', 'pubmed', 'easyscholar', 'openalex']);
 
 type RandomBytes = (size: number) => Buffer;
 
@@ -39,7 +39,7 @@ export interface AdminOnboardingOptions {
   onPaired?: () => void;
   /**
    * Keys the user asked for, in the order to offer them. Set by a setup session started
-   * from the MCP process; the page then shows one key at a time instead of all three.
+   * from the MCP process; the page then shows one key at a time instead of all four.
    */
   requestedProviders?: ProviderName[];
   /** Language the page should open in ('zh' by default); the user can switch it. */
@@ -379,10 +379,17 @@ export async function createAdminOnboardingRouter(
   };
   router.get('/api/dashboard', (_req, res) => res.json(dashboardStatus()));
 
+  const academicKeyName = (provider: Exclude<ProviderName, 'zotero'>): string => {
+    if (provider === 'pubmed') return 'pubmed_api_key';
+    if (provider === 'easyscholar') return 'easyscholar_secret_key';
+    return 'openalex_api_key';
+  };
+
   const verify = async (provider: ProviderName, key: string): Promise<Record<string, unknown>> => {
     if (provider === 'zotero') return core.verifyZoteroKey(key, fetchImpl);
     if (provider === 'pubmed') return core.verifyPubmedKey(key, fetchImpl);
-    return core.verifyEasyScholarKey(key, fetchImpl);
+    if (provider === 'easyscholar') return core.verifyEasyScholarKey(key, fetchImpl);
+    return core.verifyOpenAlexKey(key, fetchImpl);
   };
 
   router.post('/api/providers/:provider/verify', async (req, res) => {
@@ -415,7 +422,7 @@ export async function createAdminOnboardingRouter(
         core.saveAcademicKey(
           paths.academicConfig,
           [paths.legacyAcademicConfig, ...(paths.extraLegacyAcademicConfigs ?? [])],
-          provider === 'pubmed' ? 'pubmed_api_key' : 'easyscholar_secret_key',
+          academicKeyName(provider),
           key,
         );
       }

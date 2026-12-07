@@ -18,6 +18,7 @@ import {
 	saveAcademicKey,
 	saveZoteroKey,
 	verifyEasyScholarKey,
+	verifyOpenAlexKey,
 	verifyPubmedKey,
 	verifyZoteroKey,
 } from "../runtime/src/lib/onboarding-core.mjs";
@@ -258,14 +259,18 @@ test("validators keep the approved Zotero header and official query-parameter ke
 		if (String(url).includes("einfo.fcgi")) {
 			return jsonResponse({ einforesult: {} });
 		}
+		if (String(url).includes("api.openalex.org")) {
+			return jsonResponse({ meta: { count: 1 }, results: [{}] });
+		}
 		return jsonResponse({ code: 200, data: {} });
 	};
 
 	await verifyZoteroKey("zotero-route-value", mockFetch);
 	await verifyPubmedKey("pubmed-route-value", mockFetch);
 	await verifyEasyScholarKey("easy-route-value", mockFetch);
+	await verifyOpenAlexKey("openalex-route-value", mockFetch);
 
-	const [zotero, pubmed, easy] = requests;
+	const [zotero, pubmed, easy, openalex] = requests;
 	assert.equal(zotero.url.href, "https://api.zotero.org/keys/current");
 	assert.equal(zotero.options.headers["Zotero-API-Key"], "zotero-route-value");
 	assert.equal(zotero.url.search, "");
@@ -275,6 +280,9 @@ test("validators keep the approved Zotero header and official query-parameter ke
 	assert.equal(easy.url.origin, "https://www.easyscholar.cc");
 	assert.equal(easy.url.searchParams.get("secretKey"), "easy-route-value");
 	assert.equal(easy.options.headers["Zotero-API-Key"], undefined);
+	assert.equal(openalex.url.origin, "https://api.openalex.org");
+	assert.equal(openalex.url.searchParams.get("api_key"), "openalex-route-value");
+	assert.equal(openalex.options.headers["Zotero-API-Key"], undefined);
 });
 
 test("fetchJson redacts credential-bearing URLs from HTTP 4xx, 5xx, and 429 errors", async (t) => {

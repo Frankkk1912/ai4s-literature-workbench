@@ -317,11 +317,11 @@ that host's tool or server list, keep the ones named `ai4s-literature-*`.
      <one line each: what, and the single action>
    Optional (I can set these up now)
      Key page: <only keys setup_status reports as not configured, with what each unlocks>
-     <if all three are set instead: All keys are set; ask for the key page any time to change one.>
+     <if all four are set instead: All keys are set; ask for the key page any time to change one.>
      Journal partition columns in Zotero: install the add-on (one file)
    ```
 
-4. Use `setup_status.diagnostics` presence flags (`zotero_key_present`, `pubmed_key_present`, `easyscholar_key_present`) to select only missing keys for the Key page line; do not infer a missing key from a local Zotero save option or a pending restart. Never print diagnostics or key values. If all three are configured, replace that line with exactly: "All keys are set; ask for the key page any time to change one." This counts as mentioning key onboarding. If status is unavailable, do not guess which keys are missing.
+4. Use `setup_status.diagnostics` presence flags (`zotero_key_present`, `pubmed_key_present`, `openalex_key_present`, `easyscholar_key_present`) to select only missing keys for the Key page line; do not infer a missing key from a local Zotero save option or a pending restart. Never print diagnostics or key values. If all four are configured, replace that line with exactly: "All keys are set; ask for the key page any time to change one." This counts as mentioning key onboarding. If status is unavailable, do not guess which keys are missing.
 5. Offer the onboarding (next section) in the same message. Ask once about missing keys and the add-on, not keys already set, and wait. Do not end with only the report.
 
 ## TLS and proxies

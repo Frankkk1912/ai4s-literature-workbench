@@ -17,6 +17,7 @@ import { SearchIndex } from './features/search/index-manager.js';
 import { createEmbeddingProvider } from './features/search/embeddings.js';
 import { loadIndex, saveIndex } from './features/search/persistence.js';
 import { ScholarGraph } from './features/scholar/graph.js';
+import { resolveOpenAlexApiKey } from './features/scholar/openalex.js';
 import { registerAllTools, type ToolContext, type ToolDefinition } from './registry/registry.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
@@ -168,7 +169,11 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
     overrides.zoteroUserId !== undefined ? `search-index-${overrides.zoteroUserId}.json` : 'search-index.json',
   );
   await loadIndex(search, searchIndexPath).catch(() => false);
-  const scholar = new ScholarGraph({ fetcher, mailto: config.contactEmail, apiKey: config.openalexApiKey });
+  const scholar = new ScholarGraph({
+    fetcher,
+    mailto: config.contactEmail,
+    apiKey: config.openalexApiKey ?? resolveOpenAlexApiKey(),
+  });
 
   const ctx: ToolContext = {
     config,
