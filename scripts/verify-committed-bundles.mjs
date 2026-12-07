@@ -7,7 +7,7 @@
 //
 // Requires `npm ci` in runtime/ and fulltext-runtime/ first (esbuild + pdfjs).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,8 +36,22 @@ function listFiles(root) {
   return out.sort();
 }
 
-function sha256(path) {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
+function sha256(buf) {
+  return createHash('sha256').update(buf).digest('hex');
+}
+
+// Extensionless LICENSE files use text=auto, so Windows checkouts can be CRLF while
+// the committed bundle copy is LF. Compare the LF-normalized payload for those.
+function digestForCompare(relPath, absolutePath) {
+  const raw = readFileSync(absolutePath);
+  const base = relPath.split('/').pop();
+  const textCompanion =
+    base === 'LICENSE' ||
+    base.startsWith('LICENSE_') ||
+    relPath.startsWith('licenses/') ||
+    /\.(md|txt|html|css)$/i.test(relPath);
+  if (!textCompanion) return sha256(raw);
+  return sha256(Buffer.from(raw.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
 }
 
 function compareTrees(committedRoot, freshRoot, label) {
@@ -53,7 +67,7 @@ function compareTrees(committedRoot, freshRoot, label) {
     if (!committed.includes(path)) continue;
     const left = join(committedRoot, path);
     const right = join(freshRoot, path);
-    if (statSync(left).size !== statSync(right).size || sha256(left) !== sha256(right)) {
+    if (digestForCompare(path, left) !== digestForCompare(path, right)) {
       changed.push(path);
     }
   }

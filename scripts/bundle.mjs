@@ -13,7 +13,9 @@
 //
 // esbuild is resolved from the package's own node_modules, so run `npm ci` there first.
 import { builtinModules, createRequire } from 'node:module';
-import { cpSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import {
+  cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -102,11 +104,28 @@ export async function bundlePackage(packageDir, { outDir = join(packageDir, 'bun
   if (existsSync(publicSource)) {
     cpSync(publicSource, join(outDir, 'public', 'onboarding'), { recursive: true });
   }
+  // License notices are plain text. Copy with LF so Windows checkouts (CRLF via
+  // text=auto on extensionless LICENSE files) still produce byte-identical bundles.
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'licenses']) {
     const source = join(packageDir, name);
-    if (existsSync(source)) cpSync(source, join(outDir, name), { recursive: true });
+    if (existsSync(source)) copyTreeLf(source, join(outDir, name));
   }
   return outfile;
+}
+
+/** Recursively copies files, rewriting text payloads to LF line endings. */
+function copyTreeLf(source, destination) {
+  const info = statSync(source);
+  if (info.isDirectory()) {
+    mkdirSync(destination, { recursive: true });
+    for (const entry of readdirSync(source)) {
+      copyTreeLf(join(source, entry), join(destination, entry));
+    }
+    return;
+  }
+  const text = readFileSync(source, 'utf8').replace(/\r\n/g, '\n');
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, text);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
