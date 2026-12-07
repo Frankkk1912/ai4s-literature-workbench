@@ -98,6 +98,19 @@ describe('project sync', () => {
   it('uses stable identifiers and rejects a conflicting supplied ID', () => {
     expect(stableEvidenceId(record)).toBe('doi:10.1000/test.1'); expect(() => stableEvidenceId({ ...record, evidence_id: 'pmid:12345678' })).toThrow(/mismatch/);
   });
+  it('does not report every selected item as metrics_missing when enrichment input is absent (#40)', async () => {
+    const files = await fixture([record, { ...record, doi: '10.1000/test.2', pmid: '87654321', title: 'Second study' }]);
+    const web = new FakeWeb();
+    const result = await syncLiteratureProject(context(files.dir, web), { type: 'user', id: 1 }, {
+      projectSlug: 'no-metrics-input', collectionName: 'No Metrics', searchDate: '2026-07-17',
+      reportPath: files.reportPath, evidencePath: files.evidencePath,
+    });
+    expect(result.metrics).toMatchObject({
+      updated: 0, missing: 0, status: 'skipped-no-enrichment-input',
+      applied: false, skipped_reason: 'no-enrichment-input',
+    });
+  });
+
   it('creates once, reuses on rerun, and updates the same report Note', async () => {
     const files = await fixture([record]); const priorityPath = join(files.dir, 'priority_recommendations.json');
     await writeFile(priorityPath, JSON.stringify({ schema_version: '1.0', artifact_type: 'literature-priority-recommendations', scope: 'test-project', review_depth: 'abstract', default_for_selected: 1, recommendations: { 'doi:10.1000/test.1': { priority: 3, reason_codes: ['core-conclusion'] } } }), 'utf8');

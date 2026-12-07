@@ -33,6 +33,17 @@ function normalizedTag(entry: any): { tag: string; type?: number } {
 function regularItem(data: any): boolean { return !['attachment', 'note', 'annotation'].includes(String(data.itemType ?? '')); }
 function timestampName(): string { return new Date().toISOString().replace(/[:.]/g, '-'); }
 
+/** A tenfold gap in either direction is a local/cloud counter mix-up, not concurrent edits. */
+function differentVersionScale(expected: number | null, current: number | null): boolean {
+  return expected !== null && current !== null && expected > 0 && current > 0
+    && Math.max(expected, current) / Math.min(expected, current) >= 10;
+}
+
+const VERSION_CONFLICT_HINT =
+  'version-conflict: expected_version does not match the cloud Web API item version. '
+  + 'zotero_semantic_tag_context must return cloud versions (version_source=cloud); '
+  + 'local API counters are a separate sequence and will always 412.';
+
 async function persistJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}`;
@@ -158,12 +169,22 @@ export async function executeSemanticTags(
       const finalTags = [...retained, ...desired.map(({ entry }) => ({ tag: semanticTag(entry.canonical) }))];
       const reasonCodes: string[] = [];
       let decision: 'update' | 'unchanged' | 'skip' = 'update';
+      let expectedVersion = recommendation.expected_version;
       if (!regularItem(data)) { decision = 'skip'; reasonCodes.push('non-bibliographic-item'); }
-      else if (currentVersion !== recommendation.expected_version) { decision = 'skip'; reasonCodes.push('version-conflict'); }
+      else if (currentVersion !== recommendation.expected_version) {
+        if (differentVersionScale(recommendation.expected_version, currentVersion) && currentVersion !== null) {
+          // Context returned a local API counter; apply validates the cloud counter.
+          expectedVersion = currentVersion;
+          reasonCodes.push('local-cloud-version-refreshed');
+        } else {
+          decision = 'skip';
+          reasonCodes.push(VERSION_CONFLICT_HINT);
+        }
+      }
       else if (JSON.stringify(finalTags) === JSON.stringify(rawTags.map(normalizedTag))) { decision = 'unchanged'; reasonCodes.push('already-current'); }
       if (!desired.length) reasonCodes.push('no-confident-tag');
       return {
-        item_key: recommendation.item_key, expected_version: recommendation.expected_version,
+        item_key: recommendation.item_key, expected_version: expectedVersion,
         title: String(data.title ?? '(untitled)'), evidence_depth: recommendation.evidence_depth,
         desired: desired.map(({ entry, proposal }) => ({
           id: entry.id, canonical: entry.canonical, dimension: entry.dimension,
@@ -190,7 +211,8 @@ export async function executeSemanticTags(
     const successfulActions: SemanticTagPlan['actions'] = [];
     for (const action of actions) {
       if (action.decision === 'skip') {
-        results.push({ item_key: action.item_key, outcome: action.reason_codes.includes('version-conflict') ? 'conflicted' : 'skipped',
+        const conflicted = action.reason_codes.some((code) => code.startsWith('version-conflict'));
+        results.push({ item_key: action.item_key, outcome: conflicted ? 'conflicted' : 'skipped',
           zotero_version: action.expected_version, before_semantic_tags: action.before_semantic_tags,
           after_semantic_tags: action.before_semantic_tags, removed_automatic_tags: [], error: action.reason_codes.join(';') });
         continue;

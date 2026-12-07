@@ -8,7 +8,7 @@ import { readLocalPdf, readLocalTextCache, type LocalTextOptions } from './local
 import { hasFileError, loadReviewProject, readReviewFile, textHash, withReviewWrite, writeReviewFile } from './project.js';
 import { corpusEntrySchema, reviewCorpusSchema, type CorpusEntry, type ReviewProject } from './schemas.js';
 import { getCachedPdfPages } from './text-layer.js';
-import { field, itemData, itemKey, itemVersion, listAttachmentAnnotations, listReviewPdfs, literatureItem, zoteroPages, type ReviewAttachment } from './zotero-items.js';
+import { field, itemData, itemKey, itemVersion, listAttachmentAnnotations, listReviewPdfs, literatureItem, pubmedId, zoteroPages, type ReviewAttachment } from './zotero-items.js';
 
 export { listAttachmentAnnotations } from './zotero-items.js';
 
@@ -213,7 +213,8 @@ async function buildEntry(directory: string, ctx: CorpusContext, project: Review
   const data = itemData(item);
   const entry: CorpusEntry = {
     schema_version: '1.0', item_key, item_version: itemVersion(item),
-    title: field(data.title)?.trim() ?? item_key, doi: normalizeDoi(data.DOI), attachment_key: null,
+    title: field(data.title)?.trim() ?? item_key, doi: normalizeDoi(data.DOI),
+    pmid: pubmedId({}, data) ?? null, attachment_key: null,
     text_status: 'no_text', text_source: null, content_sha256: null, page_mapping: 'none', pages: 0,
     page_labels: [], lang: detectReviewLanguage(field(data.language)?.toLowerCase().startsWith('zh') ? '中文' : field(data.title) ?? '', project.language),
     notes: [],

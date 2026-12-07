@@ -1,5 +1,5 @@
 export interface DraftReference {
-  kind: 'card' | 'item' | 'invalid';
+  kind: 'card' | 'item' | 'pmid' | 'doi' | 'invalid';
   key: string;
   locator?: string;
 }
@@ -24,11 +24,17 @@ export interface DraftSentence extends DraftPosition {
 }
 
 const MARKER = /[\[［][^\S\r\n]*[@＠][^\[［\]］\r\n]*[\]］]/gu;
+const INLINE_PMID = /\bPMID\s*[:：]?\s*(\d{5,9})\b/giu;
+const INLINE_DOI = /\b(?:doi\s*:\s*|https?:\/\/(?:dx\.)?doi\.org\/)(10\.\d{4,9}\/[^\s\]］）,;，；>]+)/giu;
 const LOCATOR = /^(?:pp?(?:\.\s*|\s+)|pages?\s+|第\s*)?([\p{L}\p{N}]+?(?:\s*[-‐‑–—−]\s*[\p{L}\p{N}]+?)?)(?:\s*页)?$/iu;
 const SEGMENTER = new Intl.Segmenter('en', { granularity: 'sentence' });
 const NEWLINE = /\r\n?|\n/g;
 const HEADING = /^ {0,3}#{1,6}(?:[ \t]+|$)/u;
 const LIST_PREFIX = /^(?: {0,3}>[ \t]*)*(?: {0,3}(?:[-+*]|\d+[.)])[ \t]+)?/u;
+
+function normalizeDoiKey(value: string): string {
+  return value.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/[.\s]+$/u, '').toLowerCase();
+}
 
 function reference(text: string): DraftReference {
   const match = /^@\s*([^,;\s]+)(?:\s*,\s*(.*))?$/u.exec(text.trim());
@@ -36,6 +42,10 @@ function reference(text: string): DraftReference {
   const locator = match?.[2]?.trim().match(LOCATOR)?.[1]?.replace(/\s*[-‐‑–—−]\s*/gu, '–');
   if (!match || (match[2] !== undefined && !locator)) return { kind: 'invalid', key };
   if (/^EC-[A-Z0-9]+-\d{4}$/u.test(key) && !key.endsWith('-0000')) return { kind: 'card', key, locator };
+  const pmid = key.match(/^pmid:(\d{5,9})$/iu)?.[1];
+  if (pmid) return { kind: 'pmid', key: pmid, ...(locator ? { locator } : {}) };
+  const doi = key.match(/^doi:(10\.\d+\/.+)$/iu)?.[1];
+  if (doi) return { kind: 'doi', key: normalizeDoiKey(doi), ...(locator ? { locator } : {}) };
   const itemKey = key.replace(/^item:/iu, '');
   if (/^[A-Z0-9]+$/u.test(itemKey)) return { kind: 'item', key: itemKey, locator };
   return { kind: 'invalid', key };
@@ -76,13 +86,54 @@ export function maskComments(draft: string): string {
     (comment) => comment.replace(/[^\r\n]+/gu, (line) => ' '.repeat(line.length)));
 }
 
-function scanMarkers(draft: string, masked: string, position: ReturnType<typeof linePositions>): DraftMarker[] {
+function scanBracketMarkers(draft: string, masked: string, position: ReturnType<typeof linePositions>): DraftMarker[] {
   return Array.from(masked.matchAll(MARKER), (match) => {
     const end = match.index + match[0].length;
     const text = draft.slice(match.index, end);
     const references = text.slice(1, -1).normalize('NFKC').replaceAll('、', ',').split(';').map(reference);
     return { ...position(match.index), end, text, references };
   });
+}
+
+/** Mask already-recognized bracket citations so inline PMID/DOI scans do not double-count them. */
+function maskMarkers(masked: string, markers: DraftMarker[]): string {
+  if (!markers.length) return masked;
+  const chars = [...masked];
+  for (const marker of markers) {
+    for (let index = marker.start; index < marker.end; index++) {
+      if (chars[index] !== '\n' && chars[index] !== '\r') chars[index] = ' ';
+    }
+  }
+  return chars.join('');
+}
+
+function scanInlineIdentifiers(
+  draft: string,
+  masked: string,
+  position: ReturnType<typeof linePositions>,
+): DraftMarker[] {
+  const markers: DraftMarker[] = [];
+  for (const match of masked.matchAll(INLINE_PMID)) {
+    const end = match.index + match[0].length;
+    markers.push({
+      ...position(match.index), end, text: draft.slice(match.index, end),
+      references: [{ kind: 'pmid', key: match[1]! }],
+    });
+  }
+  for (const match of masked.matchAll(INLINE_DOI)) {
+    const end = match.index + match[0].length;
+    markers.push({
+      ...position(match.index), end, text: draft.slice(match.index, end),
+      references: [{ kind: 'doi', key: normalizeDoiKey(match[1]!) }],
+    });
+  }
+  return markers;
+}
+
+function scanMarkers(draft: string, masked: string, position: ReturnType<typeof linePositions>): DraftMarker[] {
+  const bracket = scanBracketMarkers(draft, masked, position);
+  const inline = scanInlineIdentifiers(draft, maskMarkers(masked, bracket), position);
+  return [...bracket, ...inline].sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
 export function parseDraftMarkers(draft: string): DraftMarker[] {

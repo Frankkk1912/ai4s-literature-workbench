@@ -74,7 +74,7 @@ describe('review draft verification', () => {
       'The delay was 3–7 minutes [@EC-ITEMA-0001, p. 1187].',
       'Recorded HR was 0.750 (95% CI 0.60–0.92), with p < .05 [@EC-ITEMB-0001].',
       '计数降低了１２％［@EC-ITEMB-0001］。',
-      'A plateau was recorded [@EC-ITEMA-0002; @item:ITEMB].',
+      'A plateau was recorded [@EC-ITEMA-0002; @EC-ITEMB-0001].',
     ].join('\n\n');
     const report = await verifyReviewDraft(directory, clean);
     expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 3, marker_count: 4 } });
@@ -83,6 +83,51 @@ describe('review draft verification', () => {
     const altered = await verifyReviewDraft(directory, 'Recorded OR was 0.75 with p > 0.05 [@EC-ITEMB-0001].');
     expect(altered.issues.find(({ code }) => code === 'number_mismatch')?.message).toMatch(/OR was 0\.75.*p > 0\.05/);
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('does not treat soft-wrapped Chinese lines as uncited sentence boundaries (#20)', async () => {
+    const wrapped = [
+      '另一个舱室复现了校准结果',
+      '[@EC-ITEMC-0001]。',
+    ].join('\n');
+    const report = await verifyReviewDraft(directory, wrapped);
+    expect(report.summary.sentence_count).toBe(1);
+    expect(report.summary.by_code?.uncited_claim ?? 0).toBe(0);
+    expect(report.sentences[0]?.markers).toEqual(['[@EC-ITEMC-0001]']);
+  });
+
+  it('warns when a full-text corpus item is cited without an evidence card (#17)', async () => {
+    const report = await verifyReviewDraft(directory, 'A plateau was recorded [@item:ITEMA].');
+    expect(report.issues.find(({ code }) => code === 'fulltext_item_without_card')).toMatchObject({
+      severity: 'warning', item_key: 'ITEMA',
+    });
+    expect(report).toMatchObject({
+      fulltext_audit_applied: false,
+      fulltext_audit_skipped_reason: expect.stringContaining('[@EC-…]'),
+    });
+    // Without the warning this sentence would look like an ordinary pending semantic check.
+    expect(report.semantic_skeleton[0]?.quotes).toEqual([]);
+  });
+
+  it('recognizes inline PMID/DOI citations and short-circuits when no markers exist (#14)', async () => {
+    const corpus = await loadReviewCorpus(directory);
+    const itemC = corpus.entries.find((entry) => entry.item_key === 'ITEMC')!;
+    itemC.pmid = '36480290';
+    itemC.doi = '10.1089/ars.2021.0072';
+    await writeReviewFile(join(directory, 'corpus.json'), JSON.stringify(corpus));
+
+    const cited = await verifyReviewDraft(
+      directory,
+      '另一个舱室复现了校准结果（PMID 36480290；doi:10.1089/ars.2021.0072）。',
+    );
+    expect(cited.summary.marker_count).toBe(2);
+    expect(cited.summary.by_code?.uncited_claim ?? 0).toBe(0);
+    expect(cited.sentences[0]?.item_keys).toEqual(['ITEMC']);
+
+    const bare = await verifyReviewDraft(directory, '与上一组相比，计数降低。');
+    expect(bare.summary).toMatchObject({ marker_count: 0, by_code: { no_markers_found: 1 } });
+    expect(bare.issues.filter(({ code }) => code === 'uncited_claim')).toHaveLength(0);
+    expect(bare.issues[0]).toMatchObject({ code: 'no_markers_found' });
   });
 
   it('flags paragraphs without verified cards and requires a visible label on abstract-only sentences in writing mode', async () => {

@@ -261,4 +261,38 @@ describe('review tool handlers', () => {
       { status: 'rejected', reason: 'attachment_does_not_match_corpus_source' },
     ] });
   });
+
+  it('still returns Zotero highlights when corpus text is missing and reports the gap (#35)', async () => {
+    const mock = reviewMock(dataDir);
+    const quote = 'A highlight that lives only on the PDF attachment.';
+    mock.items.set('NOTEXT01', article('NOTEXT01', { abstractNote: 'Abstract fallback only.' }));
+    mock.children.set('NOTEXT01', [pdf('NOTFILE1')]);
+    // No pdfFiles / cloudText → corpus ends as abstract_only with pdf_text_unavailable.
+    mock.children.set('NOTFILE1', [{
+      key: 'ANTEXT1',
+      data: {
+        itemType: 'annotation', annotationType: 'highlight', parentItem: 'NOTFILE1',
+        annotationText: quote, annotationPosition: '{"pageIndex":0}',
+      },
+    }]);
+    await call('review_project_init', {
+      slug, question: 'What did the fixture find?', language: 'en', scope: { item_keys: ['NOTEXT01'] },
+    }, mock.ctx);
+    await call('review_corpus_build', { slug }, mock.ctx);
+    const missing = await call('review_passages', {
+      slug, source: 'annotations', item_keys: ['NOTEXT01', 'MISSING1'],
+    }, mock.ctx);
+    expect(missing.structuredContent).toMatchObject({
+      annotations_applied: true,
+      annotations_skipped_reason: null,
+      total: 1,
+      candidates: [{
+        item_key: 'NOTEXT01', annotation_key: 'ANTEXT1', quote, corpus_source: false,
+      }],
+      corpus_text_unavailable: [{
+        item_key: 'NOTEXT01', annotation_count: 1, reason: 'corpus_text_unavailable',
+      }],
+      unavailable: [{ item_key: 'MISSING1', reason: 'not_in_corpus' }],
+    });
+  });
 });

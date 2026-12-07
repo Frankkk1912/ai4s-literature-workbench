@@ -18,6 +18,8 @@ const SEVERITIES = {
   page_mismatch: 'error',
   number_mismatch: 'error',
   uncited_claim: 'error',
+  no_markers_found: 'error',
+  fulltext_item_without_card: 'warning',
   abstract_only_support: 'warning',
   single_source: 'info',
   semantic_unsupported: 'error',
@@ -144,7 +146,8 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     return pages;
   };
 
-  const segmentation = writing_mode ? { ignoreComments: true, joinWrappedLines: true } : undefined;
+  // Soft line breaks inside a paragraph are not sentence boundaries (CommonMark).
+  const segmentation = { ignoreComments: Boolean(writing_mode), joinWrappedLines: true };
   let marker_count = 0;
   for (const sentence of segmentDraft(draft, segmentation)) {
     const firstIssue = issues.length;
@@ -161,6 +164,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     };
 
     marker_count += sentence.markers.length;
+    const itemOnlyFulltext = new Map<string, DraftMarker>();
     for (const marker of sentence.markers) {
       for (const reference of marker.references) {
         const result = resolveDraftReference(reference, sources);
@@ -169,7 +173,11 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
           const messages = {
             fabricated_key: `Invalid citation reference "${reference.key}".`,
             unknown_card: `Evidence card "${reference.key}" does not exist.`,
-            unknown_item: `Item "${card?.item_key ?? reference.key}" is outside the current corpus.`,
+            unknown_item: reference.kind === 'pmid'
+              ? `PMID ${reference.key} is outside the current corpus.`
+              : reference.kind === 'doi'
+                ? `DOI ${reference.key} is outside the current corpus.`
+                : `Item "${card?.item_key ?? reference.key}" is outside the current corpus.`,
           };
           add(result.code, messages[result.code], marker,
             card?.card_id ?? (reference.kind === 'card' ? reference.key : undefined),
@@ -182,9 +190,12 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
           if (!writing_mode && item.text_status === 'abstract_only' && item.abstract_text && await pagesFor(item)) {
             quotes.add(item.abstract_text);
             tiers.add('abstract');
+          } else if (!writing_mode && item.text_status === 'full_text') {
+            itemOnlyFulltext.set(item.item_key, marker);
           }
           continue;
         }
+        itemOnlyFulltext.delete(item.item_key);
 
         cardIds.add(card.card_id);
         const cardIssue = (code: IssueCode, message: string) => add(code, message, marker, card.card_id, card.item_key);
@@ -204,6 +215,21 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
           quotes.add(card.quote);
           tiers.add(card.support_tier);
         }
+      }
+    }
+    for (const [item_key, marker] of itemOnlyFulltext) {
+      // Item-level cites of full-text corpus entries cannot be audited without a card.
+      add(
+        'fulltext_item_without_card',
+        `Full-text item "${item_key}" was cited without an evidence card, so quotes cannot be audited. Use [@EC-…] instead of [@item:${item_key}].`,
+        marker,
+        undefined,
+        item_key,
+      );
+      const item = sources.items.get(item_key);
+      if (item?.abstract_text) {
+        quotes.add(item.abstract_text);
+        tiers.add('abstract');
       }
     }
 
@@ -267,6 +293,16 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
       message: 'This paragraph has no verified evidence card. Cite its substantive claims or confirm it only states an author aim, hypothesis, or transition.',
     });
   }
+  if (marker_count === 0) {
+    // Prefer one actionable diagnostic over dozens of uncited_claim false alarms.
+    const kept = issues.filter((issue) => issue.code !== 'uncited_claim' && issue.code !== 'uncited_paragraph');
+    issues.length = 0;
+    issues.push({
+      code: 'no_markers_found', severity: severities.no_markers_found!,
+      line: 1, column: 1, sentence: '', marker: null, card_id: null, item_key: null,
+      message: 'No citation markers found. Expected [@EC-…], [@item:KEY], inline PMID <digits>, or doi:10.… / https://doi.org/10.….',
+    }, ...kept);
+  }
   if (pending.size) throw new Error(`Unknown semantic verdict ID(s): ${[...pending.keys()].join(', ')}.`);
   const summary = {
     sentence_count: sentences.length,
@@ -281,8 +317,13 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     else if (issue.severity === 'warning') summary.warnings++;
     else summary.infos++;
   }
+  const fulltextWithoutCard = (summary.by_code.fulltext_item_without_card ?? 0) > 0;
   return {
     schema_version: '1.0' as const, draft_sha256, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton,
+    fulltext_audit_applied: !fulltextWithoutCard,
+    fulltext_audit_skipped_reason: fulltextWithoutCard
+      ? 'fulltext_item_without_card: cite [@EC-…] evidence cards for full-text corpus items'
+      : null,
     ...(writing_mode && { writing_mode }),
   };
 }

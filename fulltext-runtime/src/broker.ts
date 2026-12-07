@@ -290,6 +290,9 @@ export class FulltextBroker {
       return code;
     }
     noteRateLimit();
+    if (!candidates.length) {
+      return institutional ? 'INSTITUTION_ACCESS_UNAVAILABLE' : 'NO_MATCHING_PROVIDER';
+    }
     let lastCode: ErrorCode = institutional ? 'INSTITUTION_ACCESS_UNAVAILABLE' : 'NO_OPEN_ACCESS_COPY';
     for (const candidate of candidates) {
       if ((await this.requireJob(id)).state === 'canceled') return;
