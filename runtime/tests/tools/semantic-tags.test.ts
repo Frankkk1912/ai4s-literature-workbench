@@ -179,22 +179,51 @@ describe('semantic tag context and vocabulary portability tools', () => {
       collection_keys: ['COLL0001'], created_at: '2026-07-17T00:00:00Z', updated_at: '2026-07-17T00:00:00Z',
     }];
     await saveVocabulary(vocabularyPath(dataDir, library), vocabulary);
+    const cloudItem = { key: 'ITEM0001', version: 41678, data: {
+      itemType: 'journalArticle', title: 'Macrophage scRNA-seq', abstractNote: 'Single-cell analysis.',
+      tags: [{ tag: 'old keyword', type: 1 }, { tag: 'AI4S:Semantic:Macrophage' }], collections: ['COLL0001'],
+    } };
     const ctx = {
       config: { dataDir },
+      web: { hasKey: true, getItem: vi.fn(async () => cloudItem) },
       router: {
         defaultLibrary: () => library,
-        getItem: vi.fn(async () => ({ key: 'ITEM0001', version: 4, data: {
-          itemType: 'journalArticle', title: 'Macrophage scRNA-seq', abstractNote: 'Single-cell analysis.',
-          tags: [{ tag: 'old keyword', type: 1 }, { tag: 'AI4S:Semantic:Macrophage' }], collections: ['COLL0001'],
-        } })),
+        getItem: vi.fn(async () => ({ ...cloudItem, version: 1663 })),
       },
     } as any;
     const result = await semanticTagContext.handler({ item_keys: ['ITEM0001'] }, ctx);
     expect(result.structuredContent?.vocabulary).toMatchObject({ revision: 3, total: 1, truncated: false });
+    expect(result.structuredContent).toMatchObject({ version_source: 'cloud' });
     expect((result.structuredContent?.items as any[])[0]).toMatchObject({
       evidence_depth: 'title-abstract', automatic_tags: ['old keyword'],
       existing_semantic_tags: ['AI4S:Semantic:Macrophage'],
+      version: 41678, version_source: 'cloud',
     });
+    expect(ctx.web.getItem).toHaveBeenCalled();
+    expect(ctx.router.getItem).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a local/cloud version-scale mismatch instead of conflicting all items (#9)', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'semantic-tags-version-scale-'));
+    const item = { key: 'ITEM0001', version: 41678, data: {
+      itemType: 'journalArticle', title: 'Paper', abstractNote: 'Abstract', tags: [{ tag: 'manual:keep' }],
+    } };
+    const ctx = context(dataDir, item);
+    const result = await executeSemanticTags(ctx, library, {
+      scope: { type: 'items' }, vocabulary_revision: 0, cleanup_auto_tags: true,
+      items: [{
+        // Local API counter (~1.6k) vs cloud counter (~41k) — same item, different scales.
+        item_key: 'ITEM0001', expected_version: 1663, evidence_depth: 'title-abstract', tags: [{
+          canonical: 'Macrophage', dimension: 'entity', decision: 'new',
+          description: 'Macrophages as the principal study subject',
+        }],
+      }],
+    });
+    expect(result.status).toBe('complete');
+    expect(result.summary).toMatchObject({ updated: 1, conflicted: 0 });
+    expect(ctx.web.patchItem).toHaveBeenCalledWith(library, 'ITEM0001', expect.any(Object), 41678);
+    const plan = JSON.parse(await readFile(String(result.plan_path), 'utf8'));
+    expect(plan.actions[0].reason_codes).toContain('local-cloud-version-refreshed');
   });
 
   it('exports and merge-imports a vocabulary with expected-revision protection', async () => {

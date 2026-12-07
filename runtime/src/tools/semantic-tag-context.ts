@@ -5,7 +5,7 @@ import { ok } from '../registry/registry.js';
 import { semanticLabel } from '../features/semantic-tags/contract.js';
 import { loadVocabulary, selectVocabularyEntries, vocabularyPath } from '../features/semantic-tags/vocabulary.js';
 
-function project(item: any): Record<string, unknown> | null {
+function project(item: any, versionSource: 'cloud' | 'local'): Record<string, unknown> | null {
   const data = item?.data ?? item ?? {};
   if (['attachment', 'note', 'annotation'].includes(String(data.itemType ?? ''))) return null;
   const tags = Array.isArray(data.tags) ? data.tags : [];
@@ -13,6 +13,7 @@ function project(item: any): Record<string, unknown> | null {
   return {
     item_key: item?.key ?? data.key,
     version: item?.version ?? data.version,
+    version_source: versionSource,
     item_type: data.itemType,
     title: data.title ?? '(untitled)',
     abstract: abstract.slice(0, 6000),
@@ -30,7 +31,7 @@ const semanticTagContext: ToolDefinition = {
   name: 'zotero_semantic_tag_context',
   title: 'Prepare semantic-tag context',
   description:
-    'Read one item set or collection for Agent semantic tagging. Returns title/abstract evidence, existing AI4S:Semantic tags, automatic tags, the current vocabulary revision, and a compact reusable English vocabulary subset. Use the returned revision and item versions with zotero_apply_semantic_tags. No writes.',
+    'Read one item set or collection for Agent semantic tagging. Returns title/abstract evidence, existing AI4S:Semantic tags, automatic tags, the current vocabulary revision, and a compact reusable English vocabulary subset. Item versions come from the cloud Web API whenever a key is available (the same counter zotero_apply_semantic_tags validates), with version_source set to cloud or local. Use the returned revision and item versions with zotero_apply_semantic_tags. No writes.',
   inputSchema: {
     item_keys: z.array(z.string().regex(/^[A-Z0-9]{8}$/)).min(1).max(50).optional(),
     collection_key: z.string().regex(/^[A-Z0-9]{8}$/).optional(),
@@ -52,19 +53,37 @@ const semanticTagContext: ToolDefinition = {
     const items: Record<string, unknown>[] = [];
     let totalResults: number;
     let libraryVersion: number | undefined;
+    // Apply writes through the cloud Web API, whose item versions are a separate
+    // counter from the desktop local API. Prefer cloud reads whenever a key exists.
+    const preferCloud = ctx.web.hasKey === true;
+    const versionSource: 'cloud' | 'local' = preferCloud ? 'cloud' : 'local';
+    const readItem = async (key: string) => preferCloud
+      ? ctx.web.getItem(library, key)
+      : ctx.router.getItem(key, { library });
     if (args.item_keys) {
       for (const key of args.item_keys) {
-        const projected = project(await ctx.router.getItem(key, { library }));
+        const projected = project(await readItem(key), versionSource);
         if (projected) items.push(projected);
       }
       totalResults = items.length;
+    } else if (preferCloud) {
+      const result = await ctx.web.listItems(library, {
+        collectionKey: args.collection_key, top: true,
+        limit: args.limit ?? 25, start: args.start ?? 0,
+      });
+      for (const item of result.data) {
+        const projected = project(item, versionSource);
+        if (projected) items.push(projected);
+      }
+      totalResults = result.totalResults;
+      libraryVersion = result.lastModifiedVersion;
     } else {
       const result = await ctx.router.searchItems({
         library, collectionKey: args.collection_key, top: true,
         limit: args.limit ?? 25, start: args.start ?? 0,
       });
       for (const item of result.data) {
-        const projected = project(item);
+        const projected = project(item, versionSource);
         if (projected) items.push(projected);
       }
       totalResults = result.totalResults;
@@ -76,12 +95,12 @@ const semanticTagContext: ToolDefinition = {
     const selected = selectVocabularyEntries(vocabulary, searchText, args.collection_key, args.vocabulary_limit ?? 200);
     return ok({
       library, scope: args.collection_key ? { type: 'collection', collection_key: args.collection_key } : { type: 'items' },
-      items, totalResults, libraryVersion, start: args.start ?? 0,
+      items, totalResults, libraryVersion, start: args.start ?? 0, version_source: versionSource,
       vocabulary: { revision: vocabulary.revision, language: vocabulary.language, entries: selected.entries,
         total: selected.total, truncated: selected.truncated, path: vocabularyPath(ctx.config.dataDir, library) },
       rules: { max_tags_per_item: 4, metadata_only_max: 2, metadata_only_forbids: ['mechanism'],
         language: 'en', specific_entity_requires_principal_subject: true },
-    }, `Prepared ${items.length} item(s) with vocabulary revision ${vocabulary.revision} (${selected.entries.length}/${selected.total} entries).`);
+    }, `Prepared ${items.length} item(s) with vocabulary revision ${vocabulary.revision} (${selected.entries.length}/${selected.total} entries) using ${versionSource} versions.`);
   },
 };
 
