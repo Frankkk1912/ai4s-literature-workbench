@@ -31,4 +31,18 @@ describe('review draft markers', () => {
       ]);
     expect(segmentDraft(draft)[0]?.prose).toBe('');
   });
+
+  it('parses inline PMID and DOI citations as item-level markers (#14)', () => {
+    const draft = 'TRX1 protects mitochondria（PMID 36480290；doi:10.1089/ars.2021.0072）。Also https://doi.org/10.1000/xyz.';
+    const markers = parseDraftMarkers(draft);
+    expect(markers.map((marker) => marker.references[0])).toEqual([
+      { kind: 'pmid', key: '36480290' },
+      { kind: 'doi', key: '10.1089/ars.2021.0072' },
+      { kind: 'doi', key: '10.1000/xyz' },
+    ]);
+    expect(parseDraftMarkers('Keep bracket form [@pmid:11111; @doi:10.1089/ars.2021.0072]')[0]?.references).toEqual([
+      { kind: 'pmid', key: '11111' },
+      { kind: 'doi', key: '10.1089/ars.2021.0072' },
+    ]);
+  });
 });

@@ -18,6 +18,7 @@ const SEVERITIES = {
   page_mismatch: 'error',
   number_mismatch: 'error',
   uncited_claim: 'error',
+  no_markers_found: 'error',
   abstract_only_support: 'warning',
   single_source: 'info',
   semantic_unsupported: 'error',
@@ -169,7 +170,11 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
           const messages = {
             fabricated_key: `Invalid citation reference "${reference.key}".`,
             unknown_card: `Evidence card "${reference.key}" does not exist.`,
-            unknown_item: `Item "${card?.item_key ?? reference.key}" is outside the current corpus.`,
+            unknown_item: reference.kind === 'pmid'
+              ? `PMID ${reference.key} is outside the current corpus.`
+              : reference.kind === 'doi'
+                ? `DOI ${reference.key} is outside the current corpus.`
+                : `Item "${card?.item_key ?? reference.key}" is outside the current corpus.`,
           };
           add(result.code, messages[result.code], marker,
             card?.card_id ?? (reference.kind === 'card' ? reference.key : undefined),
@@ -266,6 +271,16 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
       marker: null, card_id: null, item_key: null,
       message: 'This paragraph has no verified evidence card. Cite its substantive claims or confirm it only states an author aim, hypothesis, or transition.',
     });
+  }
+  if (marker_count === 0) {
+    // Prefer one actionable diagnostic over dozens of uncited_claim false alarms.
+    const kept = issues.filter((issue) => issue.code !== 'uncited_claim' && issue.code !== 'uncited_paragraph');
+    issues.length = 0;
+    issues.push({
+      code: 'no_markers_found', severity: severities.no_markers_found!,
+      line: 1, column: 1, sentence: '', marker: null, card_id: null, item_key: null,
+      message: 'No citation markers found. Expected [@EC-…], [@item:KEY], inline PMID <digits>, or doi:10.… / https://doi.org/10.….',
+    }, ...kept);
   }
   if (pending.size) throw new Error(`Unknown semantic verdict ID(s): ${[...pending.keys()].join(', ')}.`);
   const summary = {

@@ -83,6 +83,7 @@ export const corpusEntrySchema = z.object({
   item_version: nonnegativeInt,
   title: nonBlank,
   doi: nonBlank.nullable(),
+  pmid: nonBlank.nullable().optional(),
   attachment_key: attachmentKeySchema.nullable(),
   text_status: z.enum(['full_text', 'abstract_only', 'no_text']),
   text_source: z.enum(['zotero_cloud_fulltext', 'pdf_bytes', 'local_ft_cache']).nullable(),

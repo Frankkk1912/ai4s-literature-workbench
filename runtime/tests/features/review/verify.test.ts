@@ -85,6 +85,27 @@ describe('review draft verification', () => {
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('recognizes inline PMID/DOI citations and short-circuits when no markers exist (#14)', async () => {
+    const corpus = await loadReviewCorpus(directory);
+    const itemC = corpus.entries.find((entry) => entry.item_key === 'ITEMC')!;
+    itemC.pmid = '36480290';
+    itemC.doi = '10.1089/ars.2021.0072';
+    await writeReviewFile(join(directory, 'corpus.json'), JSON.stringify(corpus));
+
+    const cited = await verifyReviewDraft(
+      directory,
+      '另一个舱室复现了校准结果（PMID 36480290；doi:10.1089/ars.2021.0072）。',
+    );
+    expect(cited.summary.marker_count).toBe(2);
+    expect(cited.summary.by_code?.uncited_claim ?? 0).toBe(0);
+    expect(cited.sentences[0]?.item_keys).toEqual(['ITEMC']);
+
+    const bare = await verifyReviewDraft(directory, '与上一组相比，计数降低。');
+    expect(bare.summary).toMatchObject({ marker_count: 0, by_code: { no_markers_found: 1 } });
+    expect(bare.issues.filter(({ code }) => code === 'uncited_claim')).toHaveLength(0);
+    expect(bare.issues[0]).toMatchObject({ code: 'no_markers_found' });
+  });
+
   it('flags paragraphs without verified cards and requires a visible label on abstract-only sentences in writing mode', async () => {
     const draft = [
       '# 论文引言', '',
