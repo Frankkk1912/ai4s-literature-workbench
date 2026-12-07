@@ -97,7 +97,7 @@ export const closeReadingTools: ToolDefinition[] = [
   {
     name: 'close_reading_submit',
     title: 'Submit a structured close reading with verified quotes',
-    description: 'Save a prepared revision and its classified Zotero annotations. New AI units have a caller-chosen ref. Sections and supports can reference these refs, saved unit IDs, or annotation refs. PDF excerpts require an attachment key. Synthesis requires verified quote references.',
+    description: 'Save a prepared revision and its classified Zotero annotations. New AI units have a caller-chosen ref. Sections and supports can reference these refs, saved unit IDs, or annotation refs. PDF excerpts require an attachment key. Synthesis requires verified quote references. Pass mode "replace" to drop prior AI units instead of appending; after a revision conflict, prepare a new revision and resubmit all units.',
     inputSchema: { ...target, revision, ...submissionSchema.shape },
     annotations: { readOnlyHint: false, destructiveHint: false },
     handler: async (args, ctx) => {
