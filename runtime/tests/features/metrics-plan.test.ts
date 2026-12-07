@@ -172,6 +172,30 @@ describe('metrics plan dry-run idempotence', () => {
     expect(ctx.web.patchItem).not.toHaveBeenCalled();
   });
 
+  it('treats same metrics/source_sha256 with a different retrieved_at as unchanged (#41)', async () => {
+    const payload = {
+      schema_version: 2,
+      by_year: {
+        '2025': {
+          cas_zone: '2区', jcr_zone: 'Q1', source_label: 'test', source_sha256: LIVE_SHA, retrieved_at: '2026-12-06',
+        },
+      },
+    };
+    const plan = idempotentPlan();
+    plan.actions[0]!.metric = {
+      ...plan.actions[0]!.metric!,
+      retrieved_at: '2026-12-07',
+    };
+    plan.plan_hash = canonicalMetricsPlanHash(plan);
+    const ctx = itemContext({
+      extra: `Human note\nAI4S-Metrics: ${JSON.stringify(payload)}`,
+      tags: [{ tag: 'JCR:Q1' }, { tag: 'CAS:2区' }],
+    });
+    const result = await executeMetricsPlan(ctx, plan, library, 'apply', join(await mkdtemp(join(tmpdir(), 'metrics-date-')), 'receipt.json'));
+    expect(result).toMatchObject({ status: 'complete', summary: { unchanged: 1, updated: 0 } });
+    expect(ctx.web.patchItem).not.toHaveBeenCalled();
+  });
+
   it('still reports pending for a genuinely different metric or tag set', async () => {
     const stale = itemContext({
       extra: expectedExtra(),

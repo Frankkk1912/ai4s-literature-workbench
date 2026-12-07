@@ -158,7 +158,23 @@ function tagsEquivalent(a: unknown, b: unknown): boolean {
   const left = normalizedTagEntries(a); const right = normalizedTagEntries(b);
   return left.length === right.length && left.every((entry, index) => entry.tag === right[index]!.tag && entry.type === right[index]!.type);
 }
-/** Extra comparison that ignores line endings, trailing whitespace, and JSON key order of the metrics block. */
+/** Drop volatile check timestamps so same metrics + source_sha256 stay idempotent (#41). */
+function stableMetricsPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const clone = structuredClone(payload);
+  const byYear = isObject(clone.by_year) ? clone.by_year as Record<string, unknown> : undefined;
+  if (byYear) {
+    for (const entry of Object.values(byYear)) {
+      if (!isObject(entry)) continue;
+      delete entry.retrieved_at;
+      delete entry.last_checked_at;
+    }
+  }
+  delete clone.retrieved_at;
+  delete clone.last_checked_at;
+  return clone;
+}
+
+/** Extra comparison that ignores line endings, trailing whitespace, JSON key order, and retrieved_at churn. */
 function extraEquivalent(current: unknown, candidate: string): boolean {
   if (String(current ?? '') === candidate) return true;
   const split = (extra: string) => {
@@ -169,7 +185,12 @@ function extraEquivalent(current: unknown, candidate: string): boolean {
     while (retained.length && !retained.at(-1)) retained.pop();
     return { metrics, retained };
   };
-  const parse = (line: string): string | null => { try { const payload = JSON.parse(line.slice(PREFIX.length).trim()); return isObject(payload) ? JSON.stringify(deepSort(payload)) : null; } catch { return null; } };
+  const parse = (line: string): string | null => {
+    try {
+      const payload = JSON.parse(line.slice(PREFIX.length).trim());
+      return isObject(payload) ? JSON.stringify(deepSort(stableMetricsPayload(payload))) : null;
+    } catch { return null; }
+  };
   const left = split(String(current ?? '')); const right = split(candidate);
   if (left.metrics.length !== 1 || right.metrics.length !== 1) return false;
   const leftMetrics = parse(left.metrics[0]!); const rightMetrics = parse(right.metrics[0]!);
