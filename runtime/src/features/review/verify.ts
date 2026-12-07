@@ -146,7 +146,8 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     return pages;
   };
 
-  const segmentation = writing_mode ? { ignoreComments: true, joinWrappedLines: true } : undefined;
+  // Soft line breaks inside a paragraph are not sentence boundaries (CommonMark).
+  const segmentation = { ignoreComments: Boolean(writing_mode), joinWrappedLines: true };
   let marker_count = 0;
   for (const sentence of segmentDraft(draft, segmentation)) {
     const firstIssue = issues.length;

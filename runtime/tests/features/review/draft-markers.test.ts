@@ -32,6 +32,19 @@ describe('review draft markers', () => {
     expect(segmentDraft(draft)[0]?.prose).toBe('');
   });
 
+  it('joins soft-wrapped lines before sentence segmentation (#20)', () => {
+    const wrapped = [
+      '舱室复现了校准结果',
+      '[@EC-ITEMA-0002]。',
+    ].join('\n');
+    const split = segmentDraft(wrapped);
+    expect(split).toHaveLength(2);
+    expect(split[0]?.markers).toHaveLength(0);
+    const joined = segmentDraft(wrapped, { joinWrappedLines: true });
+    expect(joined).toHaveLength(1);
+    expect(joined[0]?.markers.map((marker) => marker.references[0]?.key)).toEqual(['EC-ITEMA-0002']);
+  });
+
   it('parses inline PMID and DOI citations as item-level markers (#14)', () => {
     const draft = 'TRX1 protects mitochondria（PMID 36480290；doi:10.1089/ars.2021.0072）。Also https://doi.org/10.1000/xyz.';
     const markers = parseDraftMarkers(draft);

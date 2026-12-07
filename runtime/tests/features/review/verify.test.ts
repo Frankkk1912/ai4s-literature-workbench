@@ -85,6 +85,17 @@ describe('review draft verification', () => {
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('does not treat soft-wrapped Chinese lines as uncited sentence boundaries (#20)', async () => {
+    const wrapped = [
+      '另一个舱室复现了校准结果',
+      '[@EC-ITEMC-0001]。',
+    ].join('\n');
+    const report = await verifyReviewDraft(directory, wrapped);
+    expect(report.summary.sentence_count).toBe(1);
+    expect(report.summary.by_code?.uncited_claim ?? 0).toBe(0);
+    expect(report.sentences[0]?.markers).toEqual(['[@EC-ITEMC-0001]']);
+  });
+
   it('warns when a full-text corpus item is cited without an evidence card (#17)', async () => {
     const report = await verifyReviewDraft(directory, 'A plateau was recorded [@item:ITEMA].');
     expect(report.issues.find(({ code }) => code === 'fulltext_item_without_card')).toMatchObject({
