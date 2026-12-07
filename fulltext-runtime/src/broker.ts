@@ -315,7 +315,12 @@ export class FulltextBroker {
         const arxivId = normalizeArxivId(record.arxivId) ?? arxivIdFromDoi(record.doi) ?? undefined;
         const verification = await this.verifier(download.bytes, { doi, title: record.title, arxivId });
         const idOk = identifierMatched(verification);
-        if (verification.level !== 'strong_identifier' || !idOk || !verification.titleMatch) {
+        const explicitCandidate = record.candidateUrls.length > 0;
+        // Explicit candidate_urls are a manual confirmation: accept weak_title
+        // (title match without DOI/arXiv in the PDF) instead of IDENTITY_MISMATCH.
+        const acceptWeakTitle = explicitCandidate && verification.level === 'weak_title' && verification.titleMatch;
+        const acceptStrong = verification.level === 'strong_identifier' && idOk && verification.titleMatch;
+        if (!acceptStrong && !acceptWeakTitle) {
           lastCode = idOk ? 'MAIN_ARTICLE_NOT_VERIFIED' : 'IDENTITY_MISMATCH';
           continue;
         }
@@ -354,7 +359,11 @@ export class FulltextBroker {
           md5: record.verification.md5, bytes: record.verification.bytes,
           content_type: 'application/pdf', page_count: record.verification.pageCount,
         },
-        verification: { level: 'strong_identifier', doi_match: true, title_match: true },
+        verification: {
+          level: record.verification.level === 'weak_title' ? 'weak_title' : 'strong_identifier',
+          doi_match: identifierMatched(record.verification),
+          title_match: true,
+        },
       })),
     };
     const handoffHash = `sha256:${sha256(canonicalJson(base))}`;

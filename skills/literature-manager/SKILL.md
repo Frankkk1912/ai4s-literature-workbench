@@ -248,8 +248,10 @@ sync) and Frank wants their full texts, attach PDFs in this order:
 3. Call `fulltext_fetch_submit` with `route_policy: oa_only`, a fresh 64-hex
    `request_id`, and one record per item (`evidence_id`, `zotero_item_key`,
    `doi`, `title`, `item_type`; optional `pmid`, `arxiv_id`, or
-   `repository_id`). Poll `fulltext_job_status` until it reaches a terminal
-   state.
+   `repository_id`). An identifier is always required; optional
+   `candidate_urls` are explicit manual OA PDF links and may allow a
+   title-only (`weak_title`) identity match. Poll `fulltext_job_status`
+   until it reaches a terminal state.
 4. If a configured institutional route is needed, check `fulltext_capabilities`.
    `fulltext_session_open` can open the user’s configured gateway. Report the
    browser result separately from the job. Sign-in cookies stay in the browser.

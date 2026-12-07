@@ -133,3 +133,22 @@ it('keeps browser sign-in separate and reuses the old job until a new request ID
   await waitFor(h, fresh?.job_id, 'complete');
   expect(h.fetchImpl.mock.calls.at(-1)?.[0].searchParams.get('pmid')).toBe('123');
 });
+
+it('rejects candidate_urls-only records and says an identifier is required', async () => {
+  const h = await connect({});
+  const result = await h.call('fulltext_fetch_submit', {
+    request_id: 'c'.repeat(64),
+    route_policy: 'oa_only',
+    records: [{
+      evidence_id: 'manual-only',
+      zotero_item_key: 'ABCD1234',
+      title: 'Manual URL only',
+      item_type: 'journalArticle',
+      candidate_urls: ['https://oa.example.org/article.pdf'],
+    }],
+  });
+  expect(result.isError).toBe(true);
+  const text = JSON.stringify(result.content ?? result);
+  expect(text).toMatch(/identifier/i);
+  expect(text).toMatch(/DOI|PMID|arXiv|repository/i);
+});

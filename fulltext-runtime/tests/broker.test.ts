@@ -115,6 +115,48 @@ describe('FulltextBroker OA-only jobs', () => {
     await waitFor(broker, submitted.jobId, 'failed');
   });
 
+  it('accepts weak_title when the caller supplied explicit candidate_urls', async () => {
+    const root = await temporaryDirectory();
+    const bytes = new TextEncoder().encode('%PDF-1.4\nfixture title-only PDF bytes\n');
+    const broker = new FulltextBroker(
+      new FulltextStore(join(root, 'data'), join(root, 'exchange')),
+      new FakeAdapter(new Set(['doi:10.1000/manual-url'])),
+      async () => ({
+        sha256: sha256(bytes), md5: 'b'.repeat(32), bytes: bytes.byteLength, pageCount: 1,
+        level: 'weak_title', doiMatch: false, titleMatch: true, arxivMatch: false,
+      }),
+    );
+    const submitted = await broker.submit(request([{
+      evidenceId: 'doi:10.1000/manual-url',
+      zoteroItemKey: 'MANUAL01',
+      doi: '10.1000/manual-url',
+      title: 'Manual URL article',
+      candidateUrls: ['https://oa.example.org/article.pdf'],
+    }]));
+    const status = await waitFor(broker, submitted.jobId, 'complete');
+    expect(status.counts).toMatchObject({ requested: 1, verified: 1 });
+    const handoff = JSON.parse(await readFile(join(root, 'exchange', 'handoffs', `${status.handoff_id}.json`), 'utf8'));
+    expect(validateFulltextHandoff(handoff).records[0]?.verification).toMatchObject({
+      level: 'weak_title', doi_match: false, title_match: true,
+    });
+  });
+
+  it('still rejects weak_title as IDENTITY_MISMATCH without candidate_urls', async () => {
+    const root = await temporaryDirectory();
+    const bytes = new TextEncoder().encode('%PDF-1.4\nfixture title-only PDF bytes\n');
+    const broker = new FulltextBroker(
+      new FulltextStore(join(root, 'data'), join(root, 'exchange')),
+      new FakeAdapter(new Set(['doi:10.1000/example-0'])),
+      async () => ({
+        sha256: sha256(bytes), md5: 'b'.repeat(32), bytes: bytes.byteLength, pageCount: 1,
+        level: 'weak_title', doiMatch: false, titleMatch: true, arxivMatch: false,
+      }),
+    );
+    const submitted = await broker.submit(request([{}]));
+    const status = await waitFor(broker, submitted.jobId, 'failed');
+    expect(status.records[0]).toMatchObject({ error_code: 'IDENTITY_MISMATCH', state: 'unverified' });
+  });
+
   it('accepts an arXiv PDF whose text has arXiv:id but not the DataCite DOI', async () => {
     const root = await temporaryDirectory();
     const bytes = new TextEncoder().encode('%PDF-1.4\nfixture arxiv verified bytes\n');
