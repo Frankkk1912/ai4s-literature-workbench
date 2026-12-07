@@ -129,6 +129,9 @@ class TestParsePubMedXML(unittest.TestCase):
         self.assertIn("1234-5679", rec["issns"])
         self.assertIn("EXAMPLE-GENE protein, human", rec["mesh_terms"])
         self.assertIn("Heart Failure", rec["mesh_terms"])
+        self.assertEqual(rec["volume"], "133")
+        self.assertEqual(rec["issue"], "5")
+        self.assertEqual(rec["pages"], "e123–e134")
 
     def test_second_record_review(self) -> None:
         rec = self.records[1]

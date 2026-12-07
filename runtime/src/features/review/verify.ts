@@ -120,35 +120,46 @@ function matchesPage(locator: string, card: EvidenceCard) {
   });
 }
 
-async function savedVerdicts(path: string, draftHash: string): Promise<Map<string, SemanticVerdict>> {
+async function loadSemanticReport(path: string): Promise<{ draft_sha256?: string; skeleton: SemanticVerdict[] }> {
   const raw = await readReviewFile(path);
-  if (!raw) return new Map();
+  if (!raw) return { skeleton: [] };
   const saved = JSON.parse(raw);
-  if (saved?.draft_sha256 !== draftHash || !Array.isArray(saved.semantic_skeleton)) return new Map();
-  const verdicts = new Map<string, SemanticVerdict>();
+  if (!Array.isArray(saved?.semantic_skeleton)) return { draft_sha256: saved?.draft_sha256, skeleton: [] };
+  const skeleton: SemanticVerdict[] = [];
   for (const entry of saved.semantic_skeleton) {
     const parsed = semanticVerdictSchema.safeParse({
       id: entry?.id, sentence_sha256: entry?.sentence_sha256, quotes_sha256: entry?.quotes_sha256,
       verdict: entry?.verdict, rationale: entry?.rationale,
     });
-    if (parsed.success) verdicts.set(parsed.data.id, parsed.data);
+    if (parsed.success) skeleton.push(parsed.data);
   }
-  return verdicts;
+  return { draft_sha256: saved?.draft_sha256, skeleton };
+}
+
+async function savedVerdicts(path: string, draftHash: string): Promise<Map<string, SemanticVerdict>> {
+  const saved = await loadSemanticReport(path);
+  if (saved.draft_sha256 !== draftHash) return new Map();
+  return new Map(saved.skeleton.map((entry) => [entry.id, entry]));
 }
 
 async function auditDraft(directory: string, draft: string, path: string, apply?: SemanticVerdict[], writing_mode?: WritingMode) {
   const sources = await loadDraftSources(directory);
   const draft_sha256 = textHash(draft);
-  const previous = await savedVerdicts(path, draft_sha256).catch((error: unknown) => {
-    if (error instanceof SyntaxError) return new Map<string, SemanticVerdict>();
+  const priorReport = await loadSemanticReport(path).catch((error: unknown) => {
+    if (error instanceof SyntaxError) return { skeleton: [] as SemanticVerdict[] };
     throw error;
   });
+  const previous = priorReport.draft_sha256 === draft_sha256
+    ? new Map(priorReport.skeleton.map((entry) => [entry.id, entry]))
+    : new Map<string, SemanticVerdict>();
+  const priorById = new Map(priorReport.skeleton.map((entry) => [entry.id, entry]));
   const pending = new Map<string, SemanticVerdict>();
   for (const verdict of apply ?? []) {
     if (pending.has(verdict.id)) throw new Error(`Duplicate semantic verdict ID ${verdict.id}.`);
     pending.set(verdict.id, verdict);
   }
   const semantic = { supported: 0, partial: 0, unsupported: 0, pending: 0 };
+  let semantic_invalidated = 0;
   const issues: DraftIssue[] = [];
   const sentences = [];
   const semantic_skeleton = [];
@@ -287,14 +298,24 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
       if (submitted && !matches(submitted)) throw new Error(`Semantic verdict ${id} does not match the current sentence or quotes hash.`);
       pending.delete(id);
       const saved = previous.get(id);
+      const prior = priorById.get(id);
       const decision = submitted ?? (saved && matches(saved) ? saved : undefined);
       const verdict = decision?.verdict ?? null;
+      // #27 顺带: locator/prose edits change sentence_sha256 and drop prior verdicts to pending.
+      if (prior?.verdict && !decision) {
+        semantic_invalidated++;
+      }
       semantic[verdict ?? 'pending']++;
       if (decision?.verdict === 'unsupported') add('semantic_unsupported', decision.rationale);
       if (decision?.verdict === 'partial') add('semantic_partial', decision.rationale);
       semantic_skeleton.push({
         id, line: sentence.line, column: sentence.column, sentence: sentence.text, quotes: currentQuotes,
         sentence_sha256, quotes_sha256, verdict, rationale: decision?.rationale ?? null,
+        ...(prior?.verdict && !decision ? {
+          previous_verdict: prior.verdict,
+          previous_rationale: prior.rationale ?? null,
+          previous_sentence_sha256: prior.sentence_sha256,
+        } : {}),
       });
     }
     sentences.push({
@@ -339,6 +360,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
   const fulltextWithoutCard = (summary.by_code.fulltext_item_without_card ?? 0) > 0;
   return {
     schema_version: '1.0' as const, draft_sha256, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton,
+    semantic_invalidated,
     fulltext_audit_applied: !fulltextWithoutCard,
     fulltext_audit_skipped_reason: fulltextWithoutCard
       ? 'fulltext_item_without_card: cite [@EC-…] evidence cards for full-text corpus items'

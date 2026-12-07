@@ -57,7 +57,11 @@ async function fixture(records: any[]) {
   await writeFile(evidencePath, JSON.stringify({ records }), 'utf8'); return { dir, reportPath, evidencePath };
 }
 function context(dataDir: string, web: FakeWeb): any { return { config: { dataDir }, web, schema: { validateItem: async () => ({ valid: true, errors: [] }) } }; }
-const record = { source: 'pubmed', id: '123', title: 'A stable-ID study', doi: '10.1000/test.1', pmid: '12345678', authors: ['Smith J'], journal: 'Test Journal', date: '2025', article_types: ['Journal Article'] };
+const record = {
+  source: 'pubmed', id: '123', title: 'A stable-ID study', doi: '10.1000/test.1', pmid: '12345678',
+  authors: ['Smith J'], journal: 'Test Journal', date: '2025', article_types: ['Journal Article'],
+  volume: '133', issue: '5', pages: 'e123–e134',
+};
 
 describe('project sync', () => {
   it('imports a search record as the project Note', async () => {
@@ -110,6 +114,18 @@ describe('project sync', () => {
       applied: false, skipped_reason: 'no-enrichment-input',
     });
   });
+  it('copies PubMed volume/issue/pages into the Zotero item payload (#27)', async () => {
+    const files = await fixture([record]);
+    const web = new FakeWeb();
+    await syncLiteratureProject(context(files.dir, web), { type: 'user', id: 1 }, {
+      projectSlug: 'volume-fields', collectionName: 'Volume Fields', searchDate: '2026-07-17',
+      reportPath: files.reportPath, evidencePath: files.evidencePath,
+    });
+    expect(dataOf(web.items.find((item) => dataOf(item).itemType === 'journalArticle'))).toMatchObject({
+      volume: '133', issue: '5', pages: 'e123–e134', publicationTitle: 'Test Journal',
+    });
+  });
+
   it('writes default Priority 1 without a recommendations sidecar and reports the skip (#7)', async () => {
     const files = await fixture([record]);
     const web = new FakeWeb();

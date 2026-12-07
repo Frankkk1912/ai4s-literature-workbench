@@ -11,7 +11,7 @@ import { StyleResolver } from '../../../src/features/citation/styles.js';
 import { buildReviewCorpus } from '../../../src/features/review/corpus.js';
 import { addReviewEvidence } from '../../../src/features/review/evidence-store.js';
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
-import { exportReviewDraft } from '../../../src/features/review/render.js';
+import { exportReviewDraft, polishBibliographyEntry } from '../../../src/features/review/render.js';
 import { verifyReviewDraft } from '../../../src/features/review/verify.js';
 import { article, fixture, gold, itemsScope, pdf, reviewMock } from './helpers.js';
 
@@ -397,6 +397,21 @@ describe('review export', () => {
     ]);
     const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown' }, mock.ctx);
     expect(await readFile(result.audit_path, 'utf8')).toContain('| ENITEM01 | 10.1234/example | 12345678 | 1 | abstract | unsupported |');
+  });
+
+  it('polishes zh-CN bibliography spacing and suppresses Internet/载于 terms (#27)', () => {
+    expect(polishBibliographyEntry('1.Smith J. Title [网际网络]. 2023年; 载于: https://example.com', 'zh-CN'))
+      .toBe('1. Smith J. Title. 2023年; https://example.com');
+    expect(polishBibliographyEntry('12.Garcia. Title.', 'en-US')).toBe('12. Garcia. Title.');
+  });
+
+  it('renders volume/issue/pages in Vancouver markdown bibliography (#27)', async () => {
+    const mock = await project();
+    const result = await exportReviewDraft(mock.directory, 'First [@item:ENITEM01].', {
+      format: 'markdown', style: 'vancouver', locale: 'en-US',
+    }, mock.ctx);
+    expect(result.content).toMatch(/4\(2\):\s*11/u);
+    expect(result.content).toMatch(/^1\. /mu);
   });
 
   it('auto-fills citation locators from exact card page_label when the marker omits them (#26)', async () => {

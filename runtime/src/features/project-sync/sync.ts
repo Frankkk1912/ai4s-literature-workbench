@@ -117,6 +117,7 @@ function zoteroItem(record: Record<string, any>, tags: string[]): Record<string,
   const optional: Record<string, unknown> = {
     abstractNote: record.abstract ?? record.abstractNote, date: record.date ?? record.year,
     DOI: found.doi, url: record.url,
+    volume: record.volume, issue: record.issue, pages: record.pages ?? record.page,
     ...(itemType === 'preprint' ? { repository: record.repository ?? journal } : { publicationTitle: journal }),
   };
   for (const [key, value] of Object.entries(optional)) if (value !== undefined && value !== null && String(value).trim()) item[key] = String(value).trim();

@@ -107,6 +107,25 @@ describe('review draft verification', () => {
     expect(report.sentences[0]?.markers).toEqual(['[@EC-ITEMC-0001]']);
   });
 
+  it('reports semantic_invalidated when a locator edit drops prior verdicts (#27)', async () => {
+    const draft = 'The delay was 3–7 minutes [@EC-ITEMA-0001].';
+    const first = await verifyReviewDraft(directory, draft, true);
+    const entry = first.semantic_skeleton[0]!;
+    await verifyReviewDraft(directory, draft, true, [{
+      id: entry.id,
+      sentence_sha256: entry.sentence_sha256,
+      quotes_sha256: entry.quotes_sha256,
+      verdict: 'supported',
+      rationale: 'Matches the quote.',
+    }]);
+    const edited = 'The delay was 3–7 minutes [@EC-ITEMA-0001, p. 1187].';
+    const report = await verifyReviewDraft(directory, edited);
+    expect(report.semantic_invalidated).toBe(1);
+    expect(report.semantic_skeleton[0]).toMatchObject({
+      verdict: null, previous_verdict: 'supported', previous_rationale: 'Matches the quote.',
+    });
+  });
+
   it('warns when a full-text corpus item is cited without an evidence card (#17)', async () => {
     const report = await verifyReviewDraft(directory, 'A plateau was recorded [@item:ITEMA].');
     expect(report.issues.find(({ code }) => code === 'fulltext_item_without_card')).toMatchObject({

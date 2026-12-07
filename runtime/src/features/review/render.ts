@@ -49,6 +49,21 @@ function renderMarkers(draft: string, markers: DraftMarker[], citations: string[
   }).join('') + draft.slice(cursor);
 }
 
+/** Normalize citeproc bibliography rows for markdown export (#27). */
+export function polishBibliographyEntry(entry: string, locale: string): string {
+  let text = entry.replace(/<\/?div\b[^>]*>/gu, '').replace(/\s*\n\s*/gu, ' ').trim();
+  // Vancouver often emits "1.Author" with no space after the number.
+  text = text.replace(/^(\d+)\.(?=\S)/u, '$1. ');
+  if (locale === 'zh-CN') {
+    text = text
+      .replace(/\s*[\[【]网际网络[\]】]/gu, '')
+      .replace(/\s*[\[【]Internet[\]】]/giu, '')
+      .replace(/\s*载于:\s*/gu, ' ')
+      .replace(/\s*Retrieved from:\s*/giu, ' ');
+  }
+  return text.replace(/\s{2,}/gu, ' ').trim();
+}
+
 export async function exportReviewDraft(directory: string, draft: string, options: ExportOptions, ctx: ExportContext) {
   return withReviewWrite(directory, async () => {
     const sources = await loadDraftSources(directory);
@@ -155,7 +170,7 @@ export async function exportReviewDraft(directory: string, draft: string, option
     }
 
     const inText = renderMarkers(draft, markers, rendered.citations);
-    const references = rendered.entries.map((entry) => entry.replace(/<\/?div\b[^>]*>/gu, '').replace(/\s*\n\s*/gu, ' ').trim());
+    const references = rendered.entries.map((entry) => polishBibliographyEntry(entry, locale));
     const content = inText.trimEnd() + (references.length ? `\n\n## ${heading}\n\n${references.join('\n\n')}` : '') + '\n';
     await writeAudit();
     await writeReviewFile(path, content);

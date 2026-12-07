@@ -971,6 +971,9 @@ def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
             text_of(article.find(path))
             for path in (".//Journal/ISOAbbreviation", ".//MedlineJournalInfo/MedlineTA")
         ]
+        volume = text_of(article.find(".//JournalIssue/Volume"))
+        issue = text_of(article.find(".//JournalIssue/Issue"))
+        pages = text_of(article.find(".//Pagination/MedlinePgn"))
         records.append(
             {
                 "source": "pubmed",
@@ -989,6 +992,9 @@ def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
                 "journal_abbreviations": list(dict.fromkeys(name for name in abbreviations if name)),
                 "mesh_terms": [term for term in mesh_terms if term],
                 "article_types": [kind for kind in article_types if kind],
+                "volume": volume,
+                "issue": issue,
+                "pages": pages,
             }
         )
     return records

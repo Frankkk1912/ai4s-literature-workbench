@@ -69,7 +69,11 @@ type ProjectInput = Omit<ReviewProject, 'schema_version' | 'created_at' | 'citat
 };
 
 export async function initReviewProject(dataDir: string, input: ProjectInput, overwrite = false) {
-  const style = normalizeStyleId(input.citation?.style ?? 'vancouver');
+  // #27: zh drafts default to GB/T numeric so CSL does not render Vancouver's [Internet]/载于: terms.
+  const defaultStyle = input.language === 'zh'
+    ? 'china-national-standard-gb-t-7714-2015-numeric'
+    : 'vancouver';
+  const style = normalizeStyleId(input.citation?.style ?? defaultStyle);
   if (!style) throw new Error(INVALID_STYLE);
   const project = reviewProjectSchema.parse({
     ...input,
