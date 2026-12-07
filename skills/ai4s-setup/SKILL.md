@@ -223,7 +223,10 @@ uv run literature-research/scripts/literature_search.py review --question "setup
 Read the selected-paper table in `report.md` there and show the user the first one to three titles. That is
 the result they should see. If it fails, say plainly that the search did not run
 and give the one reason in plain words (no network, helper missing), never
-"basic features work". Delete the temporary folder afterwards.
+"basic features work". Delete the temporary folder afterwards. This setup check
+is only a connectivity proof — do not continue into Zotero import, Agent Tags,
+fulltext, or writing. A real research question uses the confirmation pauses in
+`literature-research`, `literature-manager`, and `literature-writing`.
 
 ## Step 6: Finish
 

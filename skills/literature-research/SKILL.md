@@ -116,23 +116,59 @@ retrieval and ranked evidence support them.
 Do not introduce an umbrella coordinator. Hand off the saved files directly to
 the next narrow skill when the user's request crosses a boundary.
 
-## Before Searching a Research Question
+## User confirmation pauses (do not skip on a long run)
+
+A natural-language research question must **not** run straight through search,
+ranking, Zotero import, Agent Tags, fulltext, and writing in one uninterrupted
+pass. This skill owns the first two stops. Keep intermediate results in files;
+name the paths in chat instead of pasting full paper lists or JSON.
+
+Skip a pause only when the user already answered that step in a clearly scoped
+request (for example an exact title/ID lookup, or “import this known shortlist
+only”). Do not force all four pauses on a short, already-decided ask.
+
+### Pause 1 — after the search plan, before searching
 
 For a natural-language research question, draft a [problem decomposition](references/query-planning.md#problem-decomposition)
 with searchable concepts, terms, and any concepts reserved for screening.
-Show the user the concept roles, terms, and proposed source queries before
-retrieval. Pause for edits or confirmation unless the user has explicitly asked
-you to proceed after the preview. Apply any edits to both the decomposition and
-queries before searching. Exact title/ID lookups and supplied keyword searches
-can use the existing direct paths.
+Write the agreed plan into files (`problem_decomposition.json` and/or the
+queries you will pass to `review`). Then **stop and ask** with a short status
+(concepts, sources, limits, and the file paths) and these options:
+
+1. **Proceed with this plan** (default) — run `review` next.
+2. **Adjust the plan** — edit decomposition or queries, save files, then ask again.
+3. **Stop here** — leave the plan files on disk; do not search yet.
+
+Do not call `review` or any source search until the user answers. Exact
+title/ID lookups and supplied keyword searches can use the existing direct
+paths without this pause.
 
 Save the agreed decomposition as JSON and pass it with the explicit PubMed
 query to `review`. The script checks query coverage before retrieval and writes
 the decomposition and query links into `search_plan.json` and `report.md`.
 
+### Pause 2 — after the ranked shortlist, before Zotero
+
+After `review` (and the Priority sidecar edit / `render-report` pass when used),
+**stop before** handing off to `literature-manager` or writing to Zotero. Give a
+short status that names `ranked_all.json`, `ranked_all.csv`, `report.md`, and
+`priority_recommendations.json` when present — do not dump the full shortlist
+into chat. Offer:
+
+1. **Import this shortlist** (default) — hand the saved files to
+   `literature-manager` for project sync or `plan-import`.
+2. **Trim first** — narrow selection or Priority, rewrite the selection /
+   Priority files, then ask again.
+3. **Stop here** — leave the ranked artifacts on disk; no Zotero writes yet.
+
+Agent Tag proposals may be noted for later, but do not start Zotero import,
+`zotero_apply_semantic_tags`, fulltext attach, or `literature-writing` until
+the user answers this pause (and later pauses those skills own).
+
 ## Quick Start
 
-After showing the decomposition, use the single PubMed-and-OpenAlex command:
+After Pause 1 (decomposition and queries confirmed), use the single
+PubMed-and-OpenAlex command:
 
 ```bash
 uv run literature-research/scripts/literature_search.py review \
@@ -206,12 +242,13 @@ API calls after N seconds and writes a partial result; cache hits are kept.
 
 ## Default Workflow
 
-1. For a research question, show the decomposition and give the user a chance
-   to revise it as described above. Clarify any ambiguity that changes the
-   biological target or inclusion criteria.
-2. Run `review` with explicit `--limit`, `--top-n`, and output directory.
-   PubMed always runs. OpenAlex runs only when `OPENALEX_API_KEY` is configured
-   and the user did not pass `--no-openalex`.
+1. For a research question, **Pause 1**: show the decomposition and proposed
+   queries, save them to files, and wait for proceed / adjust / stop. Clarify
+   any ambiguity that changes the biological target or inclusion criteria
+   before searching.
+2. Only after Pause 1, run `review` with explicit `--limit`, `--top-n`, and
+   output directory. PubMed always runs. OpenAlex runs only when
+   `OPENALEX_API_KEY` is configured and the user did not pass `--no-openalex`.
 3. Keep the four script-produced canonical artifacts, plus `incremental_delta.json` / `ranked_changed.json` when this is a repeated run. Journal metrics are matched by default
    from the bundled reviewed table; use `--journal-metrics` only for an audited
    override, or `--no-journal-metrics` to opt out.
@@ -227,15 +264,17 @@ API calls after N seconds and writes a partial result; cache hits are kept.
    demote, or delete entries. Do not start another LLM pass or write prose
    reasons per paper. Re-run `render-report` so `report.md` shows Priority 2
    and 3.
-7. If Agent Tags are enabled, keep zero to four English tag proposals per paper
-   (or at most two without an abstract) for the later
+7. If Agent Tags will be considered later, you may keep zero to four English
+   tag proposals per paper (or at most two without an abstract) for the later
    `literature-manager` semantic-tag workflow. Never force dimensions or tag a
    narrow entity that is not a principal study subject, and do not write a
-   `semantic_tag_candidates.json` file.
-8. Hand `ranked_all.json`, `report.md`, and `priority_recommendations.json` to
-   `literature-manager` for Zotero work. Hand ranked evidence to
-   `literature-writing` when the user wants an answer or manuscript prose. Do
-   not expose plan paths, hashes, or receipts during the ordinary exact-ID path.
+   `semantic_tag_candidates.json` file. Do not apply Agent Tags from this skill.
+8. **Pause 2**: stop with the ranked-file status and import / trim / stop
+   options. Only after the user chooses import (or an equivalent go-ahead),
+   hand `ranked_all.json`, `report.md`, and `priority_recommendations.json` to
+   `literature-manager`. Hand ranked evidence to `literature-writing` only when
+   the user asks for prose and has passed the later writing pause. Do not
+   expose plan paths, hashes, or receipts during the ordinary exact-ID path.
 
 When the request includes a new Zotero import, EasyScholar enrichment is a
 default handoff action after the final selection exists. Run
@@ -303,3 +342,8 @@ it as 2026 metrics. A newer audited CSV can be supplied explicitly through
 - Do not query EasyScholar for every raw hit when only a selected subset will
   enter Zotero, and do not fail the bibliographic import solely because journal
   metrics are unavailable.
+- Do not run search → ranking → Zotero import → Agent Tags → fulltext → writing
+  in one uninterrupted pass. Honor Pause 1 and Pause 2 here; later pauses live
+  in `literature-manager` and `literature-writing`.
+- Do not paste the full ranked shortlist or search-plan JSON into chat; point
+  at the saved files instead.

@@ -246,11 +246,17 @@ Every LLM expansion is traceable:
   terms contribute to scoring
 
 ## When to Ask Before Searching
-For research questions, show the decomposition for user review first. Clarify
-ambiguity that changes the target or scope, such as:
+For research questions, **Pause 1** in `literature-research/SKILL.md`: show the
+decomposition and proposed queries, name the plan files, and wait for proceed /
+adjust / stop before any retrieval. Clarify ambiguity that changes the target
+or scope, such as:
 - same abbreviation maps to multiple genes/proteins,
 - disease acronym has multiple meanings,
 - user asks for "best papers" but does not specify review vs original studies,
 - the user wants Web of Science. Ask for the official CSV/TSV they downloaded.
   Do not try to tell whether a browser has campus access; this skill does not
   browse that site.
+
+After ranking and Priority edits, **Pause 2** asks whether to import the
+shortlist into Zotero, trim first, or stop — still naming files rather than
+dumping the paper list into chat.

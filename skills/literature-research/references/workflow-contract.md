@@ -35,9 +35,9 @@ scientific judgment.
 
 The agent should intervene before:
 
-1. First retrieval, to show the concepts, terms, and proposed queries for a
-   research question. Give the user a chance to edit them before searching.
-   See [problem decomposition](query-planning.md#problem-decomposition).
+1. First retrieval (**Pause 1**): show the concepts, terms, and proposed queries
+   for a research question, name the plan files, and offer proceed / adjust /
+   stop before searching. See [problem decomposition](query-planning.md#problem-decomposition).
 2. Query expansion, to add synonyms, MeSH terms, species, exclusions, and disease
    families in an auditable scaffold.
 3. Local journal-quality filtering, to confirm the journal-quality constraint is
@@ -45,8 +45,21 @@ The agent should intervene before:
    ISSN filtering only as an explicit fallback for oversized broad searches.
 4. Relevance review, after inspecting ranked JSON, score reasons, abstracts,
    limitations, and links. Record Priority 2 and 3, then re-run `render-report`.
-   Do not merge a scientific answer into `report.md`. If the user wants that
-   answer, hand the ranked evidence to `literature-writing`.
+   Do not merge a scientific answer into `report.md`.
+5. Zotero handoff (**Pause 2**): after the ranked shortlist and Priority sidecar
+   are ready, stop with import / trim / stop options before
+   `literature-manager` writes. If the user later wants prose, hand ranked
+   evidence to `literature-writing` only after that skill's own pause.
+
+Four user-confirmation pauses span the workbench (skip only when the user
+already answered that step in a short, scoped request):
+
+| Pause | After | Before | Owned by |
+| --- | --- | --- | --- |
+| 1 | Search plan files | Source search | `literature-research` |
+| 2 | Ranked shortlist + Priority | Zotero import | `literature-research` (gate) / `literature-manager` (honor) |
+| 3 | Import + Priority tags | Agent Tags | `literature-manager` |
+| 4 | Fulltext / corpus status | Outline vs close-read | `literature-writing` |
 
 The agent should not intervene for:
 
@@ -94,28 +107,31 @@ final merge/rank and the relevance review. Scientific conclusions belong in
 The production literature workflow is split into three skills:
 
 1. `literature-research`: source search, retrieval, filtering, ranking, and the
-   search record.
+   search record (Pauses 1–2).
 2. `literature-manager`: Zotero library matching, deduplication,
-   collection/tag/note sync planning, and approved API updates.
+   collection/tag/note sync planning, and approved API updates (Pause 3;
+   sync does not write Agent Tags).
 3. `literature-writing`: review/proposal/manuscript prose from ranked evidence
-   and optional Zotero metadata.
+   and optional Zotero metadata (Pause 4 after corpus/fulltext status).
 
 The interface is file-based:
 
 - `literature-research` writes ranked evidence JSON/CSV and the search-record
-  `report.md`.
+  `report.md`, then waits at Pause 2 before any Zotero handoff.
 - A Zotero-bound project hands selected ranked evidence plus that search record
-  to `literature-manager`; exact-ID incremental sync is quiet and
-  idempotent, while ambiguous or conflicting cases are surfaced for review.
+  to `literature-manager` only after the user confirms import; exact-ID
+  incremental sync is quiet and idempotent, while ambiguous or conflicting
+  cases are surfaced for review.
 - `literature-manager` reads ranked evidence and `report.md`. Recurring exact-ID
   project sync updates Zotero with private runtime state; lower-level or
   high-risk workflows still write `zotero_match.json` / `zotero_sync_plan.json`.
+  After import + Priority, Pause 3 offers Agent Tags vs fulltext vs stop.
 - For a new Zotero import, the finalized selection is enriched through
   EasyScholar before this handoff. Only selected journal records are queried;
   preprints are skipped and an unavailable API is recorded without blocking
   bibliographic import.
 - `literature-writing` reads evidence reports plus optional Zotero metadata and
-  writes citation-traced Markdown sections.
+  writes citation-traced Markdown sections after Pause 4.
 
 Future plugins may package these skills together, but plugin packaging must not
 move search, Zotero management, or writing logic out of the production skills.
