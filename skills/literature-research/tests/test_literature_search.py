@@ -359,11 +359,12 @@ class TestRenderReport(unittest.TestCase):
             self.assertIn("# Literature search record", text)
             self.assertIn("## Question\nEXAMPLE-GENE in cardiovascular disease", text)
             self.assertIn("- Date: 2024-06-15", text)
-            self.assertIn("| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |", text)
+            self.assertIn("| Rank | Title | Journal | Year | PMID | DOI | Identity |", text)
+            self.assertNotIn("| Priority |", text)
             self.assertIn("12345678", text)
             self.assertIn("10.1234/jcr.2023.001", text)
             self.assertIn("| 1 |", text)
-            self.assertTrue(text.rstrip().endswith(ls.LIMITATIONS_LINE))
+            self.assertTrue(text.rstrip().endswith(ls.LIMITATIONS_PENDING))
             self.assertNotIn("科学问题回答", text)
             self.assertNotIn("证据概览", text)
         finally:
@@ -680,7 +681,7 @@ class TestReportWithConclusions(unittest.TestCase):
             text = Path(output_path).read_text(encoding="utf-8")
             self.assertNotIn("核心结论", text)
             self.assertNotIn("Test conclusion", text)
-            self.assertIn(ls.LIMITATIONS_LINE, text)
+            self.assertIn(ls.LIMITATIONS_PENDING, text)
         finally:
             Path(input_path).unlink(missing_ok=True)
             Path(output_path).unlink(missing_ok=True)
@@ -2252,7 +2253,7 @@ class TestOpenAlexRetrieval(unittest.TestCase):
         self.assertIn("OpenAlex publication_year:2020-2024", report)
         self.assertIn("4 hits, 1 retrieved", report)
         self.assertIn("After DOI/PMID deduplication: 1", report)
-        self.assertIn(ls.LIMITATIONS_LINE, report)
+        self.assertIn("Capped at", report)
         self.assertNotIn("科学问题回答", report)
         self.assertNotIn("polite@example.org", report)
 
@@ -2318,7 +2319,52 @@ class TestOpenAlexRetrieval(unittest.TestCase):
             text = report_path.read_text(encoding="utf-8")
         self.assertIn("| 1 | EXAMPLE-GENE directly answers the question | Journal of Cardiovascular Research | 2024 | 12345678 | 10.1000/core | 3 |", text)
         self.assertIn("| 2 | Background paper | Notes | 2020 | 222 | 10.1000/background | 1 |", text)
-        self.assertTrue(text.rstrip().endswith(ls.LIMITATIONS_LINE))
+        self.assertIn("| Priority |", text)
+        self.assertIn("Capped at 20 records per database", text)
+
+    def test_report_records_skipped_openalex_and_omits_default_priority(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ranked_path = Path(tmpdir) / "ranked_all.json"
+            plan_path = Path(tmpdir) / "search_plan.json"
+            report_path = Path(tmpdir) / "report.md"
+            plan = {
+                "created_at": "2026-12-06",
+                "pubmed_query": "(EXAMPLE-GENE)",
+                "openalex_query": "",
+                "openalex_filters": {},
+                "limits": {"per_source_retrieval": 10, "ranked_top_n": 5},
+                "journal_filters": {},
+                "sources_attempted": ["pubmed", "openalex"],
+                "sources_succeeded": ["pubmed"],
+                "sources_failed": [{"source": "openalex", "reason": "no API key"}],
+            }
+            ls.write_json(plan_path, plan)
+            ls.write_json(ranked_path, {
+                "created_at": "2026-12-06",
+                "input_count": 1,
+                "deduplicated_count": 1,
+                "query_plan": plan,
+                "sources": [{"source": "pubmed", "count": 1, "hit_count": 3, "query": "(EXAMPLE-GENE)"}],
+                "records": [{
+                    "rank": 1, "source": "pubmed", "id": "1", "pmid": "1",
+                    "title": "EXAMPLE-GENE", "journal": "J", "year": 2024,
+                    "doi": "10.1000/x", "issns": [], "authors": [], "abstract": "",
+                    "article_types": [], "mesh_terms": [],
+                }],
+            })
+            ls.command_render_report(type("Args", (), {
+                "ranked_json": str(ranked_path),
+                "question": "EXAMPLE-GENE?",
+                "top_n": 5,
+                "output": str(report_path),
+                "priority_recommendations": None,
+            })())
+            text = report_path.read_text(encoding="utf-8")
+        self.assertIn("Databases: PubMed (OpenAlex skipped: no API key)", text)
+        self.assertIn("PubMed query: `(EXAMPLE-GENE)`", text)
+        self.assertIn("OpenAlex: skipped (no API key)", text)
+        self.assertNotIn("| Priority |", text)
+        self.assertIn("OpenAlex skipped: no API key", text.split("## Limitations", 1)[1])
 
     def test_workflow_plan_for_openalex_does_not_browse(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
