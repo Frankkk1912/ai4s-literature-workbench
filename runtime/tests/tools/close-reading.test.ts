@@ -327,8 +327,9 @@ describe('close-reading note sync and import', () => {
     const { notes, writes } = notesFixture(mock);
     const reading = await mock.makeExcerpt(abstract, { claim: 'Fewer than <5 & unchanged.' });
     const preview = await mock.call(previewTool);
-    expect(preview).toMatchObject({ dry_run: true, action: { decision: 'create' }, revision: reading.revision });
+    expect(preview).toMatchObject({ dry_run: true, status: 'preview', action: { decision: 'create' }, revision: reading.revision });
     expect(writes).toHaveLength(0);
+    await expect(mock.call(previewTool, { confirm_plan_hash: preview.plan_hash })).rejects.toThrow(/dry_run is still true/u);
     await expect(mock.call(previewTool, { dry_run: false })).rejects.toThrow(/confirm_plan_hash/u);
     expect(preview.action.note_html).toContain('仅有摘要');
     expect(preview.action.note_html).toContain('&lt;5 &amp; unchanged');

@@ -195,6 +195,9 @@ export async function syncReviewNotes(
     evidence_sha256: textHash(store.raw),
   } as const;
   const plans = join(directory, 'zotero-notes');
+  if (options.confirm_plan_hash && options.dry_run !== false) {
+    throw new Error('confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply');
+  }
   if (options.dry_run !== false) {
     const plan = await previewNotes(ctx, base, store.cards);
     const plan_hash = planHash(plan);
@@ -202,7 +205,7 @@ export async function syncReviewNotes(
     await writeReviewFile(plan_path, JSON.stringify({ plan_hash, ...plan }, null, 2) + '\n');
     const summary = { create: 0, update: 0, unchanged: 0, conflict: 0 };
     for (const action of plan.actions) summary[action.decision]++;
-    return { dry_run: true, status: summary.conflict ? 'partial' : 'ready', plan_hash, plan_path, summary, actions: plan.actions };
+    return { dry_run: true, status: summary.conflict ? 'partial' : 'preview', plan_hash, plan_path, summary, actions: plan.actions };
   }
 
   const plan_hash = reviewNotesHashSchema.parse(options.confirm_plan_hash);

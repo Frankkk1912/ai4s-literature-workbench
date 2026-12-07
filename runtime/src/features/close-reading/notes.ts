@@ -60,6 +60,9 @@ export async function syncReadingNote(
 ) {
   if (ctx.config.readOnly) throw new Error('Close-reading note sync is unavailable in read-only mode.');
   if (options.dry_run === false && !options.confirm_plan_hash) throw new Error('Apply requires confirm_plan_hash from a dry run.');
+  if (options.confirm_plan_hash && options.dry_run !== false) {
+    throw new Error('confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply');
+  }
   return withReviewWrite(directory, async () => {
     const reading = await requireReading(directory);
     const target = writeTarget(ctx, reading.library);
@@ -115,7 +118,7 @@ export async function syncReadingNote(
       const plan_hash = planHash(plan);
       const plan_path = planPath(plan_hash);
       await writeReviewFile(plan_path, JSON.stringify({ plan_hash, ...plan }, null, 2) + '\n');
-      return { dry_run: true, status: action.decision === 'conflict' ? 'conflict' : 'ready', plan_hash, plan_path, ...plan };
+      return { dry_run: true, status: action.decision === 'conflict' ? 'conflict' : 'preview', plan_hash, plan_path, ...plan };
     }
 
     const plan_hash = reviewNotesHashSchema.parse(options.confirm_plan_hash);
