@@ -63,7 +63,13 @@ export async function exportReviewDraft(directory: string, draft: string, option
           throw new Error(`Cannot export citation ${reference.key} at line ${marker.line}, column ${marker.column} (${result.code}). Run review_verify_draft.`);
         }
         const id = result.item.item_key;
-        const locator = reference.locator;
+        // #26: when the marker has no locator but the card has an exact page label, auto-fill.
+        const autoLocator = !reference.locator
+          && result.card?.page_source === 'exact'
+          && result.card.page_label
+          ? String(result.card.page_label)
+          : undefined;
+        const locator = reference.locator ?? autoLocator;
         const item: ClusterItem = locator ? { id, locator, label: 'page' } : { id };
         cluster.set(JSON.stringify([id, locator]), item);
       }

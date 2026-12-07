@@ -21,6 +21,13 @@ export async function reviewBibliographyAudit(
   const evidencePages = new Map<string, Set<string>>();
   for (const cluster of clusters) {
     for (const key of new Set(cluster.map((item) => item.id))) counts.set(key, (counts.get(key) ?? 0) + 1);
+    // Prefer cluster locators (includes #26 auto-filled page labels).
+    for (const item of cluster) {
+      if (!item.locator) continue;
+      const pages = locators.get(item.id) ?? new Set<string>();
+      pages.add(item.locator);
+      locators.set(item.id, pages);
+    }
   }
   for (const marker of markers) {
     for (const ref of marker.references) {

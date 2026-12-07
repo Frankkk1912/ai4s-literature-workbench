@@ -13,7 +13,7 @@ import { addReviewEvidence } from '../../../src/features/review/evidence-store.j
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
 import { exportReviewDraft } from '../../../src/features/review/render.js';
 import { verifyReviewDraft } from '../../../src/features/review/verify.js';
-import { article, fixture, itemsScope, reviewMock } from './helpers.js';
+import { article, fixture, gold, itemsScope, pdf, reviewMock } from './helpers.js';
 
 const gb = 'china-national-standard-gb-t-7714-2015-numeric';
 const superscript = 'vancouver-superscript';
@@ -397,5 +397,25 @@ describe('review export', () => {
     ]);
     const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown' }, mock.ctx);
     expect(await readFile(result.audit_path, 'utf8')).toContain('| ENITEM01 | 10.1234/example | 12345678 | 1 | abstract | unsupported |');
+  });
+
+  it('auto-fills citation locators from exact card page_label when the marker omits them (#26)', async () => {
+    const mock = await project();
+    const key = 'ENITEM01';
+    const quote = gold['en-single-column.pdf'].quotes[0]!.quote;
+    const page_label = gold['en-single-column.pdf'].quotes[0]!.page_label;
+    mock.children.set(key, [pdf('ENFILE01')]);
+    mock.pdfFiles.set('ENFILE01', await readFile(fixture('en-single-column.pdf')));
+    await buildReviewCorpus(mock.directory, mock.ctx, { force: true });
+    const added = await addReviewEvidence(mock.directory, [{
+      item_key: key, quote, claim: 'A plateau occurred.', claim_type: 'finding',
+    }]);
+    expect(added.results[0]).toMatchObject({ status: 'accepted', page_source: 'exact', page_label });
+    const draft = `A plateau occurred [@EC-${key}-0001].`;
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown', style: 'apa' }, mock.ctx);
+    expect(result.bibliography_audit).toMatchObject([{
+      item_key: key, citation_locators: page_label, evidence_page_labels: page_label,
+    }]);
+    expect(result.content).toMatch(new RegExp(`p\\.\\s*${page_label}`, 'u'));
   });
 });
