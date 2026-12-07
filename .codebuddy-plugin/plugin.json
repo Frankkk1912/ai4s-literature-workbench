@@ -12,7 +12,7 @@
   "mcpServers": {
     "ai4s-literature-zotero": {
       "command": "node",
-      "args": ["${CODEBUDDY_PLUGIN_ROOT}/runtime/dist/index.js"],
+      "args": ["${CODEBUDDY_PLUGIN_ROOT}/runtime/bundle/index.mjs"],
       "cwd": "${CODEBUDDY_PLUGIN_ROOT}",
       "env": {
         "LITERATURE_ZOTERO_MCP_TOOL_PROFILE": "workbench",
@@ -22,7 +22,7 @@
     },
     "ai4s-literature-fulltext": {
       "command": "node",
-      "args": ["${CODEBUDDY_PLUGIN_ROOT}/fulltext-runtime/dist/index.js"],
+      "args": ["${CODEBUDDY_PLUGIN_ROOT}/fulltext-runtime/bundle/index.mjs"],
       "cwd": "${CODEBUDDY_PLUGIN_ROOT}"
     }
   }

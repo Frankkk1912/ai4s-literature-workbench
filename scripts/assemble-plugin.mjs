@@ -10,16 +10,19 @@
  * fixed source hashes. Normal source edits pass as long as structure, lockfile
  * sync, and build inputs still rebuild.
  *
- * Dist entries are build outputs, not source. This command does not build them.
+ * Marketplace MCP entries are the committed self-contained bundles under
+ * runtime/bundle/ and fulltext-runtime/bundle/. This command does not build them.
  * If one is missing it exits non-zero and prints the build command, for example:
- *   cd runtime && npm ci && npm run build
- *   cd fulltext-runtime && npm ci && npm run build
+ *   cd runtime && npm ci && npm run bundle
+ *   cd fulltext-runtime && npm ci && npm run bundle
  *
  * Rebuildability:
  *   - each npm package lockfile must be acceptable to `npm ci --ignore-scripts --dry-run`
  *   - each TypeScript build entry must be non-empty, contain `async function main`,
  *     and pass `tsc --noEmit` (requires that package's npm ci)
  *   - literature-metrics build inputs must pass `node scripts/check.mjs`
+ *   - local `npm run build` (dist/) remains the developer workflow; marketplace hosts
+ *     launch the committed bundles instead
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
@@ -130,7 +133,7 @@ function assertManifest(manifest) {
     if (!packages.has(path)) fail(`bundle-manifest.json is missing package ${path}`);
   }
   const artifacts = new Map((manifest.artifacts ?? []).map((artifact) => [artifact.path, artifact]));
-  for (const path of ['runtime/dist/index.js', 'fulltext-runtime/dist/index.js']) {
+  for (const path of ['runtime/bundle/index.mjs', 'fulltext-runtime/bundle/index.mjs']) {
     if (!artifacts.has(path)) fail(`bundle-manifest.json is missing artifact ${path}`);
   }
   return { packages: [...packages.values()], artifacts: [...artifacts.values()] };
@@ -273,4 +276,4 @@ if (failures.length) {
   throw new Error(`Workbench check failed:\n- ${failures.join('\n- ')}`);
 }
 process.stdout.write('Workbench check passed: structure, manifest inventory, build artifacts, lockfiles, and build inputs are rebuildable.\n');
-process.stdout.write('Dist entries are not built by check. Produce them with: cd runtime && npm run build; cd fulltext-runtime && npm run build.\n');
+process.stdout.write('Committed marketplace bundles are not rebuilt by check. Refresh them with: cd runtime && npm run bundle; cd fulltext-runtime && npm run bundle.\n');

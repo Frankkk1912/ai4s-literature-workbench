@@ -3,7 +3,7 @@
     "ai4s-literature-zotero": {
       "command": "node",
       "args": [
-        "./runtime/dist/index.js"
+        "./runtime/bundle/index.mjs"
       ],
       "cwd": ".",
       "env": {
@@ -15,7 +15,7 @@
     "ai4s-literature-fulltext": {
       "command": "node",
       "args": [
-        "./fulltext-runtime/dist/index.js"
+        "./fulltext-runtime/bundle/index.mjs"
       ],
       "cwd": "."
     }

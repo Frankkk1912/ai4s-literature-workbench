@@ -133,7 +133,7 @@ function hasCommand(name) {
 }
 
 // The repo's .mcp.json is the single source for MCP servers. Read it, never retype it.
-// Its entries use paths relative to the repo ("./runtime/dist/index.js"). A config
+// Its entries use paths relative to the repo ("./runtime/bundle/index.mjs"). A config
 // written into another project would resolve those against that project, so
 // rewrite every relative path to an absolute path under this checkout.
 function readMcpSource() {

@@ -2,9 +2,9 @@
 node_modules/
 dist/
 build/
-# Single-file runtime bundles (built by `npm run bundle`)
-runtime/bundle/
-fulltext-runtime/bundle/
+# Committed marketplace MCP entries live at runtime/bundle/ and
+# fulltext-runtime/bundle/ (self-contained esbuild outputs). Keep committing
+# them; regenerate with `npm run bundle` in each package when sources change.
 coverage/
 *.tsbuildinfo
 

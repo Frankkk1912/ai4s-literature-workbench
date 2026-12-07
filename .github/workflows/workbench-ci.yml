@@ -67,35 +67,29 @@ jobs:
         working-directory: literature-metrics
         run: npm ci --no-audit --no-fund && npm run check && npm run package
 
-      # assemble-plugin check requires existing dist entries plus each package's
-      # typescript (installed above). It does not build dist itself.
-      - name: Build runtime dist
-        working-directory: runtime
-        run: npm run build
+      # Marketplace hosts launch the committed self-contained bundles. Fail before
+      # overwriting them if a fresh esbuild output would differ from what is in git.
+      - name: Verify committed bundles match source
+        run: node scripts/verify-committed-bundles.mjs
 
-      - name: Build fulltext dist
-        working-directory: fulltext-runtime
-        run: npm run build
-
+      # assemble-plugin check requires the committed bundle entries plus each package's
+      # typescript (installed above). It does not rebuild the bundles itself.
       - name: Workbench structure and artifact check
         run: node scripts/assemble-plugin.mjs check
 
       # Prebuilt single-file runtimes (Gate 1: they must start on Windows and macOS).
-      # verify-bundles.mjs copies them into a temp folder with no node_modules above it,
-      # starts each over stdio, checks the exact tool lists, starts the runtime with
-      # --http and requests /admin/onboarding, and parses a PDF from a bundle. It prints
-      # PASS/FAIL per check, shows the server's stderr on failure, and writes the same
-      # table to the run summary.
-      - name: Bundle runtime
-        working-directory: runtime
-        run: npm run bundle
-
-      - name: Bundle fulltext
-        working-directory: fulltext-runtime
-        run: npm run bundle
-
+      # verify-bundles.mjs copies the committed bundles into a temp folder with no
+      # node_modules above it, starts each over stdio, checks the exact tool lists,
+      # starts the runtime with --http and requests /admin/onboarding, and parses a
+      # PDF from a bundle. It prints PASS/FAIL per check, shows the server's stderr
+      # on failure, and writes the same table to the run summary.
       - name: Verify bundles start with no node_modules
         run: node scripts/verify-bundles.mjs
+
+      # Marketplace install shape: git archive only (no npm install, no host build),
+      # expand mcp.json CURSOR_PLUGIN_ROOT, confirm tools/list for both servers.
+      - name: Verify marketplace install via git archive
+        run: node scripts/verify-marketplace-install.mjs
 
       # The double-click launchers run the bundle with --setup. This is the only place the
       # Windows .bat runs, so it is checked on every OS here, not only in the release dry run.

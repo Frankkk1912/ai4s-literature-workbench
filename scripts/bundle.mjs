@@ -47,6 +47,9 @@ export async function buildBundle({ packageDir, entry = join(packageDir, 'src', 
     result = await esbuild.build({
       entryPoints: [entry],
       outfile,
+      // Keep embedded source paths relative to the package, not the caller's cwd,
+      // so `npm run bundle` and CI drift checks produce byte-identical output.
+      absWorkingDir: packageDir,
       bundle: true,
       platform: 'node',
       format: 'esm',
@@ -79,12 +82,12 @@ export async function buildBundle({ packageDir, entry = join(packageDir, 'src', 
   return outfile;
 }
 
-/** Builds <packageDir>/bundle/ : index.mjs plus the files that must ship beside it. */
-export async function bundlePackage(packageDir) {
+/** Builds a self-contained bundle directory: index.mjs plus the files that must ship beside it.
+ *  Default output is <packageDir>/bundle/. Pass outDir to write elsewhere (drift checks). */
+export async function bundlePackage(packageDir, { outDir = join(packageDir, 'bundle') } = {}) {
   if (!existsSync(join(packageDir, 'src', 'index.ts'))) {
     throw new BundleError(`${join(packageDir, 'src', 'index.ts')} does not exist.`);
   }
-  const outDir = join(packageDir, 'bundle');
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const outfile = await buildBundle({ packageDir, outfile: join(outDir, 'index.mjs') });

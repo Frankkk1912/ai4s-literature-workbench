@@ -4,7 +4,7 @@
     "ai4s-literature-zotero": {
       "type": "stdio",
       "command": "node",
-      "args": ["${CURSOR_PLUGIN_ROOT}/runtime/dist/index.js"],
+      "args": ["${CURSOR_PLUGIN_ROOT}/runtime/bundle/index.mjs"],
       "cwd": "${CURSOR_PLUGIN_ROOT}",
       "env": {
         "LITERATURE_ZOTERO_MCP_TOOL_PROFILE": "workbench",
@@ -15,7 +15,7 @@
     "ai4s-literature-fulltext": {
       "type": "stdio",
       "command": "node",
-      "args": ["${CURSOR_PLUGIN_ROOT}/fulltext-runtime/dist/index.js"],
+      "args": ["${CURSOR_PLUGIN_ROOT}/fulltext-runtime/bundle/index.mjs"],
       "cwd": "${CURSOR_PLUGIN_ROOT}"
     }
   }

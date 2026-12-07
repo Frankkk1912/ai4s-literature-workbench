@@ -2,7 +2,7 @@
   "schema_version": 1,
   "notes": "Machine-readable twin of INSTALL.md. Keep both in sync. status values: documented = commands taken from the repo README; unverified = never run on that host or, when a host lists routes, on that route; verified = run on the named route and operating system; planned = not available yet; published = the release asset exists. published is not the same as verified on a host. When routes is present, each route has its own status; do not read the host status as covering every route. Release assets (the plugin archive, the .mcpb, and the add-on) are built by .github/workflows/release.yml. Use the plugin archive only when the latest release version is the same or newer than version in .codex-plugin/plugin.json on main and the zip is listed; otherwise use the source route and say so. first_run and keys describe the setup tools: setup_status (what works now) and open_setup (the masked key page); both are in the runtime bundle, the .mcpb and a source build. The Zotero MCP initialize handshake name is ai4s-literature-zotero, the same value setup_status.server.name reports. A hand-written entry still named literature-zotero-mcp that launches this workbench should be renamed to ai4s-literature-zotero; remove that name only when it is the retired desktop extension. The on-disk data directory stays literature-zotero-mcp.",
   "after_install": {
-    "description": "Source route only. dist/ folders are build output and are not in git, so every route that installs from the repository must build once. Skip this when runtime/bundle/index.mjs exists (release archive).",
+    "description": "Developer/source fallback only when prebuilt bundles are missing. dist/ is build output and is not in git. Skip this when runtime/bundle/index.mjs exists (release archive, or a marketplace/git install that ships the committed self-contained bundles).",
     "command": "node <plugin-root>/scripts/bootstrap.mjs",
     "requires": "Node.js 22.13 or newer",
     "locate_plugin_root": "The folder that contains scripts/bootstrap.mjs and .mcp.json. Search for it; do not guess."
@@ -27,7 +27,7 @@
     "tool_arguments": "keys: the keys to offer, in order (omit for all three); language: zh or en",
     "tool_result": "opened (whether the browser was launched), url (no code in it), keys, message; fallback_code only when opened is false",
     "if_browser_not_opened": "Give the user url and fallback_code to type into the page.",
-    "if_tool_missing_or_failing": "Double-click Setup AI4S.bat (Windows) or Setup AI4S.command (Mac) in the archive folder. Only if that fails, give one line: node runtime/bundle/index.mjs --setup (runtime/dist/index.js on a source build), after saying how to open a terminal in the plugin folder.",
+    "if_tool_missing_or_failing": "Double-click Setup AI4S.bat (Windows) or Setup AI4S.command (Mac) in the archive folder. Only if that fails, give one line: node runtime/bundle/index.mjs --setup (or runtime/dist/index.js on a local developer dist build), after saying how to open a terminal in the plugin folder.",
     "takes_effect": "PubMed and EasyScholar keys are read on the next search. A Zotero key takes effect after the app restarts; setup_status says so.",
     "developer_only": "scripts/onboard.mjs. Never mention it to a beginner."
   },
@@ -38,16 +38,15 @@
       "steps": [
         "claude plugin marketplace add Frankkk1912/ai4s-literature-workbench",
         "claude plugin install ai4s-literature-workbench@ai4s-literature-workbench",
-        "after_install",
         "restart Claude Code"
       ],
-      "note": "Terminal only. This route loads the skills; do not replace it with the Claude Desktop .mcpb. If the claude command is not found or is blocked, ask the user to type /plugin marketplace add Frankkk1912/ai4s-literature-workbench and /plugin install ai4s-literature-workbench@ai4s-literature-workbench in the terminal Claude Code prompt. The desktop Code tab uses a separate route."
+      "note": "Terminal only. This route loads the skills; do not replace it with the Claude Desktop .mcpb. If the claude command is not found or is blocked, ask the user to type /plugin marketplace add Frankkk1912/ai4s-literature-workbench and /plugin install ai4s-literature-workbench@ai4s-literature-workbench in the terminal Claude Code prompt. The desktop Code tab uses a separate route. Tool servers come from the release .mcpb URLs in .claude-plugin/plugin.json (no local build)."
     },
     "claude-desktop-code": {
       "label": "Claude desktop Code tab",
       "status": "unverified",
       "status_applies_to": "MCP startup after the path fix; plugin upload and recognition are verified on Mac with v0.2.0",
-      "note": "/plugin opens Settings, Plugins; it does not execute terminal install commands. The published v0.2.0 zip has broken relative MCP paths; do not claim it contains this repository's fix. The Claude plugin config uses ${CLAUDE_PLUGIN_ROOT}; source points at dist, release packaging rewrites it to bundle.",
+      "note": "/plugin opens Settings, Plugins; it does not execute terminal install commands. The published v0.2.0 zip has broken relative MCP paths; do not claim it contains this repository's fix. The Claude plugin config uses ${CLAUDE_PLUGIN_ROOT}; marketplace/source manifests launch committed runtime/bundle and fulltext-runtime/bundle entries (Claude marketplace uses release .mcpb URLs).",
       "routes": {
         "upload_plugin": {
           "status": "verified",
@@ -66,7 +65,6 @@
           "steps": [
             "Settings, Plugins, Add, Add marketplace: Frankkk1912/ai4s-literature-workbench",
             "install ai4s-literature-workbench",
-            "after_install",
             "/reload-plugins or start a new session",
             "Check at the end"
           ]
@@ -79,7 +77,6 @@
       "steps": [
         "codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git",
         "codex plugin add ai4s-literature-workbench@ai4s-literature-workbench",
-        "after_install",
         "restart Codex"
       ],
       "note": "The text after @ is the marketplace name Codex registered. In a ChatGPT desktop run it was ai4s-literature-workbench (from .claude-plugin/marketplace.json); @personal, the name in .codex-plugin/marketplace.json, was not found. If plugin add says not found, read the name from codex plugin marketplace list. If it still fails, use the config.toml route (~/.codex/config.toml)."
@@ -88,14 +85,13 @@
       "label": "ChatGPT desktop",
       "status": "verified",
       "status_applies_to": "routes.mcp_config on Windows 11 only",
-      "note": "Codex-based host. The in-app agent may not be able to run codex plugin marketplace add. Try the Codex plugin route when the codex CLI is available; that route is unverified inside ChatGPT desktop. Otherwise append the two servers from .mcp.json to config.toml, using absolute paths. Windows: %USERPROFILE%\\.codex\\config.toml. Mac: ~/.codex/config.toml (unverified). Back up the file first, keep existing entries, and do not duplicate [mcp_servers.ai4s-literature-zotero] or [mcp_servers.ai4s-literature-fulltext]. Source args are runtime/dist/index.js and fulltext-runtime/dist/index.js, with an [mcp_servers.<name>.env] table. Verified on Windows 11 for that source shape with command node and LITERATURE_ZOTERO_MCP_TOOL_PROFILE=workbench. Archive args use runtime/bundle/index.mjs and fulltext-runtime/bundle/index.mjs and are unverified on this host. Then the user restarts the app. Skills are not loaded by this route.",
+      "note": "Codex-based host. The in-app agent may not be able to run codex plugin marketplace add. Try the Codex plugin route when the codex CLI is available; that route is unverified inside ChatGPT desktop. Otherwise append the two servers from .mcp.json to config.toml, using absolute paths. Windows: %USERPROFILE%\\.codex\\config.toml. Mac: ~/.codex/config.toml (unverified). Back up the file first, keep existing entries, and do not duplicate [mcp_servers.ai4s-literature-zotero] or [mcp_servers.ai4s-literature-fulltext]. Checkout/marketplace args are runtime/bundle/index.mjs and fulltext-runtime/bundle/index.mjs, with an [mcp_servers.<name>.env] table. A prior Windows 11 verification used local dist/index.js paths with command node and LITERATURE_ZOTERO_MCP_TOOL_PROFILE=workbench; prefer the committed bundle paths now. Then the user restarts the app. Skills are not loaded by this route.",
       "routes": {
         "codex_plugin": {
           "status": "unverified",
           "steps": [
             "codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git",
             "codex plugin add ai4s-literature-workbench@ai4s-literature-workbench",
-            "after_install",
             "restart ChatGPT desktop"
           ],
           "note": "marketplace add worked in one ChatGPT desktop run; plugin add failed under @personal. Use @ai4s-literature-workbench. The full install is not confirmed. On any failure go straight to routes.mcp_config."
@@ -114,8 +110,8 @@
             "restart ChatGPT desktop"
           ],
           "source_args": [
-            "<plugin-root>/runtime/dist/index.js",
-            "<plugin-root>/fulltext-runtime/dist/index.js"
+            "<plugin-root>/runtime/bundle/index.mjs",
+            "<plugin-root>/fulltext-runtime/bundle/index.mjs"
           ],
           "archive_args": [
             "<plugin-root>/runtime/bundle/index.mjs",
@@ -130,14 +126,13 @@
       "label": "WorkBuddy",
       "status": "unverified",
       "status_applies_to": "routes.marketplace. The mcp.json route is separate.",
-      "note": "Marketplace route is unverified. The ~/.workbuddy/mcp.json fallback (no leading dot; %USERPROFILE%\\.workbuddy\\mcp.json on Windows) was verified on Windows 11: both servers load, setup_status works, install_search_helper installs uv 0.13.7, and a real PubMed search wrote report.md. Mac and the archive bundle/index.mjs paths were not part of that test.",
+      "note": "Marketplace route is unverified. The ~/.workbuddy/mcp.json fallback (no leading dot; %USERPROFILE%\\.workbuddy\\mcp.json on Windows) was verified on Windows 11: both servers load, setup_status works, install_search_helper installs uv 0.13.7, and a real PubMed search wrote report.md. Mac paths were not part of that test. Prefer committed bundle/index.mjs paths.",
       "steps": [
         "add the GitHub repository as a plugin marketplace through the WorkBuddy interface (unverified)",
         "install ai4s-literature-workbench (unverified)",
-        "after_install",
         "restart WorkBuddy"
       ],
-      "fallback": "Add the two MCP servers from .mcp.json to ~/.workbuddy/mcp.json (no leading dot before workbuddy; %USERPROFILE%\\.workbuddy\\mcp.json on Windows), using absolute paths. Keep existing servers and do not duplicate names. Source entries use runtime/dist/index.js and fulltext-runtime/dist/index.js. A release archive uses runtime/bundle/index.mjs and fulltext-runtime/bundle/index.mjs (archive paths unverified on WorkBuddy).",
+      "fallback": "Add the two MCP servers from .mcp.json to ~/.workbuddy/mcp.json (no leading dot before workbuddy; %USERPROFILE%\\.workbuddy\\mcp.json on Windows), using absolute paths. Keep existing servers and do not duplicate names. Use runtime/bundle/index.mjs and fulltext-runtime/bundle/index.mjs (committed in git and in the release archive).",
       "routes": {
         "marketplace": {
           "status": "unverified"
@@ -155,7 +150,6 @@
       "steps": [
         "/plugin marketplace add Frankkk1912/ai4s-literature-workbench",
         "/plugin install ai4s-literature-workbench@ai4s-literature-workbench",
-        "after_install",
         "restart CodeBuddy"
       ]
     },
@@ -164,7 +158,6 @@
       "status": "documented",
       "steps": [
         "clone the repository",
-        "after_install",
         "node scripts/install-host.mjs --host trae --target <project-folder>"
       ]
     },
@@ -173,7 +166,6 @@
       "status": "documented",
       "steps": [
         "clone the repository",
-        "after_install",
         "node scripts/install-host.mjs --host qoder --target <project-folder>"
       ]
     },
