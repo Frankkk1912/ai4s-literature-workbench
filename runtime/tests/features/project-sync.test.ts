@@ -99,6 +99,28 @@ describe('project sync', () => {
     const html = renderReportMarkdown('# Report\n\n| A | B |\n|---|---|\n| <x> | [link](https://example.com) |');
     expect(html).toContain('<h1>Report</h1>'); expect(html).toContain('<table>'); expect(html).toContain('&lt;x&gt;'); expect(html).toContain('<a href="https://example.com">link</a>');
   });
+
+  it('joins soft-wrapped list items, keeps bold after lists, and parses code before emphasis (#22)', () => {
+    const html = renderReportMarkdown([
+      '## Limitations',
+      '1. OpenAlex coverage is incomplete for',
+      '   regional journals and late-indexed venues.',
+      '2. Second limitation spans',
+      'one soft-wrapped line.',
+      '',
+      '**Bold after list** remains strong.',
+      '',
+      '- Cards: `EC-5JGD667H-*` / `EC-AQPS5BXJ-*`',
+    ].join('\n'));
+    expect(html).toContain('<ol>');
+    expect(html.match(/<ol>/g)).toHaveLength(1);
+    expect(html).toContain('<li>OpenAlex coverage is incomplete for regional journals and late-indexed venues.</li>');
+    expect(html).toContain('<li>Second limitation spans one soft-wrapped line.</li>');
+    expect(html).toContain('<p><strong>Bold after list</strong> remains strong.</p>');
+    expect(html).toContain('<code>EC-5JGD667H-*</code>');
+    expect(html).toContain('<code>EC-AQPS5BXJ-*</code>');
+    expect(html).not.toMatch(/<code>[^<]*<em>/u);
+  });
   it('uses stable identifiers and rejects a conflicting supplied ID', () => {
     expect(stableEvidenceId(record)).toBe('doi:10.1000/test.1'); expect(() => stableEvidenceId({ ...record, evidence_id: 'pmid:12345678' })).toThrow(/mismatch/);
   });
