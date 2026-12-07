@@ -74,7 +74,7 @@ describe('review draft verification', () => {
       'The delay was 3–7 minutes [@EC-ITEMA-0001, p. 1187].',
       'Recorded HR was 0.750 (95% CI 0.60–0.92), with p < .05 [@EC-ITEMB-0001].',
       '计数降低了１２％［@EC-ITEMB-0001］。',
-      'A plateau was recorded [@EC-ITEMA-0002; @item:ITEMB].',
+      'A plateau was recorded [@EC-ITEMA-0002; @EC-ITEMB-0001].',
     ].join('\n\n');
     const report = await verifyReviewDraft(directory, clean);
     expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 3, marker_count: 4 } });
@@ -83,6 +83,19 @@ describe('review draft verification', () => {
     const altered = await verifyReviewDraft(directory, 'Recorded OR was 0.75 with p > 0.05 [@EC-ITEMB-0001].');
     expect(altered.issues.find(({ code }) => code === 'number_mismatch')?.message).toMatch(/OR was 0\.75.*p > 0\.05/);
     await expect(readFile(join(directory, 'verification.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('warns when a full-text corpus item is cited without an evidence card (#17)', async () => {
+    const report = await verifyReviewDraft(directory, 'A plateau was recorded [@item:ITEMA].');
+    expect(report.issues.find(({ code }) => code === 'fulltext_item_without_card')).toMatchObject({
+      severity: 'warning', item_key: 'ITEMA',
+    });
+    expect(report).toMatchObject({
+      fulltext_audit_applied: false,
+      fulltext_audit_skipped_reason: expect.stringContaining('[@EC-…]'),
+    });
+    // Without the warning this sentence would look like an ordinary pending semantic check.
+    expect(report.semantic_skeleton[0]?.quotes).toEqual([]);
   });
 
   it('recognizes inline PMID/DOI citations and short-circuits when no markers exist (#14)', async () => {

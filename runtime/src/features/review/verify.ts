@@ -19,6 +19,7 @@ const SEVERITIES = {
   number_mismatch: 'error',
   uncited_claim: 'error',
   no_markers_found: 'error',
+  fulltext_item_without_card: 'warning',
   abstract_only_support: 'warning',
   single_source: 'info',
   semantic_unsupported: 'error',
@@ -162,6 +163,7 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     };
 
     marker_count += sentence.markers.length;
+    const itemOnlyFulltext = new Map<string, DraftMarker>();
     for (const marker of sentence.markers) {
       for (const reference of marker.references) {
         const result = resolveDraftReference(reference, sources);
@@ -187,9 +189,12 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
           if (!writing_mode && item.text_status === 'abstract_only' && item.abstract_text && await pagesFor(item)) {
             quotes.add(item.abstract_text);
             tiers.add('abstract');
+          } else if (!writing_mode && item.text_status === 'full_text') {
+            itemOnlyFulltext.set(item.item_key, marker);
           }
           continue;
         }
+        itemOnlyFulltext.delete(item.item_key);
 
         cardIds.add(card.card_id);
         const cardIssue = (code: IssueCode, message: string) => add(code, message, marker, card.card_id, card.item_key);
@@ -209,6 +214,21 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
           quotes.add(card.quote);
           tiers.add(card.support_tier);
         }
+      }
+    }
+    for (const [item_key, marker] of itemOnlyFulltext) {
+      // Item-level cites of full-text corpus entries cannot be audited without a card.
+      add(
+        'fulltext_item_without_card',
+        `Full-text item "${item_key}" was cited without an evidence card, so quotes cannot be audited. Use [@EC-…] instead of [@item:${item_key}].`,
+        marker,
+        undefined,
+        item_key,
+      );
+      const item = sources.items.get(item_key);
+      if (item?.abstract_text) {
+        quotes.add(item.abstract_text);
+        tiers.add('abstract');
       }
     }
 
@@ -296,8 +316,13 @@ async function auditDraft(directory: string, draft: string, path: string, apply?
     else if (issue.severity === 'warning') summary.warnings++;
     else summary.infos++;
   }
+  const fulltextWithoutCard = (summary.by_code.fulltext_item_without_card ?? 0) > 0;
   return {
     schema_version: '1.0' as const, draft_sha256, ok: summary.errors === 0, summary, issues, sentences, semantic_skeleton,
+    fulltext_audit_applied: !fulltextWithoutCard,
+    fulltext_audit_skipped_reason: fulltextWithoutCard
+      ? 'fulltext_item_without_card: cite [@EC-…] evidence cards for full-text corpus items'
+      : null,
     ...(writing_mode && { writing_mode }),
   };
 }
