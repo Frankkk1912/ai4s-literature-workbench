@@ -97,6 +97,8 @@ describe('workbench tool profile', () => {
       'review_passages',
       'review_evidence_add',
       'review_evidence_list',
+      'review_evidence_update',
+      'review_evidence_remove',
       'review_outline_check',
       'review_verify_draft',
       'review_export',
@@ -145,12 +147,16 @@ describe('workbench tool profile', () => {
     expect(names).toContain('setup_status');
     expect(names).toContain('open_setup');
     expect(names).toContain('install_search_helper');
-    for (const tool of ['review_project_init', 'review_corpus_build', 'review_passages', 'review_evidence_add', 'review_evidence_list', 'review_outline_check', 'review_verify_draft', 'review_export']) {
+    for (const tool of [
+      'review_project_init', 'review_corpus_build', 'review_passages',
+      'review_evidence_add', 'review_evidence_list', 'review_evidence_update', 'review_evidence_remove',
+      'review_outline_check', 'review_verify_draft', 'review_export',
+    ]) {
       expect(names).toContain(tool);
     }
     expect(names).not.toContain('zotero_apply_close_reading_notes');
     expect(names).toEqual(expect.arrayContaining(closeReadingLocalTools));
-    expect(names).toHaveLength(28);
+    expect(names).toHaveLength(30);
   });
 
   it('offers close-reading browsing and local promotion with read-only Zotero access', () => {

@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildReviewCorpus, loadReviewCorpus } from '../../../src/features/review/corpus.js';
-import { addReviewEvidence, listReviewEvidence } from '../../../src/features/review/evidence-store.js';
+import {
+  addReviewEvidence, listReviewEvidence, removeReviewEvidence, updateReviewEvidence,
+} from '../../../src/features/review/evidence-store.js';
 import { reviewDirectory, textHash, withReviewWrite } from '../../../src/features/review/project.js';
 import { article, fixture, gold, itemsScope, pdf, reviewMock } from './helpers.js';
 
@@ -163,5 +165,42 @@ describe('review evidence', () => {
       await expect(addReviewEvidence(directory, drafts)).rejects.toThrow('holds the project lock');
     });
     expect((await addReviewEvidence(directory, drafts)).results).toMatchObject([{ card_id: 'EC-ENITEM01-0001' }]);
+  });
+
+  it('updates claim metadata without rewriting quote hashes and soft-deletes with a tombstone (#44)', async () => {
+    const { directory } = await builtCorpus();
+    const quote = en[0]!.quote;
+    expect((await addReviewEvidence(directory, [draft('ENITEM01', quote, 'Typo claim')])).results)
+      .toMatchObject([{ status: 'accepted', card_id: 'EC-ENITEM01-0001' }]);
+    const before = (await listReviewEvidence(directory)).cards[0]!;
+    const updated = await updateReviewEvidence(directory, [{
+      card_id: 'EC-ENITEM01-0001', claim: 'Corrected claim', claim_type: 'mechanism', section: 'Results',
+    }]);
+    expect(updated.results).toMatchObject([{
+      status: 'updated', card_id: 'EC-ENITEM01-0001', quote_unchanged: true,
+      quote_norm_sha256: before.quote_norm_sha256,
+    }]);
+    const listed = await listReviewEvidence(directory);
+    expect(listed.cards[0]).toMatchObject({
+      claim: 'Corrected claim', claim_type: 'mechanism', section: 'Results',
+      quote: before.quote, quote_norm_sha256: before.quote_norm_sha256,
+      updated_at: expect.any(String),
+    });
+    expect(listed.cards[0]).not.toHaveProperty('deleted_at');
+
+    const removed = await removeReviewEvidence(directory, ['EC-ENITEM01-0001']);
+    expect(removed.results).toMatchObject([{ status: 'deleted', tombstone: true, deleted_at: expect.any(String) }]);
+    expect((await listReviewEvidence(directory)).cards).toEqual([]);
+    expect((await listReviewEvidence(directory)).deleted_count).toBe(1);
+    const tombstones = await listReviewEvidence(directory, { include_deleted: true });
+    expect(tombstones.cards).toHaveLength(1);
+    expect(tombstones.cards[0]).toMatchObject({
+      card_id: 'EC-ENITEM01-0001', deleted_at: expect.any(String),
+      quote: before.quote, quote_norm_sha256: before.quote_norm_sha256, claim: 'Corrected claim',
+    });
+    expect(await readFile(join(directory, 'evidence.jsonl'), 'utf8')).toContain('"deleted_at"');
+
+    expect((await updateReviewEvidence(directory, [{ card_id: 'EC-ENITEM01-0001', claim: 'Nope' }])).results)
+      .toMatchObject([{ status: 'rejected', reason: 'card_deleted' }]);
   });
 });

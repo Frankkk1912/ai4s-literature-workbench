@@ -49,6 +49,8 @@ export const evidenceCardSchema = z.object({
   lang: reviewLanguageSchema,
   created_at: datetime,
   created_by: createdBySchema,
+  updated_at: datetime.optional(),
+  deleted_at: datetime.optional(),
 }).strict()
   .refine(orderedRange, { path: ['char_end'], message: 'char_end must be at least char_start' })
   .refine((card) => card.page_source !== 'exact'

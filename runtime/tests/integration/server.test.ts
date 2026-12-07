@@ -114,6 +114,8 @@ describe('Literature Zotero MCP server (in-process)', () => {
       'review_corpus_build',
       'review_evidence_add',
       'review_evidence_list',
+      'review_evidence_remove',
+      'review_evidence_update',
       'review_export',
       'review_outline_check',
       'review_passages',

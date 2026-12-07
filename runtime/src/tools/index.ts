@@ -52,7 +52,9 @@ import applyAiSummaries from './apply-ai-summaries.js';
 import reviewProjectInit from './review-project-init.js';
 import reviewCorpusBuild from './review-corpus-build.js';
 import reviewPassages from './review-passages.js';
-import { reviewEvidenceAdd, reviewEvidenceList } from './review-evidence.js';
+import {
+  reviewEvidenceAdd, reviewEvidenceList, reviewEvidenceRemove, reviewEvidenceUpdate,
+} from './review-evidence.js';
 import { reviewExport, reviewVerifyDraft } from './review-draft.js';
 import { reviewOutlineCheck } from './review-outline-check.js';
 import { zoteroApplyReviewNotes } from './apply-review-notes.js';
@@ -124,6 +126,8 @@ export const tools: ToolDefinition[] = [
   reviewPassages,
   reviewEvidenceAdd,
   reviewEvidenceList,
+  reviewEvidenceUpdate,
+  reviewEvidenceRemove,
   reviewOutlineCheck,
   reviewVerifyDraft,
   reviewExport,
