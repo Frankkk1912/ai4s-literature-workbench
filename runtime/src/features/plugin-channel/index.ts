@@ -50,6 +50,10 @@ export interface PluginAckItem {
   item_key: string;
   status: 'found' | 'not_found' | 'skipped' | 'failed';
   attachment_key?: string;
+  /** Absolute path in Zotero storage when the add-on can resolve it. */
+  storage_path?: string;
+  path_applied?: boolean;
+  path_skipped_reason?: string;
   error?: string;
 }
 export interface PluginAck {
@@ -102,17 +106,26 @@ function validateClusterReceipt(entry: unknown): void {
   }
 }
 
+const FIND_PDF_ITEM_KEYS = new Set([
+  'attachment_key', 'error', 'item_key', 'status', 'storage_path', 'path_applied', 'path_skipped_reason',
+]);
+
 /** A per-item Find Available PDF result the plugin may report in a receipt. */
 function validateItemReceipt(entry: unknown): void {
   const value = entry as Partial<PluginAckItem> | null;
   if (!value || typeof value !== 'object'
-    || Object.keys(value).some((key) => !['attachment_key', 'error', 'item_key', 'status'].includes(key))
+    || Object.keys(value).some((key) => !FIND_PDF_ITEM_KEYS.has(key))
     || typeof value.item_key !== 'string' || !ZOTERO_KEY.test(value.item_key)
     || !['found', 'not_found', 'skipped', 'failed'].includes(value.status ?? '')
     || (value.attachment_key !== undefined && !ZOTERO_KEY.test(String(value.attachment_key)))
     || (value.status === 'found' && value.attachment_key === undefined)
     || (value.status === 'failed' && (typeof value.error !== 'string' || !value.error))
-    || (value.error !== undefined && typeof value.error !== 'string')) {
+    || (value.error !== undefined && typeof value.error !== 'string')
+    || (value.storage_path !== undefined && (typeof value.storage_path !== 'string' || !value.storage_path || value.storage_path.length > 4_096))
+    || (value.path_applied !== undefined && typeof value.path_applied !== 'boolean')
+    || (value.path_skipped_reason !== undefined && (typeof value.path_skipped_reason !== 'string' || !value.path_skipped_reason))
+    || (value.path_applied === false && (typeof value.path_skipped_reason !== 'string' || !value.path_skipped_reason))
+    || (value.storage_path !== undefined && value.path_applied === false)) {
     throw new Error('Invalid plugin ack.');
   }
 }

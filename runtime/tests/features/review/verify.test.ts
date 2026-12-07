@@ -77,8 +77,10 @@ describe('review draft verification', () => {
       'A plateau was recorded [@EC-ITEMA-0002; @EC-ITEMB-0001].',
     ].join('\n\n');
     const report = await verifyReviewDraft(directory, clean);
-    expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 3, marker_count: 4 } });
-    expect(report.issues.every(({ code }) => code === 'single_source')).toBe(true);
+    expect(report).toMatchObject({ ok: true, summary: { errors: 0, warnings: 0, infos: 1, marker_count: 4 } });
+    expect(report.issues).toEqual([expect.objectContaining({
+      code: 'single_source', message: '3 sentence(s) are single-source (all resolved citations come from one item).',
+    })]);
     expect(report.semantic_skeleton[1]).toMatchObject({ quotes: [statistics], verdict: null });
     const altered = await verifyReviewDraft(directory, 'Recorded OR was 0.75 with p > 0.05 [@EC-ITEMB-0001].');
     expect(altered.issues.find(({ code }) => code === 'number_mismatch')?.message).toMatch(/OR was 0\.75.*p > 0\.05/);
@@ -105,6 +107,53 @@ describe('review draft verification', () => {
     expect(report.summary.sentence_count).toBe(1);
     expect(report.summary.by_code?.uncited_claim ?? 0).toBe(0);
     expect(report.sentences[0]?.markers).toEqual(['[@EC-ITEMC-0001]']);
+  });
+
+  it('ignores HTML comment markers on the default audit path (#16)', async () => {
+    const draft = [
+      '<!-- Example [@item:KEY] and [@EC-MISSING-0001] stay hidden -->',
+      'A plateau was recorded [@EC-ITEMA-0002].',
+    ].join('\n\n');
+    const report = await verifyReviewDraft(directory, draft);
+    expect(report.summary.marker_count).toBe(1);
+    expect(report.summary.by_code?.unknown_item ?? 0).toBe(0);
+    expect(report.summary.by_code?.unknown_card ?? 0).toBe(0);
+    expect(report.sentences[0]?.markers).toEqual(['[@EC-ITEMA-0002]']);
+  });
+
+  it('downgrades meta-section and continuation uncited claims to info (#18)', async () => {
+    const draft = [
+      '## 局限',
+      'Compared with prior work, retrieval was limited.',
+      '',
+      '## Results',
+      'The delay was 3–7 minutes [@EC-ITEMA-0001]. The follow-on result increased compared with controls.',
+      'We therefore infer an upstream mechanism [@no-citation].',
+    ].join('\n');
+    const report = await verifyReviewDraft(directory, draft);
+    const uncited = report.issues.filter(({ code }) => code === 'uncited_claim');
+    expect(uncited.length).toBeGreaterThanOrEqual(2);
+    expect(uncited.every((issue) => issue.severity === 'info')).toBe(true);
+    expect(report.summary.by_code?.fabricated_key ?? 0).toBe(0);
+  });
+
+  it('reports semantic_invalidated when a locator edit drops prior verdicts (#27)', async () => {
+    const draft = 'The delay was 3–7 minutes [@EC-ITEMA-0001].';
+    const first = await verifyReviewDraft(directory, draft, true);
+    const entry = first.semantic_skeleton[0]!;
+    await verifyReviewDraft(directory, draft, true, [{
+      id: entry.id,
+      sentence_sha256: entry.sentence_sha256,
+      quotes_sha256: entry.quotes_sha256,
+      verdict: 'supported',
+      rationale: 'Matches the quote.',
+    }]);
+    const edited = 'The delay was 3–7 minutes [@EC-ITEMA-0001, p. 1187].';
+    const report = await verifyReviewDraft(directory, edited);
+    expect(report.semantic_invalidated).toBe(1);
+    expect(report.semantic_skeleton[0]).toMatchObject({
+      verdict: null, previous_verdict: 'supported', previous_rationale: 'Matches the quote.',
+    });
   });
 
   it('warns when a full-text corpus item is cited without an evidence card (#17)', async () => {
@@ -201,7 +250,7 @@ describe('review draft verification', () => {
       errors: 1, warnings: 1, semantic: { supported: 1, partial: 1, unsupported: 1, pending: 0 },
     } });
     expect(completed.issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ line: 3, severity: 'warning', code: 'semantic_partial', message: 'Rationale for item 2.' }),
+      expect.objectContaining({ line: 3, severity: 'warning', code: 'claim_exceeds_evidence', message: 'Rationale for item 2.' }),
       expect.objectContaining({ line: 5, severity: 'error', code: 'semantic_unsupported', message: 'Rationale for item 3.' }),
     ]));
     const before = await readFile(completed.report_path!, 'utf8');

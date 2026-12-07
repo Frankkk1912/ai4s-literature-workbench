@@ -56,8 +56,12 @@ describe('Fulltext handoff contract', () => {
     });
     expect(request.records).toHaveLength(1);
     expect(() => fulltextFetchRequestSchema.parse({
-      ...request, records: [{ ...request.records[0], doi: undefined, arxiv_id: undefined, repository_id: undefined }],
-    })).toThrow(/requires doi/);
+      ...request, records: [{
+        ...request.records[0],
+        doi: undefined, pmid: undefined, arxiv_id: undefined, repository_id: undefined,
+        candidate_urls: ['https://example.org/article.pdf'],
+      }],
+    })).toThrow(/requires an identifier.*candidate_urls alone are not enough/);
     expect(() => fulltextJobSchema.parse({
       schema_version: 1, job_id: 'ft-12345678', request_id: request.request_id, route_policy: 'oa_only', state: 'complete',
       created_at: '2026-07-22T00:00:00.000Z', updated_at: '2026-07-22T00:00:01.000Z',

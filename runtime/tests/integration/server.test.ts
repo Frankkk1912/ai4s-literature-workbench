@@ -96,7 +96,7 @@ async function connect() {
 }
 
 describe('Literature Zotero MCP server (in-process)', () => {
-  it('lists all sixty-seven tools', async () => {
+  it('lists all sixty-eight tools', async () => {
     const { client } = await connect();
     const { tools: listed } = await client.listTools();
     const names = listed.map((t) => t.name).sort();
@@ -114,6 +114,8 @@ describe('Literature Zotero MCP server (in-process)', () => {
       'review_corpus_build',
       'review_evidence_add',
       'review_evidence_list',
+      'review_evidence_remove',
+      'review_evidence_update',
       'review_export',
       'review_outline_check',
       'review_passages',
@@ -123,6 +125,7 @@ describe('Literature Zotero MCP server (in-process)', () => {
       'setup_status',
       'zotero_ai_summary_context',
       'zotero_apply_ai_summaries',
+      'zotero_apply_artifact_note',
       'zotero_apply_citation_plan',
       'zotero_apply_close_reading_notes',
       'zotero_apply_dedupe_plan',

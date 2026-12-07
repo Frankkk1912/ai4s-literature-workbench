@@ -22,7 +22,7 @@ import { registerAllTools, type ToolContext, type ToolDefinition } from './regis
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 import { tools } from './tools/index.js';
-import type { HiddenToolInfo, HiddenToolReason } from './lib/tool-profiles.js';
+import { filterToolDescription, type HiddenToolInfo, type HiddenToolReason } from './lib/tool-profiles.js';
 
 export interface ContextOverrides {
   /** Per-user Zotero API key (multi-tenant); defaults to config.apiKey. */
@@ -66,10 +66,13 @@ export const WORKBENCH_TOOL_NAMES = new Set([
   'review_passages',
   'review_evidence_add',
   'review_evidence_list',
+  'review_evidence_update',
+  'review_evidence_remove',
   'review_outline_check',
   'review_verify_draft',
   'review_export',
   'zotero_apply_review_notes',
+  'zotero_apply_artifact_note',
   'close_reading_annotations',
   'close_reading_prepare',
   'close_reading_text',
@@ -92,6 +95,8 @@ const LOCAL_ONLY_TOOLS = new Set([
   'review_passages',
   'review_evidence_add',
   'review_evidence_list',
+  'review_evidence_update',
+  'review_evidence_remove',
   'review_outline_check',
   'review_verify_draft',
   'review_export',
@@ -190,10 +195,11 @@ export async function buildContext(config: ZoteusConfig, overrides: ContextOverr
     searchIndexPath,
   };
   ctx.hiddenTools = listHiddenTools(config);
+  const hiddenNames = new Set(ctx.hiddenTools.map((tool) => tool.name));
   ctx.toolCatalog = selectActiveTools(config).map((t) => ({
     name: t.name,
     title: t.title,
-    description: t.description,
+    description: filterToolDescription(t.description, hiddenNames),
     deferLoading: t.deferLoading,
   }));
   return ctx;

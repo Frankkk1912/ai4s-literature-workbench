@@ -36,16 +36,24 @@ export function createServer(broker: FulltextBroker): McpServer {
     return { ...result(session, String(session.message)), ...(session.error_code ? { isError: true } : {}) };
   });
   server.registerTool('fulltext_fetch_submit', {
-    title: 'Submit an asynchronous OA-first fulltext job', description: 'Queues up to 50 selected Zotero-parent targets. Institutional policies try the configured resolver after OA. Poll fulltext_job_status for the result and handoff.',
+    title: 'Submit an asynchronous OA-first fulltext job',
+    description: 'Queues up to 50 selected Zotero-parent targets. Every record still needs a stable identifier (DOI, PMID, arXiv ID, or repository ID). Optional candidate_urls are explicit manual OA PDF links; when they are supplied, PDF identity may accept a title-only (weak_title) match. Institutional policies try the configured resolver after OA. Poll fulltext_job_status for the result and handoff.',
     inputSchema: {
       request_id: requestId,
       route_policy: z.enum(['oa_only', 'oa_then_current_entitlement', 'oa_then_institutional']),
       records: z.array(z.object({
         evidence_id: z.string().trim().min(1).max(300), zotero_item_key: itemKey,
-        doi: z.string().trim().min(1).max(300).optional(), pmid: z.string().trim().regex(/^\d{1,20}$/).optional(),
-        arxiv_id: z.string().trim().min(3).max(100).optional(), repository_id: z.string().trim().min(3).max(300).optional(),
-        title: z.string().trim().min(1).max(2_000), year: z.number().int().min(1000).max(3000).optional(), item_type: z.string().trim().min(1).max(100), candidate_urls: z.array(url).max(20).optional(),
-      }).refine((record) => Boolean(record.doi || record.pmid || record.arxiv_id || record.repository_id), 'Each record requires DOI, PMID, arXiv ID, or repository ID.')).min(1).max(50)
+        doi: z.string().trim().min(1).max(300).optional().describe('Parent DOI when known.'),
+        pmid: z.string().trim().regex(/^\d{1,20}$/).optional().describe('PubMed ID when known.'),
+        arxiv_id: z.string().trim().min(3).max(100).optional().describe('arXiv id when known.'),
+        repository_id: z.string().trim().min(3).max(300).optional().describe('Repository id such as arxiv:… or biorxiv:….'),
+        title: z.string().trim().min(1).max(2_000), year: z.number().int().min(1000).max(3000).optional(), item_type: z.string().trim().min(1).max(100),
+        candidate_urls: z.array(url).max(20).optional()
+          .describe('Optional explicit OA PDF URLs. An identifier is still required; candidate_urls alone are rejected. When supplied, verification may accept weak_title (title match without DOI in the PDF) because the caller confirmed the URL.'),
+      }).refine(
+        (record) => Boolean(record.doi || record.pmid || record.arxiv_id || record.repository_id),
+        'Each record requires an identifier (DOI, PMID, arXiv ID, or repository ID); candidate_urls alone are not enough.',
+      )).min(1).max(50)
         .refine((records) => new Set(records.map((record) => record.evidence_id)).size === records.length
           && new Set(records.map((record) => record.zotero_item_key)).size === records.length,
         'Record evidence IDs and Zotero item keys must be unique.'),

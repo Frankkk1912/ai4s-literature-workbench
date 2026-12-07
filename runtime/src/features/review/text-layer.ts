@@ -2,11 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BM25Index } from '../search/bm25.js';
-import { normalizeForAlignment, normalizeForMatch, normalizeForMatchWithOffsets } from './match-normalization.js';
+import {
+  normalizeForAlignment,
+  normalizeForMatch,
+  normalizeForMatchWithOffsets,
+  normalizeQuoteNeedle,
+} from './match-normalization.js';
 import { extractPdfPages, hasPageText, pdfContentHash } from './pdf-text.js';
 import { attachmentKeySchema, pageCacheSchema, parsePageCache, type PageCache, type PdfPage } from './schemas.js';
 
-export { normalizeForMatch, normalizeForMatchWithOffsets } from './match-normalization.js';
+export {
+  dehyphenateLineBreaks,
+  normalizeForMatch,
+  normalizeForMatchWithOffsets,
+  normalizeQuoteNeedle,
+} from './match-normalization.js';
 export { extractPdfPages, type PdfText } from './pdf-text.js';
 
 export const PAGE_SEPARATOR = '\n\n';
@@ -56,7 +66,8 @@ export function locateQuote(
   options: { detectAmbiguity?: boolean; includeUnscoredCandidates?: boolean; onlyPage?: number; allowShortText?: boolean } = {},
 ): QuoteLocation {
   if (!options.allowShortText && !hasPageText(pages)) return { found: false, reason: 'no_text', candidates: [] };
-  const needle = normalizeForMatch(quote);
+  // Drop a trailing soft hyphen so pasted review_passages fragments ending at "Buf-" still match.
+  const needle = normalizeQuoteNeedle(quote);
   if (!needle) return { found: false, reason: 'not_found', candidates: [] };
 
   let first: Extract<QuoteLocation, { found: true }> | undefined;
@@ -68,7 +79,8 @@ export function locateQuote(
       const end = normalized.ends[i + needle.length - 1]!;
       const raw = page.text.slice(start, end);
       // Reject matches that use only part of a compatibility glyph such as the “ffi” ligature.
-      if (normalizeForMatch(raw) !== needle) continue;
+      // Allow the same trailing soft-hyphen stripping used on the needle (#12).
+      if (normalizeQuoteNeedle(raw) !== needle) continue;
       if (first) return { ...first, ambiguous_location: true };
       first = {
         found: true,

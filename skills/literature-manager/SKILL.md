@@ -240,16 +240,22 @@ sync) and Frank wants their full texts, attach PDFs in this order:
 
 1. Start with Zotero’s **Find Available PDF (Workbench)** item menu or call
    `zotero_find_available_pdf` with the selected item keys. The tool uses
-   Zotero Desktop’s resolvers and asks for confirmation. If it reports a clean
-   skip because Zotero or the add-on is unavailable, continue with step 2.
+   Zotero Desktop’s resolvers and asks for confirmation. Successful PDFs land
+   in Zotero storage (for example `…/Zotero/storage/<attachmentKey>/`), not in
+   a user output directory; found items include `storage_path` when the add-on
+   can resolve it, otherwise `path_applied: false` with `path_skipped_reason`.
+   If it reports a clean skip because Zotero or the add-on is unavailable,
+   continue with step 2.
 2. Call `zotero_fulltext_context` for items still missing PDFs. Confirm the
    exact parent DOI and title. A known PMID may help the institutional resolver
    but cannot qualify a parent for automatic attachment.
 3. Call `fulltext_fetch_submit` with `route_policy: oa_only`, a fresh 64-hex
    `request_id`, and one record per item (`evidence_id`, `zotero_item_key`,
    `doi`, `title`, `item_type`; optional `pmid`, `arxiv_id`, or
-   `repository_id`). Poll `fulltext_job_status` until it reaches a terminal
-   state.
+   `repository_id`). An identifier is always required; optional
+   `candidate_urls` are explicit manual OA PDF links and may allow a
+   title-only (`weak_title`) identity match. Poll `fulltext_job_status`
+   until it reaches a terminal state.
 4. If a configured institutional route is needed, check `fulltext_capabilities`.
    `fulltext_session_open` can open the user’s configured gateway. Report the
    browser result separately from the job. Sign-in cookies stay in the browser.
@@ -473,12 +479,12 @@ Priority when the recommendation changes and the live tag still equals its
 last managed value. Untracked tags and manual overrides are preserved; changing
 those requires Frank's explicit re-rating request.
 
-When `semantic_tag_candidates.json` is present, apply the import first, map its
-stable evidence IDs through the import receipt, and then reconcile candidates
-with `zotero_semantic_tag_context`. Do not write run-specific candidates before
-checking the persistent vocabulary. Final tags use
-`AI4S:Semantic:<canonical English>`; each item receives zero to four, or at
-most two without an abstract and never a metadata-only mechanism tag.
+`zotero_sync_literature_project` does not write Agent Tags. After import or for
+an existing collection, reconcile proposals with `zotero_semantic_tag_context`
+against the persistent vocabulary, then call `zotero_apply_semantic_tags`.
+Final tags use `AI4S:Semantic:<canonical English>`; each item receives zero to
+four, or at most two without an abstract and never a metadata-only mechanism
+tag. There is no `semantic_tag_candidates.json` draft path.
 
 ## MCP and API Boundary
 A Zotero MCP server is optional runtime convenience. Do not make MCP state the

@@ -26,6 +26,10 @@ function evidenceIdentity(itemKey: string, quoteHash: string, claim: string): st
   return JSON.stringify([itemKey, quoteHash, claim.trim()]);
 }
 
+export function isActiveEvidenceCard(card: EvidenceCard): boolean {
+  return !card.deleted_at;
+}
+
 export async function readEvidence(directory: string) {
   const raw = await readReviewFile(join(directory, 'evidence.jsonl')) ?? '';
   const cards: EvidenceCard[] = [];
@@ -53,6 +57,43 @@ export async function readEvidence(directory: string) {
     corrupt_lines.push(index + 1);
   }
   return { raw, cards, highWater, corrupt_lines };
+}
+
+async function persistEvidenceCards(
+  directory: string,
+  store: Awaited<ReturnType<typeof readEvidence>>,
+  cards: EvidenceCard[],
+) {
+  const byId = new Map(cards.map((card) => [card.card_id, card]));
+  const written = new Set<string>();
+  const lines: string[] = [];
+  const corrupt = new Set(store.corrupt_lines);
+  for (const [index, line] of store.raw.split('\n').entries()) {
+    if (!line.trim()) continue;
+    if (corrupt.has(index + 1)) {
+      lines.push(line);
+      continue;
+    }
+    let cardId: string | undefined;
+    try {
+      const parsed = JSON.parse(line) as { card_id?: unknown };
+      if (typeof parsed.card_id === 'string') cardId = parsed.card_id;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    if (cardId && byId.has(cardId)) {
+      if (!written.has(cardId)) {
+        lines.push(JSON.stringify(byId.get(cardId)));
+        written.add(cardId);
+      }
+      continue;
+    }
+    lines.push(line);
+  }
+  for (const card of cards) {
+    if (!written.has(card.card_id)) lines.push(JSON.stringify(card));
+  }
+  await writeReviewFile(join(directory, 'evidence.jsonl'), `${lines.join('\n')}\n`);
 }
 
 interface VerifiedEvidenceSource {
@@ -86,7 +127,8 @@ export async function addReviewEvidence(
     const corpus = await loadReviewCorpus(directory, project);
     const entries = new Map(corpus.entries.map((entry) => [entry.item_key, entry]));
     const store = await readEvidence(directory);
-    const known = new Map(store.cards.map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card]));
+    const known = new Map(store.cards.filter(isActiveEvidenceCard)
+      .map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card]));
     const newCards: EvidenceCard[] = [];
     const pagesByItem = new Map<string, PdfPage[] | undefined>();
     const results = [];
@@ -185,6 +227,98 @@ function corruptionReport(lines: number[]) {
   return { corrupt_lines: lines.slice(0, 50), corrupt_line_count: lines.length };
 }
 
+export const evidenceUpdateSchema = z.object({
+  card_id: z.string().regex(/^EC-[A-Z0-9]+-\d{4}$/),
+  claim: z.string().max(4_000).regex(/\S/).optional(),
+  claim_type: claimTypeSchema.optional(),
+  section: z.string().max(300).optional(),
+}).strict().refine((patch) => patch.claim !== undefined || patch.claim_type !== undefined || patch.section !== undefined, {
+  message: 'Provide at least one of claim, claim_type, or section',
+});
+
+type EvidenceUpdate = z.infer<typeof evidenceUpdateSchema>;
+
+export async function updateReviewEvidence(directory: string, patches: EvidenceUpdate[]) {
+  return withReviewWrite(directory, async () => {
+    await loadReviewProject(directory);
+    const store = await readEvidence(directory);
+    const cards = store.cards.map((card) => ({ ...card }));
+    const byId = new Map(cards.map((card) => [card.card_id, card]));
+    const activeIdentity = new Map(cards.filter(isActiveEvidenceCard)
+      .map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card.card_id]));
+    const now = new Date().toISOString();
+    const results = [];
+    for (const patch of patches) {
+      const card = byId.get(patch.card_id);
+      if (!card) {
+        results.push({ card_id: patch.card_id, status: 'rejected' as const, reason: 'unknown_card' });
+        continue;
+      }
+      if (!isActiveEvidenceCard(card)) {
+        results.push({ card_id: patch.card_id, status: 'rejected' as const, reason: 'card_deleted' });
+        continue;
+      }
+      const nextClaim = patch.claim?.trim() ?? card.claim;
+      const nextType = patch.claim_type ?? card.claim_type;
+      const nextSection = patch.section !== undefined ? patch.section : card.section;
+      if (nextClaim === card.claim && nextType === card.claim_type && nextSection === card.section) {
+        results.push({ card_id: patch.card_id, status: 'unchanged' as const, card });
+        continue;
+      }
+      const nextIdentity = evidenceIdentity(card.item_key, card.quote_norm_sha256, nextClaim);
+      const clash = activeIdentity.get(nextIdentity);
+      if (clash && clash !== card.card_id) {
+        results.push({ card_id: patch.card_id, status: 'rejected' as const, reason: 'duplicate_claim', conflict_card_id: clash });
+        continue;
+      }
+      activeIdentity.delete(evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim));
+      card.claim = nextClaim;
+      card.claim_type = nextType;
+      card.section = nextSection;
+      card.updated_at = now;
+      activeIdentity.set(nextIdentity, card.card_id);
+      results.push({
+        card_id: patch.card_id, status: 'updated' as const, card,
+        // Quote and quote hash stay frozen; callers cannot rewrite them through update (#44).
+        quote_unchanged: true, quote_norm_sha256: card.quote_norm_sha256,
+      });
+    }
+    if (results.some((row) => row.status === 'updated')) {
+      await persistEvidenceCards(directory, store, cards);
+    }
+    return { results, ...corruptionReport(store.corrupt_lines) };
+  });
+}
+
+export async function removeReviewEvidence(directory: string, cardIds: string[]) {
+  return withReviewWrite(directory, async () => {
+    await loadReviewProject(directory);
+    const store = await readEvidence(directory);
+    const cards = store.cards.map((card) => ({ ...card }));
+    const byId = new Map(cards.map((card) => [card.card_id, card]));
+    const now = new Date().toISOString();
+    const results = [];
+    for (const card_id of cardIds) {
+      const card = byId.get(card_id);
+      if (!card) {
+        results.push({ card_id, status: 'rejected' as const, reason: 'unknown_card' });
+        continue;
+      }
+      if (!isActiveEvidenceCard(card)) {
+        results.push({ card_id, status: 'already_deleted' as const, deleted_at: card.deleted_at });
+        continue;
+      }
+      card.deleted_at = now;
+      card.updated_at = now;
+      results.push({ card_id, status: 'deleted' as const, deleted_at: now, tombstone: true });
+    }
+    if (results.some((row) => row.status === 'deleted')) {
+      await persistEvidenceCards(directory, store, cards);
+    }
+    return { results, ...corruptionReport(store.corrupt_lines) };
+  });
+}
+
 interface EvidenceFilters {
   item_keys?: string[];
   claim_type?: EvidenceCard['claim_type'];
@@ -193,6 +327,7 @@ interface EvidenceFilters {
   format?: 'json' | 'markdown' | 'csv';
   limit?: number;
   offset?: number;
+  include_deleted?: boolean;
 }
 
 const COLUMNS = ['card_id', 'item_key', 'claim_type', 'support_tier', 'page', 'page_label', 'page_source', 'paragraph', 'claim', 'quote'] as const;
@@ -211,14 +346,16 @@ export async function listReviewEvidence(directory: string, filters: EvidenceFil
   const store = await readEvidence(directory);
   const keys = filters.item_keys ? new Set(filters.item_keys) : undefined;
   const query = filters.query?.normalize('NFKC').trim().toLowerCase();
-  const matched = store.cards.filter((card) => (!keys || keys.has(card.item_key))
+  const matched = store.cards.filter((card) => (filters.include_deleted || isActiveEvidenceCard(card))
+    && (!keys || keys.has(card.item_key))
     && (!filters.claim_type || card.claim_type === filters.claim_type)
     && (!filters.support_tier || card.support_tier === filters.support_tier)
     && (!query || card.claim.normalize('NFKC').toLowerCase().includes(query)));
   const offset = filters.offset ?? 0;
   const cards = matched.slice(offset, offset + (filters.limit ?? 50));
+  const deleted_count = store.cards.filter((card) => !isActiveEvidenceCard(card)).length;
   return {
-    cards, total: matched.length, offset,
+    cards, total: matched.length, offset, deleted_count,
     ...corruptionReport(store.corrupt_lines),
     ...(filters.format && filters.format !== 'json' ? { format: filters.format, table: evidenceTable(cards, filters.format) } : {}),
   };

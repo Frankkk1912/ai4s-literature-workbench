@@ -28,6 +28,27 @@ var LiteratureFindPdf = (function () {
   }
 
   /**
+   * Builds a found receipt. PDFs land in Zotero storage; when the attachment
+   * can report its absolute path we include it, otherwise we say so explicitly.
+   */
+  function foundAttachmentResult(itemKey, attachment, deps) {
+    const entry = { item_key: itemKey, status: "found", attachment_key: attachment.key };
+    let path = null;
+    try {
+      if (typeof deps.getFilePath === "function") path = deps.getFilePath(attachment);
+      else if (attachment && typeof attachment.getFilePath === "function") path = attachment.getFilePath();
+    } catch { path = null; }
+    if (typeof path === "string" && path.length > 0) {
+      entry.storage_path = path;
+      entry.path_applied = true;
+    } else {
+      entry.path_applied = false;
+      entry.path_skipped_reason = "addon-path-unavailable";
+    }
+    return entry;
+  }
+
+  /**
    * Runs the batch against injected Zotero bindings. Returns per-item results:
    * found (with the new attachment key), not_found, skipped (Zotero's own
    * eligibility check, for example an existing file attachment), or failed.
@@ -62,7 +83,7 @@ var LiteratureFindPdf = (function () {
           else {
             const attachment = await deps.findAvailableFile(item);
             if (attachment && typeof attachment.key === "string") {
-              items.push({ item_key: key, status: "found", attachment_key: attachment.key });
+              items.push(foundAttachmentResult(key, attachment, deps));
             } else {
               items.push({ item_key: key, status: "not_found" });
             }
@@ -99,6 +120,14 @@ var LiteratureFindPdf = (function () {
         // Zotero 7 API: Zotero.Attachments.canFindFileForItem / addAvailableFile.
         canFindFileForItem: (item) => Zotero.Attachments.canFindFileForItem(item),
         findAvailableFile: (item) => Zotero.Attachments.addAvailableFile(item),
+        getFilePath: (attachment) => {
+          if (!attachment) return null;
+          if (typeof attachment.getFilePath === "function") return attachment.getFilePath();
+          if (Zotero.Attachments && typeof Zotero.Attachments.getFilePath === "function") {
+            return Zotero.Attachments.getFilePath(attachment);
+          }
+          return null;
+        },
         onProgress: hooks && hooks.onProgress,
         shouldContinue: hooks && hooks.shouldContinue,
         log,

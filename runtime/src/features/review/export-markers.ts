@@ -67,6 +67,22 @@ export function rtfScanCitation(item: ClusterItem, metadata: Record<string, unkn
   return identifier + (item.locator ? `, ${item.locator.replaceAll('–', '-')}` : '');
 }
 
+/**
+ * Strip CommonMark heading/emphasis markers before scan export (#28).
+ * Protect brace-wrapped Scannable Cite / RTF Scan citations from mutation.
+ */
+export function stripMarkdownForScan(text: string): string {
+  const protectedSpans: string[] = [];
+  const masked = text.replace(/\{[^{}\r\n]*\}/gu, (span) => {
+    protectedSpans.push(span);
+    return `\u0000SCAN${protectedSpans.length - 1}\u0000`;
+  });
+  const stripped = masked
+    .replace(/^ {0,3}#{1,6}[ \t]+/gmu, '')
+    .replace(/(?<![\p{L}\p{N}*_])((?:\*{1,3}|_{1,3}))(?=\S)(.+?)(?<=\S)\1(?![*_])/gu, '$2');
+  return stripped.replace(/\u0000SCAN(\d+)\u0000/gu, (_match, index) => protectedSpans[Number(index)]!);
+}
+
 export function encodeScanRtf(text: string) {
   // RTF Unicode escape values are signed UTF-16 code units, including surrogate pairs.
   const body = text.replace(/\r\n?|\n|[\\{}\t]|[^\x20-\x7e]/g, (character) => {

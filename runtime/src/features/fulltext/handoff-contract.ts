@@ -94,10 +94,14 @@ export const fulltextFetchRecordSchema = z.object({
   title: z.string().trim().min(1).max(2_000),
   year: z.number().int().min(1000).max(3000).optional(),
   item_type: z.string().trim().min(1).max(100),
-  candidate_urls: z.array(candidateUrl).max(20).default([]),
+  candidate_urls: z.array(candidateUrl).max(20).default([])
+    .describe('Optional explicit OA PDF URLs. An identifier is still required; when supplied, verification may accept weak_title.'),
 }).strict().superRefine((record, ctx) => {
   if (!record.doi && !record.pmid && !record.arxiv_id && !record.repository_id) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'requires doi, pmid, arxiv_id, or repository_id' });
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'requires an identifier (doi, pmid, arxiv_id, or repository_id); candidate_urls alone are not enough',
+    });
   }
 });
 
@@ -192,10 +196,16 @@ export const fulltextHandoffRecordSchema = z.object({
     page_count: z.number().int().positive(),
   }).strict(),
   verification: z.object({
-    level: z.enum(['strong_identifier', 'strong_context']),
-    doi_match: z.literal(true),
+    level: z.enum(['strong_identifier', 'strong_context', 'weak_title']),
+    doi_match: z.boolean(),
     title_match: z.literal(true),
-  }).strict(),
+  }).strict().superRefine((verification, ctx) => {
+    // Strong levels still require an identifier hit; weak_title is allowed when
+    // the caller supplied explicit candidate_urls (manual URL confirmation).
+    if (verification.level !== 'weak_title' && verification.doi_match !== true) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['doi_match'], message: 'strong verification requires doi_match true' });
+    }
+  }),
 }).strict().superRefine((record, ctx) => {
   const expectedId = `sha256:${record.artifact.sha256}`.toLowerCase();
   if (record.artifact.artifact_id.toLowerCase() !== expectedId) {

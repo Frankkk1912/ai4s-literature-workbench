@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { LookupFunction } from 'node:net';
 import { SafeHttpClient } from '../src/lib/safe-fetch.js';
 
@@ -6,6 +6,26 @@ const { createAgent } = vi.hoisted(() => ({
   createAgent: vi.fn(function (_options: unknown) { return { destroy: vi.fn(async () => {}) }; }),
 }));
 vi.mock('undici', () => ({ Agent: createAgent, fetch: vi.fn() }));
+
+beforeEach(() => {
+  createAgent.mockClear();
+});
+
+it('reports Content-Type and final URL when a /pdf/ URL returns HTML', async () => {
+  const http = new SafeHttpClient({
+    timeoutMs: 200,
+    lookupImpl: async () => [{ address: '93.184.216.34' }],
+    fetchImpl: async () => new Response(
+      '<!DOCTYPE html><html><body>Preparing to download ...</body></html>',
+      { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+    ),
+  });
+  await expect(http.get('https://pmc.ncbi.nlm.nih.gov/articles/PMC4594688/pdf/', 'application/pdf', 100_000, { pdf: true }))
+    .rejects.toMatchObject({
+      code: 'DOWNLOAD_NOT_PDF',
+      message: expect.stringMatching(/Content-Type: text\/html.*final URL: https:\/\/pmc\.ncbi\.nlm\.nih\.gov\/articles\/PMC4594688\/pdf\//is),
+    });
+});
 
 it('passes a per-hop pinned dispatcher to fetch while preserving URL host and TLS settings', async () => {
   const resolve = vi.fn(async (host: string) => host === 'example.edu'

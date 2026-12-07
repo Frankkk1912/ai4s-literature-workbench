@@ -12,9 +12,14 @@
           <Title>Journal of Cardiovascular Research</Title>
           <ISSN>1234-5679</ISSN>
           <JournalIssue>
+            <Volume>133</Volume>
+            <Issue>5</Issue>
             <PubDate><Year>2023</Year></PubDate>
           </JournalIssue>
         </Journal>
+        <Pagination>
+          <MedlinePgn>e123–e134</MedlinePgn>
+        </Pagination>
         <AuthorList>
           <Author><LastName>Smith</LastName><Initials>J</Initials></Author>
           <Author><LastName>Zhang</LastName><Initials>W</Initials></Author>

@@ -21,6 +21,13 @@ export async function reviewBibliographyAudit(
   const evidencePages = new Map<string, Set<string>>();
   for (const cluster of clusters) {
     for (const key of new Set(cluster.map((item) => item.id))) counts.set(key, (counts.get(key) ?? 0) + 1);
+    // Prefer cluster locators (includes #26 auto-filled page labels).
+    for (const item of cluster) {
+      if (!item.locator) continue;
+      const pages = locators.get(item.id) ?? new Set<string>();
+      pages.add(item.locator);
+      locators.set(item.id, pages);
+    }
   }
   for (const marker of markers) {
     for (const ref of marker.references) {
@@ -57,9 +64,13 @@ export async function reviewBibliographyAudit(
     }
   }
   // Marker findings have their own line/column. Sentence findings have a null item key.
+  // #24: number_mismatch / truncated-span infos must not paint the bibliography row as error.
+  const NEVER_ESCALATE = new Set([
+    'semantic_partial', 'semantic_unsupported', 'number_mismatch', 'quote_span_too_short',
+  ]);
   const sentenceKeys = new Map(report.sentences.map((sentence) => [sentenceId(sentence), sentence.item_keys]));
   for (const issue of report.issues) {
-    if (issue.severity === 'info' || issue.code === 'semantic_partial' || issue.code === 'semantic_unsupported') continue;
+    if (issue.severity === 'info' || NEVER_ESCALATE.has(issue.code)) continue;
     const verdict = issue.severity === 'error' ? 'error' : 'warning';
     const keys = issue.item_key ? [issue.item_key] : sentenceKeys.get(sentenceId(issue)) ?? [];
     for (const key of keys) {

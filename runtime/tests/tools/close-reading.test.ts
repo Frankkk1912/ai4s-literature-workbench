@@ -327,8 +327,9 @@ describe('close-reading note sync and import', () => {
     const { notes, writes } = notesFixture(mock);
     const reading = await mock.makeExcerpt(abstract, { claim: 'Fewer than <5 & unchanged.' });
     const preview = await mock.call(previewTool);
-    expect(preview).toMatchObject({ dry_run: true, action: { decision: 'create' }, revision: reading.revision });
+    expect(preview).toMatchObject({ dry_run: true, status: 'preview', action: { decision: 'create' }, revision: reading.revision });
     expect(writes).toHaveLength(0);
+    await expect(mock.call(previewTool, { confirm_plan_hash: preview.plan_hash })).rejects.toThrow(/dry_run is still true/u);
     await expect(mock.call(previewTool, { dry_run: false })).rejects.toThrow(/confirm_plan_hash/u);
     expect(preview.action.note_html).toContain('仅有摘要');
     expect(preview.action.note_html).toContain('&lt;5 &amp; unchanged');
@@ -381,6 +382,23 @@ describe('close-reading note sync and import', () => {
     const mismatch = await mock.call('close_reading_import_notes', {}, secondCtx);
     expect(mismatch.results).toMatchObject([{ status: 'rejected', reason: 'text_hash_mismatch' }]);
     expect(mismatch.reading.units[0].quote_status).toBe('unverified');
+  });
+
+  it('rejects a frozen plan after reading units are trimmed (#13)', async () => {
+    const mock = await fixtureReading({ noPdf: true, abstract });
+    notesFixture(mock);
+    const reading = await mock.makeExcerpt(abstract, {});
+    const preview = await mock.call(previewTool);
+    expect(preview.status).toBe('preview');
+    const snapshotPath = join(dataDir, 'close-readings', 'user-123', item_key, 'reading.json');
+    const saved = JSON.parse(await readFile(snapshotPath, 'utf8'));
+    expect(saved.units.length).toBeGreaterThan(0);
+    saved.units = [];
+    await writeFile(snapshotPath, JSON.stringify(saved));
+    await expect(mock.apply(preview.plan_hash)).rejects.toThrow(/plan_stale/u);
+    const refreshed = await mock.call(previewTool);
+    expect(await mock.apply(refreshed.plan_hash)).toMatchObject({ status: 'created' });
+    expect(reading.revision).toBe(refreshed.revision);
   });
 
   it('binds revision, annotation snapshot, channel and handles marker loss, duplicate notes and a missing cloud parent', async () => {

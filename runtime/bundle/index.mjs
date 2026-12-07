@@ -21136,7 +21136,7 @@ var require_snapshot_utils = __commonJS({
 var require_snapshot_recorder = __commonJS({
   "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
-    var { writeFile: writeFile23, readFile: readFile22, mkdir: mkdir21 } = __require("node:fs/promises");
+    var { writeFile: writeFile24, readFile: readFile22, mkdir: mkdir22 } = __require("node:fs/promises");
     var { dirname: dirname27, resolve: resolve7 } = __require("node:path");
     var { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = __require("node:timers");
     var { InvalidArgumentError, UndiciError } = require_errors2();
@@ -21368,12 +21368,12 @@ var require_snapshot_recorder = __commonJS({
           throw new InvalidArgumentError("Snapshot path is required");
         }
         const resolvedPath = resolve7(path);
-        await mkdir21(dirname27(resolvedPath), { recursive: true });
+        await mkdir22(dirname27(resolvedPath), { recursive: true });
         const data2 = Array.from(this.#snapshots.entries()).map(([hash3, snapshot]) => ({
           hash: hash3,
           snapshot
         }));
-        await writeFile23(resolvedPath, JSON.stringify(data2, null, 2), { flush: true });
+        await writeFile24(resolvedPath, JSON.stringify(data2, null, 2), { flush: true });
       }
       /**
        * Clears all recorded snapshots
@@ -52848,7 +52848,7 @@ var require_view = __commonJS({
     var dirname27 = path.dirname;
     var basename7 = path.basename;
     var extname3 = path.extname;
-    var join38 = path.join;
+    var join39 = path.join;
     var resolve7 = path.resolve;
     module.exports = View;
     function View(name, options) {
@@ -52910,12 +52910,12 @@ var require_view = __commonJS({
     };
     View.prototype.resolve = function resolve8(dir, file) {
       var ext = this.ext;
-      var path2 = join38(dir, file);
+      var path2 = join39(dir, file);
       var stat2 = tryStat(path2);
       if (stat2 && stat2.isFile()) {
         return path2;
       }
-      path2 = join38(dir, basename7(file, ext), "index" + ext);
+      path2 = join39(dir, basename7(file, ext), "index" + ext);
       stat2 = tryStat(path2);
       if (stat2 && stat2.isFile()) {
         return path2;
@@ -56740,7 +56740,7 @@ var require_send = __commonJS({
     var Stream2 = __require("stream");
     var util2 = __require("util");
     var extname3 = path.extname;
-    var join38 = path.join;
+    var join39 = path.join;
     var normalize3 = path.normalize;
     var resolve7 = path.resolve;
     var sep = path.sep;
@@ -56912,7 +56912,7 @@ var require_send = __commonJS({
           return res;
         }
         parts = path2.split(sep);
-        path2 = normalize3(join38(root, path2));
+        path2 = normalize3(join39(root, path2));
       } else {
         if (UP_PATH_REGEXP.test(path2)) {
           debug('malicious path "%s"', path2);
@@ -57045,7 +57045,7 @@ var require_send = __commonJS({
           if (err14) return self2.onStatError(err14);
           return self2.error(404);
         }
-        var p = join38(path2, self2._index[i]);
+        var p = join39(path2, self2._index[i]);
         debug('stat "%s"', p);
         fs.stat(p, function(err15, stat2) {
           if (err15) return next(err15);
@@ -61213,7 +61213,7 @@ var init_pdf = __esm({
       var defineProperty = Object.defineProperty;
       var stringSlice = uncurryThis("".slice);
       var replace = uncurryThis("".replace);
-      var join38 = uncurryThis([].join);
+      var join39 = uncurryThis([].join);
       var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
         return defineProperty(function() {
         }, "length", { value: 8 }).length !== 8;
@@ -61240,7 +61240,7 @@ var init_pdf = __esm({
         }
         var state = enforceInternalState(value);
         if (!hasOwn(state, "source")) {
-          state.source = join38(TEMPLATE, typeof name == "string" ? name : "");
+          state.source = join39(TEMPLATE, typeof name == "string" ? name : "");
         }
         return value;
       };
@@ -63597,7 +63597,7 @@ var init_pdf = __esm({
       var charAt = uncurryThis("".charAt);
       var Uint8Array2 = globalThis2.Uint8Array;
       var $Array = globalThis2.Array;
-      var join38 = uncurryThis([].join);
+      var join39 = uncurryThis([].join);
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toBase64 || !(function() {
         try {
           var target2 = new Uint8Array2();
@@ -63643,7 +63643,7 @@ var init_pdf = __esm({
               result[written++] = "=";
             }
           }
-          return join38(result, "");
+          return join39(result, "");
         }
       });
     });
@@ -63654,7 +63654,7 @@ var init_pdf = __esm({
       var anUint8Array = an_uint8_array_namespaceFn();
       var notDetached = array_buffer_not_detached_namespaceFn();
       var numberToString = uncurryThis(1.1.toString);
-      var join38 = uncurryThis([].join);
+      var join39 = uncurryThis([].join);
       var $Array = Array;
       var Uint8Array2 = globalThis2.Uint8Array;
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toHex || !(function() {
@@ -63674,7 +63674,7 @@ var init_pdf = __esm({
             var hex = numberToString(this[i], 16);
             result[i] = hex.length === 1 ? "0" + hex : hex;
           }
-          return join38(result, "");
+          return join39(result, "");
         }
       });
     });
@@ -99797,7 +99797,7 @@ var init_pdf_worker = __esm({
       var defineProperty = Object.defineProperty;
       var stringSlice = uncurryThis("".slice);
       var replace = uncurryThis("".replace);
-      var join38 = uncurryThis([].join);
+      var join39 = uncurryThis([].join);
       var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
         return defineProperty(function() {
         }, "length", { value: 8 }).length !== 8;
@@ -99824,7 +99824,7 @@ var init_pdf_worker = __esm({
         }
         var state = enforceInternalState(value);
         if (!hasOwn(state, "source")) {
-          state.source = join38(TEMPLATE, typeof name == "string" ? name : "");
+          state.source = join39(TEMPLATE, typeof name == "string" ? name : "");
         }
         return value;
       };
@@ -101808,7 +101808,7 @@ var init_pdf_worker = __esm({
       var charAt = uncurryThis("".charAt);
       var Uint8Array2 = globalThis2.Uint8Array;
       var $Array = globalThis2.Array;
-      var join38 = uncurryThis([].join);
+      var join39 = uncurryThis([].join);
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toBase64 || !(function() {
         try {
           var target2 = new Uint8Array2();
@@ -101854,7 +101854,7 @@ var init_pdf_worker = __esm({
               result[written++] = "=";
             }
           }
-          return join38(result, "");
+          return join39(result, "");
         }
       });
     });
@@ -101865,7 +101865,7 @@ var init_pdf_worker = __esm({
       var anUint8Array = an_uint8_array_namespaceFn2();
       var notDetached = array_buffer_not_detached_namespaceFn2();
       var numberToString = uncurryThis(1.1.toString);
-      var join38 = uncurryThis([].join);
+      var join39 = uncurryThis([].join);
       var $Array = Array;
       var Uint8Array2 = globalThis2.Uint8Array;
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toHex || !(function() {
@@ -101885,7 +101885,7 @@ var init_pdf_worker = __esm({
             var hex = numberToString(this[i], 16);
             result[i] = hex.length === 1 ? "0" + hex : hex;
           }
-          return join38(result, "");
+          return join39(result, "");
         }
       });
     });
@@ -194205,6 +194205,15 @@ function numOrUndef(v) {
 }
 
 // src/api/local-client.ts
+function isConnectionFailure(err14) {
+  if (err14 instanceof LocalApiError) return false;
+  const code = typeof err14 === "object" && err14 && "code" in err14 ? String(err14.code ?? "") : "";
+  if (["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EHOSTUNREACH", "EPIPE"].includes(code)) return true;
+  const message = err14 instanceof Error ? err14.message : String(err14);
+  if (/ECONNREFUSED|ECONNRESET|fetch failed|socket hang up|network/iu.test(message)) return true;
+  const cause = err14 instanceof Error ? err14.cause : void 0;
+  return cause != null && cause !== err14 ? isConnectionFailure(cause) : false;
+}
 var LocalApiError = class extends Error {
   constructor(status, path) {
     super(`Local API ${status} for ${path}`);
@@ -194261,9 +194270,12 @@ var LocalApiClient = class {
         version: headers.get("x-zotero-version") ?? void 0
       };
     } catch (err14) {
-      return {
-        state: err14 instanceof LocalApiError && err14.status === 403 ? "forbidden" : "unreachable"
-      };
+      if (err14 instanceof LocalApiError && err14.status === 403) return { state: "forbidden" };
+      if (isConnectionFailure(err14)) {
+        return { state: "unreachable", reason: "connection_refused" };
+      }
+      const reason = err14 instanceof LocalApiError ? `http_${err14.status}` : err14 instanceof Error ? err14.name || "probe_failed" : "probe_failed";
+      return { state: "error", reason };
     }
   }
   async ping() {
@@ -194535,7 +194547,7 @@ var LibraryRouter = class {
         if (dataAnswer && (preferLocal || !this.cloudWrites.has(key))) throw err14;
         if (dataAnswer) return { ...await cloud(), source: "cloud" };
         this.capabilities.localApi = false;
-        this.capabilities.localState = err14 instanceof LocalApiError && err14.status === 403 ? "forbidden" : "unreachable";
+        this.capabilities.localState = err14 instanceof LocalApiError && err14.status === 403 ? "forbidden" : err14 instanceof LocalApiError ? "error" : "unreachable";
         this.lastProbeAt = this.now();
       }
     }
@@ -194656,7 +194668,7 @@ var SchemaService = class {
 };
 
 // src/server.ts
-import { join as join35 } from "node:path";
+import { join as join36 } from "node:path";
 
 // src/features/citation/styles.ts
 import { randomUUID } from "node:crypto";
@@ -196879,12 +196891,14 @@ function requireCloudLibrary(ctx, args) {
   );
 }
 function registerAllTools(server, defs, ctx) {
+  const catalogByName = new Map((ctx.toolCatalog ?? []).map((tool2) => [tool2.name, tool2]));
   for (const def of defs) {
     server.registerTool(
       def.name,
       {
         title: def.title,
-        description: def.description,
+        // Prefer the profile-filtered catalog description when present (#39).
+        description: catalogByName.get(def.name)?.description ?? def.description,
         inputSchema: def.inputSchema,
         outputSchema: def.outputSchema,
         annotations: { title: def.title, openWorldHint: true, ...def.annotations }
@@ -198824,9 +198838,18 @@ function validateClusterReceipt(entry) {
     throw new Error("Invalid plugin ack.");
   }
 }
+var FIND_PDF_ITEM_KEYS = /* @__PURE__ */ new Set([
+  "attachment_key",
+  "error",
+  "item_key",
+  "status",
+  "storage_path",
+  "path_applied",
+  "path_skipped_reason"
+]);
 function validateItemReceipt(entry) {
   const value = entry;
-  if (!value || typeof value !== "object" || Object.keys(value).some((key) => !["attachment_key", "error", "item_key", "status"].includes(key)) || typeof value.item_key !== "string" || !ZOTERO_KEY.test(value.item_key) || !["found", "not_found", "skipped", "failed"].includes(value.status ?? "") || value.attachment_key !== void 0 && !ZOTERO_KEY.test(String(value.attachment_key)) || value.status === "found" && value.attachment_key === void 0 || value.status === "failed" && (typeof value.error !== "string" || !value.error) || value.error !== void 0 && typeof value.error !== "string") {
+  if (!value || typeof value !== "object" || Object.keys(value).some((key) => !FIND_PDF_ITEM_KEYS.has(key)) || typeof value.item_key !== "string" || !ZOTERO_KEY.test(value.item_key) || !["found", "not_found", "skipped", "failed"].includes(value.status ?? "") || value.attachment_key !== void 0 && !ZOTERO_KEY.test(String(value.attachment_key)) || value.status === "found" && value.attachment_key === void 0 || value.status === "failed" && (typeof value.error !== "string" || !value.error) || value.error !== void 0 && typeof value.error !== "string" || value.storage_path !== void 0 && (typeof value.storage_path !== "string" || !value.storage_path || value.storage_path.length > 4096) || value.path_applied !== void 0 && typeof value.path_applied !== "boolean" || value.path_skipped_reason !== void 0 && (typeof value.path_skipped_reason !== "string" || !value.path_skipped_reason) || value.path_applied === false && (typeof value.path_skipped_reason !== "string" || !value.path_skipped_reason) || value.storage_path !== void 0 && value.path_applied === false) {
     throw new Error("Invalid plugin ack.");
   }
 }
@@ -199129,12 +199152,19 @@ function evaluateSetup(facts, wanted = []) {
     });
   }
   const canRead = facts.zotero.localApi || facts.zotero.cloudOk;
+  const findPdfNote = {
+    zh: "\u672C\u5730 API \u63A2\u6D4B\u5931\u8D25\u4E0D\u4F1A\u7981\u7528\u300C\u67E5\u627E\u53EF\u7528 PDF\u300D\uFF1A\u8BE5\u529F\u80FD\u4ECD\u53EF\u901A\u8FC7 Zotero \u63D2\u4EF6\u4EFB\u52A1\u901A\u9053\u5DE5\u4F5C\u3002",
+    en: "A local API probe miss does not disable Find Available PDF; that path still works through the Zotero add-on jobs channel."
+  };
   const readDetail = canRead ? text("\u5DF2\u8FDE\u63A5\u3002", "Connected.") : facts.zotero.localState === "forbidden" ? text(
     "Zotero \u5DF2\u6253\u5F00\uFF0C\u4F46\u4E0D\u5141\u8BB8\u5176\u4ED6\u5E94\u7528\u8BBF\u95EE\u3002\u8BF7\u5728 Zotero \u7684 \u8BBE\u7F6E \u2192 \u9AD8\u7EA7 \u91CC\u52FE\u9009\u201C\u5141\u8BB8\u8FD9\u53F0\u7535\u8111\u4E0A\u7684\u5176\u4ED6\u5E94\u7528\u4E0E Zotero \u901A\u4FE1\u201D\uFF08\u8BFB\u53D6\u6587\u732E\u5E93\u4E0D\u9700\u8981\u5BC6\u94A5\uFF09\u3002",
     "Zotero is open, but it does not let other applications talk to it. In Zotero, open Settings \u2192 Advanced and tick \u201CAllow other applications on this computer to communicate with Zotero\u201D (reading your library needs no key)."
+  ) : facts.zotero.localState === "error" ? text(
+    `\u672C\u5730 API \u7AEF\u53E3\u6709\u54CD\u5E94\uFF0C\u4F46\u63A2\u6D4B\u8BF7\u6C42\u5931\u8D25\uFF08\u975E\u201C\u672A\u76D1\u542C\u201D\uFF09\u3002${findPdfNote.zh} \u4E5F\u53EF\u4EE5\u6539\u7528 Zotero \u5BC6\u94A5\u3002`,
+    `Something is listening on the local API port, but the probe request failed (not a closed port). ${findPdfNote.en} A Zotero key also works.`
   ) : text(
-    "\u8BF7\u5148\u6253\u5F00\u8FD9\u53F0\u7535\u8111\u4E0A\u7684 Zotero\uFF0C\u5E76\u5728 \u8BBE\u7F6E \u2192 \u9AD8\u7EA7 \u91CC\u52FE\u9009\u201C\u5141\u8BB8\u8FD9\u53F0\u7535\u8111\u4E0A\u7684\u5176\u4ED6\u5E94\u7528\u4E0E Zotero \u901A\u4FE1\u201D\uFF08\u8BFB\u53D6\u6587\u732E\u5E93\u4E0D\u9700\u8981\u5BC6\u94A5\uFF09\uFF1B\u4E5F\u53EF\u4EE5\u6539\u7528 Zotero \u5BC6\u94A5\u3002",
-    "Open Zotero on this computer and tick \u201CAllow other applications on this computer to communicate with Zotero\u201D in Settings \u2192 Advanced (reading your library needs no key); a Zotero key also works."
+    `\u8BF7\u5148\u6253\u5F00\u8FD9\u53F0\u7535\u8111\u4E0A\u7684 Zotero\uFF0C\u5E76\u5728 \u8BBE\u7F6E \u2192 \u9AD8\u7EA7 \u91CC\u52FE\u9009\u201C\u5141\u8BB8\u8FD9\u53F0\u7535\u8111\u4E0A\u7684\u5176\u4ED6\u5E94\u7528\u4E0E Zotero \u901A\u4FE1\u201D\uFF08\u8BFB\u53D6\u6587\u732E\u5E93\u4E0D\u9700\u8981\u5BC6\u94A5\uFF09\uFF1B\u4E5F\u53EF\u4EE5\u6539\u7528 Zotero \u5BC6\u94A5\u3002${findPdfNote.zh}`,
+    `Open Zotero on this computer and tick \u201CAllow other applications on this computer to communicate with Zotero\u201D in Settings \u2192 Advanced (reading your library needs no key); a Zotero key also works. ${findPdfNote.en}`
   );
   items.push({
     id: "zotero_read",
@@ -199340,14 +199370,14 @@ function renderHiddenTools(hidden, lang) {
     names2.push(tool2.name);
     byReason.set(tool2.reason, names2);
   }
-  const join38 = (names2) => lang === "zh" ? names2.join("\u3001") : names2.join(", ");
+  const join39 = (names2) => lang === "zh" ? names2.join("\u3001") : names2.join(", ");
   const lines = [
     lang === "zh" ? `\u5F53\u524D\u9690\u85CF\u7684\u5DE5\u5177\uFF08${hidden.length}\uFF09` : `Tools hidden by the current setup (${hidden.length})`
   ];
   const workbenchNames = byReason.get("workbench_profile");
   if (workbenchNames) {
     lines.push(
-      lang === "zh" ? `  \u672A\u8FDB\u5165 workbench \u6863\u6848\uFF1A${join38(workbenchNames)}` : `  Not in the workbench profile: ${join38(workbenchNames)}`
+      lang === "zh" ? `  \u672A\u8FDB\u5165 workbench \u6863\u6848\uFF1A${join39(workbenchNames)}` : `  Not in the workbench profile: ${join39(workbenchNames)}`
     );
     lines.push(
       lang === "zh" ? "  \u5207\u6362\u65B9\u6CD5\uFF1A\u628A LITERATURE_ZOTERO_MCP_TOOL_PROFILE \u8BBE\u4E3A full\uFF08\u8FD9\u662F\u9ED8\u8BA4\u503C\uFF09\uFF0C\u7136\u540E\u91CD\u542F\u8FD9\u4E2A\u5E94\u7528\u3002" : "  To switch: set LITERATURE_ZOTERO_MCP_TOOL_PROFILE to full (the default), then restart this app."
@@ -199356,7 +199386,7 @@ function renderHiddenTools(hidden, lang) {
   const readOnlyNames = byReason.get("read_only");
   if (readOnlyNames) {
     lines.push(
-      lang === "zh" ? `  \u56E0\u53EA\u8BFB\u6A21\u5F0F\u9690\u85CF\uFF1A${join38(readOnlyNames)}` : `  Hidden by read-only mode: ${join38(readOnlyNames)}`
+      lang === "zh" ? `  \u56E0\u53EA\u8BFB\u6A21\u5F0F\u9690\u85CF\uFF1A${join39(readOnlyNames)}` : `  Hidden by read-only mode: ${join39(readOnlyNames)}`
     );
     lines.push(
       lang === "zh" ? "  \u5207\u6362\u65B9\u6CD5\uFF1A\u53D6\u6D88 ZOTEUS_READ_ONLY\uFF08\u6216\u8BBE\u4E3A false\uFF09\uFF0C\u7136\u540E\u91CD\u542F\u8FD9\u4E2A\u5E94\u7528\u3002" : "  To switch: unset ZOTEUS_READ_ONLY (or set it to false), then restart this app."
@@ -199365,7 +199395,7 @@ function renderHiddenTools(hidden, lang) {
   const remoteNames = byReason.get("remote_deployment");
   if (remoteNames) {
     lines.push(
-      lang === "zh" ? `  \u56E0\u8FDC\u7A0B\u90E8\u7F72\u9690\u85CF\uFF1A${join38(remoteNames)}` : `  Hidden because this is a remote deployment: ${join38(remoteNames)}`
+      lang === "zh" ? `  \u56E0\u8FDC\u7A0B\u90E8\u7F72\u9690\u85CF\uFF1A${join39(remoteNames)}` : `  Hidden because this is a remote deployment: ${join39(remoteNames)}`
     );
     lines.push(
       lang === "zh" ? "  \u539F\u56E0\uFF1A\u5B83\u4EEC\u64CD\u4F5C\u7684\u662F\u8FD0\u884C\u5DE5\u5177\u7684\u8FD9\u53F0\u7535\u8111\uFF08\u6253\u5F00\u672C\u673A\u8BBE\u7F6E\u9875\u3001\u4E0B\u8F7D\u68C0\u7D22\u8F85\u52A9\u5DE5\u5177\uFF09\uFF0C\u8FDC\u7A0B\u4F7F\u7528\u65F6\u4E0D\u9002\u7528\u3002" : "  Why: they act on the computer the tools run on (a local setup page, a local helper download), which a remote caller cannot reach."
@@ -200374,10 +200404,14 @@ var CJK_SPACE = `(?<=${CJK})\\s+(?=${CJK}|${CJK_PUNCTUATION})|(?<=${CJK_PUNCTUAT
 var CJK_INLINE_SPACE = new RegExp(CJK_SPACE.replaceAll(String.raw`\s`, String.raw`[^\S\r\n]`), "gu");
 var HYPHENATED_BREAK = String.raw`(?<=\p{Script=Latin})[-‐‑\u00ad][^\S\r\n]*(?:\r\n?|\n)[^\S\r\n]*(?=\p{Script=Latin})`;
 var BREAK_OR_CJK_SPACE = new RegExp(`${HYPHENATED_BREAK}|${CJK_SPACE}`, "gu");
+var TRAILING_SOFT_HYPHEN = new RegExp("(?<=\\p{Script=Latin})[-\u2010\u2011\\u00ad]\\s*$", "u");
 var SINGLE_QUOTES = /[‘’‚‛′‵]/gu;
 var DOUBLE_QUOTES = /[“”„‟″‶]/gu;
 var FORMATTING = /[‐‑‒–—―−]|\s+/gu;
 var GRAPHEMES = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+function dehyphenateLineBreaks(text2) {
+  return text2.replace(new RegExp(HYPHENATED_BREAK, "gu"), "");
+}
 function replacement(value) {
   return /^\s/.test(value) ? " " : "-";
 }
@@ -200389,6 +200423,9 @@ function removeInlineCjkSpaces(text2) {
 }
 function normalizeForMatch(text2) {
   return unifyQuotes(text2).normalize("NFKC").replace(BREAK_OR_CJK_SPACE, "").replace(FORMATTING, replacement).trim();
+}
+function normalizeQuoteNeedle(text2) {
+  return normalizeForMatch(text2).replace(TRAILING_SOFT_HYPHEN, "");
 }
 function normalizeUnicodeWithOffsets(text2) {
   const pieces = [];
@@ -201095,10 +201132,13 @@ var fulltextFetchRecordSchema = external_exports.object({
   title: external_exports.string().trim().min(1).max(2e3),
   year: external_exports.number().int().min(1e3).max(3e3).optional(),
   item_type: external_exports.string().trim().min(1).max(100),
-  candidate_urls: external_exports.array(candidateUrl).max(20).default([])
+  candidate_urls: external_exports.array(candidateUrl).max(20).default([]).describe("Optional explicit OA PDF URLs. An identifier is still required; when supplied, verification may accept weak_title.")
 }).strict().superRefine((record2, ctx) => {
   if (!record2.doi && !record2.pmid && !record2.arxiv_id && !record2.repository_id) {
-    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "requires doi, pmid, arxiv_id, or repository_id" });
+    ctx.addIssue({
+      code: external_exports.ZodIssueCode.custom,
+      message: "requires an identifier (doi, pmid, arxiv_id, or repository_id); candidate_urls alone are not enough"
+    });
   }
 });
 var fulltextFetchRequestSchema = external_exports.object({
@@ -201183,10 +201223,14 @@ var fulltextHandoffRecordSchema = external_exports.object({
     page_count: external_exports.number().int().positive()
   }).strict(),
   verification: external_exports.object({
-    level: external_exports.enum(["strong_identifier", "strong_context"]),
-    doi_match: external_exports.literal(true),
+    level: external_exports.enum(["strong_identifier", "strong_context", "weak_title"]),
+    doi_match: external_exports.boolean(),
     title_match: external_exports.literal(true)
-  }).strict()
+  }).strict().superRefine((verification, ctx) => {
+    if (verification.level !== "weak_title" && verification.doi_match !== true) {
+      ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["doi_match"], message: "strong verification requires doi_match true" });
+    }
+  })
 }).strict().superRefine((record2, ctx) => {
   const expectedId = `sha256:${record2.artifact.sha256}`.toLowerCase();
   if (record2.artifact.artifact_id.toLowerCase() !== expectedId) {
@@ -201477,10 +201521,21 @@ function summarize(items) {
   const count = (status) => items.filter((item) => item.status === status).length;
   return `${count("found")} found, ${count("not_found")} not found, ${count("skipped")} skipped (already has a file or not eligible), ${count("failed")} failed`;
 }
+function normalizeFindPdfItem(item) {
+  if (item.status !== "found") return item;
+  if (typeof item.storage_path === "string" && item.storage_path.length > 0) {
+    return { ...item, path_applied: true };
+  }
+  return {
+    ...item,
+    path_applied: false,
+    path_skipped_reason: item.path_skipped_reason ?? "addon-path-unavailable"
+  };
+}
 var findAvailablePdf = {
   name: "zotero_find_available_pdf",
   title: "Attach available PDFs through Zotero Desktop",
-  description: `Runs Zotero Desktop's own Find Available PDF (Zotero.Attachments.addAvailableFile, the user's findPDFs.resolvers, institutional proxy, and subscriptions) on selected parent item keys through the plugin jobs channel. It never holds a credential and never fetches anything itself. Zotero shows one confirmation dialog before any lookup. If the desktop add-on or Zotero is not running the tool returns status "skipped" instead of failing, so the caller can continue with the legal-OA fulltext_fetch_submit path. Per-item results report found (with the new attachment key), not_found, skipped (item already has a file attachment or is not eligible), or failed. This is the first choice for user-configured sources; legal open-access retrieval is the separate Fulltext MCP.`,
+  description: `Runs Zotero Desktop's own Find Available PDF (Zotero.Attachments.addAvailableFile, the user's findPDFs.resolvers, institutional proxy, and subscriptions) on selected parent item keys through the plugin jobs channel. It never holds a credential and never fetches anything itself. Successful PDFs are stored in Zotero's storage directory (not a user output folder); when the add-on can resolve it, each found item includes storage_path, otherwise path_applied is false with path_skipped_reason. Zotero shows one confirmation dialog before any lookup. If the desktop add-on or Zotero is not running the tool returns status "skipped" instead of failing, so the caller can continue with the legal-OA fulltext_fetch_submit path. Per-item results report found (with the new attachment key), not_found, skipped (item already has a file attachment or is not eligible), or failed. This is the first choice for user-configured sources; legal open-access retrieval is the separate Fulltext MCP.`,
   inputSchema: {
     item_keys: external_exports.array(external_exports.string().regex(/^[A-Z0-9]{8}$/)).min(1).max(50).describe("Exact Zotero parent item keys, as returned by zotero_search_items or an import receipt.")
   },
@@ -201508,7 +201563,7 @@ var findAvailablePdf = {
         `${error2 instanceof Error ? error2.message : String(error2)} The find-pdf job stays pending: answer the Zotero confirmation dialog, then re-run this tool with the same keys to pick up the receipt.`
       );
     }
-    const items = ack.items ?? [];
+    const items = (ack.items ?? []).map(normalizeFindPdfItem);
     if (ack.status === "rejected") {
       return ok(
         { status: "rejected", error: ack.error, job_id: job.job_id, found: 0 },
@@ -201524,7 +201579,7 @@ var findAvailablePdf = {
     }
     return ok(
       { status: "completed", job_id: job.job_id, items, ...countByStatus(items) },
-      `Find Available PDF completed: ${summarize(items)}. Items reported not_found, skipped, or failed can be submitted to the legal-OA Fulltext MCP (fulltext_fetch_submit) next.`
+      `Find Available PDF completed: ${summarize(items)}. Attached PDFs land in Zotero storage (see storage_path when path_applied is true). Items reported not_found, skipped, or failed can be submitted to the legal-OA Fulltext MCP (fulltext_fetch_submit) next.`
     );
   }
 };
@@ -204199,6 +204254,20 @@ function tagsEquivalent(a, b) {
   const right = normalizedTagEntries(b);
   return left.length === right.length && left.every((entry, index) => entry.tag === right[index].tag && entry.type === right[index].type);
 }
+function stableMetricsPayload(payload) {
+  const clone2 = structuredClone(payload);
+  const byYear = isObject5(clone2.by_year) ? clone2.by_year : void 0;
+  if (byYear) {
+    for (const entry of Object.values(byYear)) {
+      if (!isObject5(entry)) continue;
+      delete entry.retrieved_at;
+      delete entry.last_checked_at;
+    }
+  }
+  delete clone2.retrieved_at;
+  delete clone2.last_checked_at;
+  return clone2;
+}
 function extraEquivalent(current, candidate) {
   if (String(current ?? "") === candidate) return true;
   const split = (extra) => {
@@ -204212,7 +204281,7 @@ function extraEquivalent(current, candidate) {
   const parse4 = (line) => {
     try {
       const payload = JSON.parse(line.slice(PREFIX2.length).trim());
-      return isObject5(payload) ? JSON.stringify(deepSort5(payload)) : null;
+      return isObject5(payload) ? JSON.stringify(deepSort5(stableMetricsPayload(payload))) : null;
     } catch {
       return null;
     }
@@ -206096,7 +206165,20 @@ function isProtectedTag(name) {
   const text2 = name.normalize("NFKC").trim();
   return /^AI4S:Priority:[1-3]$/i.test(text2) || /^AI4S:ArticleType:/i.test(text2) || /^JCR:/i.test(text2) || /^CAS:/i.test(text2);
 }
+function isMeshShapedTag(name) {
+  return /^\*?[^/]+(?:\/\*?[^/]+)+$/u.test(name.normalize("NFKC").trim());
+}
+function semicolonSegments(name) {
+  return name.split(/[;；]/u).map((part) => part.trim()).filter(Boolean);
+}
+function hasCjk(value) {
+  return /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/u.test(value);
+}
+function hasLatinLetter(value) {
+  return /[A-Za-z]/u.test(value);
+}
 function punctuationKey(value) {
+  if (isMeshShapedTag(value)) return `mesh:${comparisonKey(value)}`;
   return comparisonKey(conceptLabel(value)).replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
 }
 function singularize(token2) {
@@ -206116,6 +206198,7 @@ function structuralKind(left, right) {
   if (left === right) return null;
   if (comparisonKey(left) === comparisonKey(right)) return "case";
   if (comparisonKey(conceptLabel(left)) === comparisonKey(conceptLabel(right))) return "label";
+  if (isMeshShapedTag(left) || isMeshShapedTag(right)) return null;
   const punctuation = punctuationKey(left);
   if (punctuation && punctuation === punctuationKey(right)) return "punctuation";
   const plural = pluralKey(left);
@@ -206330,10 +206413,18 @@ function findDuplicateClusters2(libraryTags, vocabulary, options = {}) {
     const protectedMembers = members.filter((member) => member.protected);
     const mixed = protectedMembers.length > 0 && protectedMembers.length < members.length;
     const reasons = MATCH_KINDS.filter((kind) => group.kinds.has(kind));
+    const semicolonDump = members.some((member) => semicolonSegments(member.name).length >= 2);
+    const crossScript = members.some((member) => hasCjk(member.name)) && members.some((member) => hasLatinLetter(member.name) && !hasCjk(member.name));
+    const needs_judgment = mixed || dimensions.size > 1 || semicolonDump || crossScript;
     clusters.push({
       reasons,
-      suggested_winner: mixed ? null : suggestWinner(members, entries),
-      needs_judgment: mixed || dimensions.size > 1,
+      suggested_winner: mixed || semicolonDump || crossScript ? null : suggestWinner(members, entries),
+      needs_judgment,
+      ...semicolonDump ? {
+        judgment_hint: "Looks like an unsplit keyword dump; split on ; / \uFF1B before merging."
+      } : crossScript ? {
+        judgment_hint: "Cluster mixes CJK and Latin tags; confirm they are true synonyms before merging."
+      } : {},
       protected: protectedMembers.length === members.length && protectedMembers.length > 0,
       mixed_protected: mixed,
       dimension_conflict: dimensions.size > 1,
@@ -207108,12 +207199,16 @@ function escapeHtml(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function inline(value) {
-  let rendered = escapeHtml(value);
-  rendered = rendered.replace(/`([^`]+)`/g, "<code>$1</code>");
+  const parts = [];
+  const masked = value.replace(/`([^`]+)`/g, (_match, code) => {
+    parts.push(`<code>${escapeHtml(code)}</code>`);
+    return `\0CODE${parts.length - 1}\0`;
+  });
+  let rendered = escapeHtml(masked);
   rendered = rendered.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
   rendered = rendered.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   rendered = rendered.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "<em>$1</em>");
-  return rendered;
+  return rendered.replace(/\u0000CODE(\d+)\u0000/g, (_match, index) => parts[Number(index)]);
 }
 function tableRow(line) {
   return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
@@ -207121,6 +207216,16 @@ function tableRow(line) {
 function isDivider(line) {
   const cells = tableRow(line);
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+}
+function isListItem(line) {
+  return line.match(/^\s*(?:[-*+]|\d+[.)])\s+(.+)$/);
+}
+function isSoftContinuation(line, inList) {
+  if (!inList || !line.trim()) return false;
+  if (isListItem(line)) return false;
+  if (line.startsWith("#") || line.startsWith("```") || line.startsWith("> ")) return false;
+  if (line.includes("|")) return false;
+  return /^\s+\S/.test(line) || /^[^\s#>`|0-9*\-+]/.test(line);
 }
 function renderReportMarkdown(markdown) {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
@@ -207191,8 +207296,13 @@ function renderReportMarkdown(markdown) {
         list = wanted;
         output.push(`<${list}>`);
       }
-      output.push(`<li>${inline((unordered ?? ordered)[1])}</li>`);
+      const chunks2 = [(unordered ?? ordered)[1]];
       index += 1;
+      while (index < lines.length && isSoftContinuation(lines[index] ?? "", true)) {
+        chunks2.push((lines[index] ?? "").trim());
+        index += 1;
+      }
+      output.push(`<li>${inline(chunks2.join(" "))}</li>`);
       continue;
     }
     if (line.startsWith("> ")) {
@@ -207370,6 +207480,9 @@ function zoteroItem(record2, tags) {
     date: record2.date ?? record2.year,
     DOI: found.doi,
     url: record2.url,
+    volume: record2.volume,
+    issue: record2.issue,
+    pages: record2.pages ?? record2.page,
     ...itemType === "preprint" ? { repository: record2.repository ?? journal } : { publicationTitle: journal }
   };
   for (const [key, value] of Object.entries(optional2)) if (value !== void 0 && value !== null && String(value).trim()) item[key] = String(value).trim();
@@ -207700,7 +207813,7 @@ async function syncLiteratureProject(ctx, lib, input) {
     const level = canManage && action.priority_recommendation ? action.priority_recommendation.level : previous ? Number(previous.slice(-1)) : void 0;
     syncedItems[result.evidence_id] = { item_key: result.zotero_key, version: result.zotero_version, ...level ? { managed_priority: level } : {} };
   }
-  const noteHtml2 = String(dataOf9(savedNote).note ?? "");
+  const noteHtml3 = String(dataOf9(savedNote).note ?? "");
   const nextState = {
     schema_version: "1.1",
     project_slug: input.projectSlug,
@@ -207712,7 +207825,7 @@ async function syncLiteratureProject(ctx, lib, input) {
     // report_sha256 tracks the local rendered markdown; report_note_sha256 tracks
     // the re-fetched Zotero note HTML (normalized) so the two are never confused.
     report_sha256: reportHash,
-    report_note_sha256: skipNoteUpdate ? state?.report_note_sha256 ?? noteContentHash(noteHtml2) : noteContentHash(noteHtml2),
+    report_note_sha256: skipNoteUpdate ? state?.report_note_sha256 ?? noteContentHash(noteHtml3) : noteContentHash(noteHtml3),
     evidence_sha256: evidenceHash2,
     synced_evidence_ids: [.../* @__PURE__ */ new Set([...state?.synced_evidence_ids ?? [], ...Object.keys(syncedItems), ...selectedIds])].sort(),
     synced_items: syncedItems,
@@ -207890,13 +208003,13 @@ function versionOf11(item) {
 function regularItem2(data2) {
   return !["attachment", "note", "annotation"].includes(String(data2.itemType ?? ""));
 }
-function project3(item, mode, language) {
+function project3(item, mode, language, versionSource) {
   const data2 = dataOf10(item);
   const itemKey4 = keyOf5(item);
   const version3 = versionOf11(item);
   const title = normalizeEvidenceText(data2.title);
   const abstract = normalizeEvidenceText(data2.abstractNote);
-  const base = { item_key: itemKey4, version: version3, title: title || "(untitled)" };
+  const base = { item_key: itemKey4, version: version3, version_source: versionSource, title: title || "(untitled)" };
   if (!regularItem2(data2)) {
     return { outcome: "skipped", result: { ...base, outcome: "skipped", reason: "unsupported-item-type" } };
   }
@@ -207933,7 +208046,7 @@ function project3(item, mode, language) {
 var aiSummaryContext = {
   name: "zotero_ai_summary_context",
   title: "Prepare AI Summary context",
-  description: "Read one item set or collection for explicitly requested one-sentence AI summaries. Returns only title-and-abstract evidence, stable input hashes, item versions, and existing AI4S-Summary state. Default language is Chinese (zh-CN). In missing mode, current or stale summaries are not regenerated; use refresh only when the user explicitly asks to refresh or overwrite. No writes.",
+  description: "Read one item set or collection for explicitly requested one-sentence AI summaries. Returns only title-and-abstract evidence, stable input hashes, item versions, version_source (cloud when a Web API key is available, else local), and existing AI4S-Summary state. Prefer cloud versions because zotero_apply_ai_summaries writes through the cloud Web API. Default language is Chinese (zh-CN). In missing mode, current or stale summaries are not regenerated; use refresh only when the user explicitly asks to refresh or overwrite. No writes.",
   inputSchema: {
     item_keys: external_exports.array(external_exports.string().regex(/^[A-Z0-9]{8}$/)).min(1).max(50).optional(),
     collection_key: external_exports.string().regex(/^[A-Z0-9]{8}$/).optional(),
@@ -207952,13 +208065,26 @@ var aiSummaryContext = {
     const mode = args.mode ?? "missing";
     const language = normalizeLanguage(args.language ?? "zh-CN");
     const library = args.library_id ? { type: args.library_type ?? "group", id: args.library_id } : ctx.router.defaultLibrary();
+    const preferCloud = ctx.web.hasKey === true;
+    const versionSource = preferCloud ? "cloud" : "local";
+    const readItem = async (key) => preferCloud ? ctx.web.getItem(library, key) : ctx.router.getItem(key, { library });
     const rawItems = [];
     let totalResults = 0;
     let libraryVersion;
     const start = args.start ?? 0;
     if (args.item_keys) {
-      for (const key of args.item_keys) rawItems.push(await ctx.router.getItem(key, { library }));
+      for (const key of args.item_keys) rawItems.push(await readItem(key));
       totalResults = rawItems.length;
+    } else if (preferCloud) {
+      const result = await ctx.web.listItems(library, {
+        collectionKey: args.collection_key,
+        top: true,
+        limit: args.limit ?? 25,
+        start
+      });
+      rawItems.push(...result.data);
+      totalResults = result.totalResults;
+      libraryVersion = result.lastModifiedVersion;
     } else {
       const result = await ctx.router.searchItems({
         library,
@@ -207975,7 +208101,7 @@ var aiSummaryContext = {
     const results = [];
     const counts = { candidate: 0, unchanged: 0, stale: 0, skipped: 0, conflicted: 0 };
     for (const item of rawItems) {
-      const projected = project3(item, mode, language);
+      const projected = project3(item, mode, language, versionSource);
       counts[projected.outcome] += 1;
       if (projected.candidate) candidates.push(projected.candidate);
       if (projected.result) results.push(projected.result);
@@ -207993,6 +208119,7 @@ var aiSummaryContext = {
       libraryVersion,
       start,
       next_start: nextStart,
+      version_source: versionSource,
       rules: {
         basis: "title-abstract",
         one_sentence: true,
@@ -208105,6 +208232,7 @@ async function executeAiSummaries(ctx, library, input) {
     target: { library_type: library.type, library_id: library.id },
     trigger: input.trigger,
     mode: input.mode,
+    version_source: "cloud",
     actions: actions.map(({ final_extra: _extra, ...action }) => action)
   };
   plan.plan_hash = aiSummaryPlanHash(plan);
@@ -208113,6 +208241,32 @@ async function executeAiSummaries(ctx, library, input) {
   const planPath = join21(root, "plans", `${stem}.json`);
   const receiptPath2 = join21(root, "receipts", `${stem}.json`);
   await persistJson2(planPath, plan);
+  if (input.dry_run) {
+    return {
+      dry_run: true,
+      status: "preview",
+      plan_hash: plan.plan_hash,
+      plan_path: planPath,
+      version_source: "cloud",
+      actions: actions.map((action) => ({
+        item_key: action.item_key,
+        decision: action.decision,
+        expected_version: action.expected_version,
+        live_version: action.live_version,
+        text: action.text,
+        final_extra_preview: action.final_extra,
+        reason_codes: action.reason_codes
+      })),
+      summary: {
+        create: actions.filter((action) => action.decision === "create").length,
+        refresh: actions.filter((action) => action.decision === "refresh").length,
+        unchanged: actions.filter((action) => action.decision === "unchanged").length,
+        stale: actions.filter((action) => action.decision === "stale").length,
+        skip: actions.filter((action) => action.decision === "skip").length,
+        conflict: actions.filter((action) => action.decision === "conflict").length
+      }
+    };
+  }
   const results = [];
   for (const action of actions) {
     if (action.decision === "skip" || action.decision === "conflict" || action.decision === "stale" || action.decision === "unchanged") {
@@ -208194,17 +208348,26 @@ async function executeAiSummaries(ctx, library, input) {
     summary
   };
   await persistJson2(receiptPath2, receipt);
-  return { status: receipt.status, plan_hash: plan.plan_hash, plan_path: planPath, receipt_path: receiptPath2, summary };
+  return {
+    dry_run: false,
+    status: receipt.status,
+    plan_hash: plan.plan_hash,
+    plan_path: planPath,
+    receipt_path: receiptPath2,
+    version_source: "cloud",
+    summary
+  };
 }
 
 // src/tools/apply-ai-summaries.ts
 var applyAiSummaries = {
   name: "zotero_apply_ai_summaries",
   title: "Apply one-sentence AI summaries",
-  description: "Persist explicitly requested one-sentence summaries based only on title and abstract. Writes only a versioned AI4S-Summary block in Zotero Extra, preserves Abstract and every other field/tag/collection/Extra block, validates live input hashes and item versions, and saves an internal hashed plan plus receipt. Default language is Chinese. Use refresh only when the user explicitly asks to overwrite existing summaries.",
+  description: "Persist explicitly requested one-sentence summaries based only on title and abstract. Pass dry_run true to preview Extra text and decisions without writing. Writes only a versioned AI4S-Summary block in Zotero Extra, preserves Abstract and every other field/tag/collection/Extra block, validates live cloud input hashes and item versions (version_source=cloud), and saves an internal hashed plan plus receipt. Default language is Chinese. Use refresh only when the user explicitly asks to overwrite existing summaries.",
   inputSchema: {
     trigger: external_exports.literal("explicit-user-request"),
     mode: external_exports.enum(["missing", "refresh"]).optional(),
+    dry_run: external_exports.boolean().optional().describe("When true, preview Extra text and decisions without writing."),
     items: external_exports.array(external_exports.object({
       item_key: external_exports.string().regex(/^[A-Z0-9]{8}$/),
       expected_version: external_exports.number().int().min(0),
@@ -208222,8 +208385,12 @@ var applyAiSummaries = {
     const result = await executeAiSummaries(ctx, library, {
       trigger: args.trigger,
       mode: args.mode ?? "missing",
+      dry_run: args.dry_run === true,
       items: args.items.map((item) => ({ ...item, language: item.language ?? "zh-CN" }))
     });
+    if (result.dry_run) {
+      return ok(result, `AI Summary preview ${result.plan_hash}: review final_extra_preview, then call again without dry_run.`);
+    }
     const summary = result.summary;
     return ok(result, `AI Summary ${result.status}: created=${summary.created ?? 0}, refreshed=${summary.refreshed ?? 0}, unchanged=${summary.unchanged ?? 0}, stale=${summary.stale ?? 0}, skipped=${summary.skipped ?? 0}, conflicts=${summary.conflicted ?? 0}, failed=${summary.failed ?? 0}.`);
   }
@@ -208281,7 +208448,9 @@ var evidenceCardSchema = external_exports.object({
   support_tier: supportTierSchema,
   lang: reviewLanguageSchema,
   created_at: datetime3,
-  created_by: createdBySchema
+  created_by: createdBySchema,
+  updated_at: datetime3.optional(),
+  deleted_at: datetime3.optional()
 }).strict().refine(orderedRange, { path: ["char_end"], message: "char_end must be at least char_start" }).refine((card) => card.page_source !== "exact" || card.attachment_key !== null && card.page !== null && card.page_label !== null, {
   path: ["page_source"],
   message: "Exact locations require an attachment, physical page and label"
@@ -208435,7 +208604,8 @@ async function loadReviewProject(directory) {
   return project4;
 }
 async function initReviewProject(dataDir, input, overwrite = false) {
-  const style = normalizeStyleId(input.citation?.style ?? "vancouver");
+  const defaultStyle = input.language === "zh" ? "china-national-standard-gb-t-7714-2015-numeric" : "vancouver";
+  const style = normalizeStyleId(input.citation?.style ?? defaultStyle);
   if (!style) throw new Error(INVALID_STYLE);
   const project4 = reviewProjectSchema.parse({
     ...input,
@@ -208608,23 +208778,67 @@ async function loadCorpusPages(directory, entry) {
 import { constants as constants2 } from "node:fs";
 import { open as open3, readdir as readdir2, realpath } from "node:fs/promises";
 import { extname as extname2, isAbsolute as isAbsolute3, join as join24, relative } from "node:path";
+var LinkedFileError = class extends Error {
+  code;
+  path;
+  platform;
+  constructor(code, message, details = {}) {
+    super(message);
+    this.name = "LinkedFileError";
+    this.code = code;
+    this.path = details.path;
+    this.platform = details.platform;
+  }
+};
 function pathParts(value) {
   const parts = value.split(/[/\\]/u);
-  if (parts.includes("..") || value.includes("\0")) throw new Error("unsafe_local_path");
+  if (parts.includes("..") || value.includes("\0")) {
+    throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path: value });
+  }
   return parts;
 }
-async function confinedPath(root, parts) {
-  const base = await realpath(root);
-  const target2 = await realpath(join24(base, ...parts));
-  const offset = relative(base, target2);
-  if (isAbsolute3(offset) || offset.split(/[/\\]/u)[0] === "..") throw new Error("unsafe_local_path");
-  return target2;
+function looksLikeWindowsAbsolute(path) {
+  return /^[A-Za-z]:[\\/]/u.test(path) || path.startsWith("\\\\") || path.startsWith("//");
+}
+function foreignAbsolutePath(path, platform = process.platform) {
+  if (platform.startsWith("win")) return void 0;
+  if (!looksLikeWindowsAbsolute(path)) return void 0;
+  return new LinkedFileError(
+    "linked_file_absolute_foreign_path",
+    `linked_file_absolute_foreign_path: rejected ${path} on ${platform}. Convert the link to a stored Zotero copy, or supply a path prefix map / copy the file under linked_attachment_base_dir.`,
+    { path, platform }
+  );
+}
+async function confinedPath(root, parts, original) {
+  try {
+    const base = await realpath(root);
+    const target2 = await realpath(join24(base, ...parts));
+    const offset = relative(base, target2);
+    if (isAbsolute3(offset) || offset.split(/[/\\]/u)[0] === "..") {
+      throw new LinkedFileError(
+        "linked_file_outside_base_dir",
+        `linked_file_outside_base_dir: ${original ?? join24(...parts)} is outside ${root}`,
+        { path: original ?? join24(root, ...parts) }
+      );
+    }
+    return target2;
+  } catch (error2) {
+    if (error2 instanceof LinkedFileError) throw error2;
+    if (hasFileError(error2, "ENOENT")) {
+      throw new LinkedFileError(
+        "linked_file_missing",
+        `linked_file_missing: ${original ?? join24(root, ...parts)}`,
+        { path: original ?? join24(root, ...parts) }
+      );
+    }
+    throw error2;
+  }
 }
 async function readBounded(path) {
   const handle = await open3(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
   try {
     const stat2 = await handle.stat();
-    if (!stat2.isFile()) throw new Error("unsafe_local_path");
+    if (!stat2.isFile()) throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path });
     if (stat2.size > DEFAULT_PRECISE_MAX_BYTES) throw new Error("local_file_too_large");
     const bytes = Buffer.allocUnsafe(stat2.size + 1);
     let length = 0;
@@ -208647,25 +208861,49 @@ async function readLocalPdf(options, key, attachment2) {
     if (path.startsWith("attachments:")) {
       if (!options.linked_attachment_base_dir) return;
       const parts = pathParts(path.slice("attachments:".length));
-      if (!parts.every((part) => part && part !== "." && !part.includes(":"))) throw new Error("unsafe_local_path");
+      if (!parts.every((part) => part && part !== "." && !part.includes(":"))) {
+        throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path });
+      }
       if (extname2(parts.at(-1)).toLowerCase() !== ".pdf") return;
-      return readBounded(await confinedPath(options.linked_attachment_base_dir, parts));
+      try {
+        return await readBounded(await confinedPath(options.linked_attachment_base_dir, parts, path));
+      } catch (error2) {
+        if (error2 instanceof LinkedFileError) throw error2;
+        if (hasFileError(error2, "ENOENT")) {
+          throw new LinkedFileError("linked_file_missing", `linked_file_missing: ${path}`, { path });
+        }
+        throw error2;
+      }
     }
+    const foreign = foreignAbsolutePath(path);
+    if (foreign) throw foreign;
     pathParts(path);
-    if (!isAbsolute3(path)) throw new Error("unsafe_local_path");
+    if (!isAbsolute3(path)) throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path });
     if (extname2(path).toLowerCase() !== ".pdf") return;
-    return readBounded(await realpath(path));
+    try {
+      return await readBounded(await realpath(path));
+    } catch (error2) {
+      if (hasFileError(error2, "ENOENT")) {
+        throw new LinkedFileError("linked_file_missing", `linked_file_missing: ${path}`, { path });
+      }
+      throw error2;
+    }
   }
   const storage = ["storage", key];
   const root = options.zotero_data_dir;
   const filename = attachment2.filename;
   if (typeof filename === "string" && filename) {
-    if (pathParts(filename).length !== 1 || filename.includes(":")) throw new Error("unsafe_local_path");
+    if (pathParts(filename).length !== 1 || filename.includes(":")) {
+      throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path: filename });
+    }
     if (extname2(filename).toLowerCase() === ".pdf") {
       try {
         return await readBounded(await confinedPath(root, [...storage, filename]));
       } catch (error2) {
-        if (!hasFileError(error2, "ENOENT")) throw error2;
+        if (error2 instanceof LinkedFileError && error2.code === "linked_file_missing") {
+        } else if (!hasFileError(error2, "ENOENT")) {
+          throw error2;
+        }
       }
     }
   }
@@ -208702,7 +208940,7 @@ function* pageOffsets(pages) {
 }
 function locateQuote(pages, quote, options = {}) {
   if (!options.allowShortText && !hasPageText(pages)) return { found: false, reason: "no_text", candidates: [] };
-  const needle = normalizeForMatch(quote);
+  const needle = normalizeQuoteNeedle(quote);
   if (!needle) return { found: false, reason: "not_found", candidates: [] };
   let first;
   for (const { page, offset } of pageOffsets(pages)) {
@@ -208712,7 +208950,7 @@ function locateQuote(pages, quote, options = {}) {
       const start = normalized.starts[i];
       const end = normalized.ends[i + needle.length - 1];
       const raw = page.text.slice(start, end);
-      if (normalizeForMatch(raw) !== needle) continue;
+      if (normalizeQuoteNeedle(raw) !== needle) continue;
       if (first) return { ...first, ambiguous_location: true };
       first = {
         found: true,
@@ -208936,9 +209174,9 @@ async function scopeItems(router, project4, maxItems) {
   return { items, missing };
 }
 function detectReviewLanguage(text2, fallback) {
-  const hasCjk = new RegExp(`[${CJK_CHARACTERS}]`, "u").test(text2);
+  const hasCjk2 = new RegExp(`[${CJK_CHARACTERS}]`, "u").test(text2);
   const hasLatin = new RegExp("\\p{Script=Latin}{3}", "u").test(text2);
-  return hasCjk ? hasLatin ? "mixed" : "zh" : hasLatin ? "en" : fallback;
+  return hasCjk2 ? hasLatin ? "mixed" : "zh" : hasLatin ? "en" : fallback;
 }
 function normalizeDoi5(value) {
   const doi = field(value)?.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\/|^doi:\s*/i, "").replace(/[\s.]+$/u, "").toLowerCase();
@@ -208963,7 +209201,10 @@ async function tryPdf(directory, entry, key, read, readFailure) {
   try {
     bytes = await read();
   } catch (error2) {
-    if (error2?.message === "unsafe_local_path" || hasFileError(error2, "ELOOP")) {
+    const linked = error2;
+    if (linked?.code === "linked_file_absolute_foreign_path" || linked?.code === "linked_file_outside_base_dir" || linked?.code === "linked_file_missing") {
+      entry.notes.push(linked.code, linked.message ?? linked.code);
+    } else if (linked?.message === "unsafe_local_path" || linked?.code === "unsafe_local_path" || hasFileError(error2, "ELOOP")) {
       entry.notes.push("unsafe_local_path");
     } else if (error2?.message === "local_file_too_large") {
       entry.notes.push("pdf_too_large");
@@ -209025,8 +209266,12 @@ async function acquireText(directory, ctx, library, entry, pdf, local) {
     try {
       localText = field(await readLocalTextCache(local, pdf.key));
     } catch (error2) {
-      if (error2?.message === "unsafe_local_path") entry.notes.push("unsafe_local_path");
-      else if (!hasFileError(error2, "ENOENT")) entry.notes.push("local_ft_cache_read_failed");
+      const linked = error2;
+      if (linked?.code === "linked_file_absolute_foreign_path" || linked?.code === "linked_file_outside_base_dir" || linked?.code === "linked_file_missing") {
+        entry.notes.push(linked.code, linked.message ?? linked.code);
+      } else if (linked?.message === "unsafe_local_path" || linked?.code === "unsafe_local_path") {
+        entry.notes.push("unsafe_local_path");
+      } else if (!hasFileError(error2, "ENOENT")) entry.notes.push("local_ft_cache_read_failed");
     }
     if (localText) {
       entry.text_source = "local_ft_cache";
@@ -209175,6 +209420,15 @@ var review_corpus_build_default = reviewCorpusBuild;
 import { join as join27 } from "node:path";
 
 // src/features/review/passages.ts
+function expandToSentenceBoundary(paragraph2, start, end) {
+  let from = start;
+  let to = end;
+  while (from > 0 && !/[.!?。！？\n]/.test(paragraph2[from - 1])) from--;
+  while (from < to && /\s/.test(paragraph2[from])) from++;
+  while (to < paragraph2.length && !/[.!?。！？]/.test(paragraph2[to - 1])) to++;
+  if (to < paragraph2.length && /[.!?。！？]/.test(paragraph2[to])) to++;
+  return { start: from, end: to, text: paragraph2.slice(from, to) };
+}
 function reviewPageLocation(entry, location, totalChars) {
   const paragraph2 = location.paragraph;
   if (entry.text_status === "abstract_only") {
@@ -209209,16 +209463,17 @@ async function searchReviewPassages(directory, query, limit = 8, itemKeys) {
       for (const p of paragraphs) {
         const paragraph2 = page.text.slice(p.char_start, p.char_end);
         for (const chunk3 of chunkWithOffsets(paragraph2)) {
-          const char_start = offset + p.char_start + chunk3.start;
-          index.addDoc(String(passages.length), normalizeForMatch(chunk3.text));
+          const expanded = expandToSentenceBoundary(paragraph2, chunk3.start, chunk3.end);
+          const char_start = offset + p.char_start + expanded.start;
+          index.addDoc(String(passages.length), normalizeForMatch(expanded.text));
           passages.push({
             item_key: entry.item_key,
             attachment_key: entry.text_status === "full_text" ? entry.attachment_key : null,
             support_tier: entry.text_status === "full_text" ? "full_text" : "abstract",
             ...reviewPageLocation(entry, { page: page.page, page_label: page.page_label, char_start, paragraph: p.index }, page.text.length),
             char_start,
-            char_end: offset + p.char_start + chunk3.end,
-            snippet: chunk3.text
+            char_end: offset + p.char_start + expanded.end,
+            snippet: expanded.text
           });
         }
       }
@@ -209249,6 +209504,9 @@ var CJK_GLYPH = new RegExp(`[${CJK_CHARACTERS}]`, "gu");
 function evidenceIdentity(itemKey4, quoteHash, claim) {
   return JSON.stringify([itemKey4, quoteHash, claim.trim()]);
 }
+function isActiveEvidenceCard(card) {
+  return !card.deleted_at;
+}
 async function readEvidence(directory) {
   const raw = await readReviewFile(join27(directory, "evidence.jsonl")) ?? "";
   const cards = [];
@@ -209275,6 +209533,39 @@ async function readEvidence(directory) {
   }
   return { raw, cards, highWater, corrupt_lines };
 }
+async function persistEvidenceCards(directory, store, cards) {
+  const byId = new Map(cards.map((card) => [card.card_id, card]));
+  const written = /* @__PURE__ */ new Set();
+  const lines = [];
+  const corrupt = new Set(store.corrupt_lines);
+  for (const [index, line] of store.raw.split("\n").entries()) {
+    if (!line.trim()) continue;
+    if (corrupt.has(index + 1)) {
+      lines.push(line);
+      continue;
+    }
+    let cardId;
+    try {
+      const parsed = JSON.parse(line);
+      if (typeof parsed.card_id === "string") cardId = parsed.card_id;
+    } catch (error2) {
+      if (!(error2 instanceof SyntaxError)) throw error2;
+    }
+    if (cardId && byId.has(cardId)) {
+      if (!written.has(cardId)) {
+        lines.push(JSON.stringify(byId.get(cardId)));
+        written.add(cardId);
+      }
+      continue;
+    }
+    lines.push(line);
+  }
+  for (const card of cards) {
+    if (!written.has(card.card_id)) lines.push(JSON.stringify(card));
+  }
+  await writeReviewFile(join27(directory, "evidence.jsonl"), `${lines.join("\n")}
+`);
+}
 function evidenceSourceProblem(entry, verifiedSource, draftAttachment) {
   if (entry.text_status === "no_text") return "item_has_no_text";
   const attachment2 = entry.text_status === "abstract_only" ? null : entry.attachment_key;
@@ -209294,7 +209585,7 @@ async function addReviewEvidence(directory, drafts, verifiedSources) {
     const corpus = await loadReviewCorpus(directory, project4);
     const entries = new Map(corpus.entries.map((entry) => [entry.item_key, entry]));
     const store = await readEvidence(directory);
-    const known = new Map(store.cards.map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card]));
+    const known = new Map(store.cards.filter(isActiveEvidenceCard).map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card]));
     const newCards = [];
     const pagesByItem = /* @__PURE__ */ new Map();
     const results = [];
@@ -209403,6 +209694,95 @@ async function addReviewEvidence(directory, drafts, verifiedSources) {
 function corruptionReport(lines) {
   return { corrupt_lines: lines.slice(0, 50), corrupt_line_count: lines.length };
 }
+var evidenceUpdateSchema = external_exports.object({
+  card_id: external_exports.string().regex(/^EC-[A-Z0-9]+-\d{4}$/),
+  claim: external_exports.string().max(4e3).regex(/\S/).optional(),
+  claim_type: claimTypeSchema.optional(),
+  section: external_exports.string().max(300).optional()
+}).strict().refine((patch) => patch.claim !== void 0 || patch.claim_type !== void 0 || patch.section !== void 0, {
+  message: "Provide at least one of claim, claim_type, or section"
+});
+async function updateReviewEvidence(directory, patches) {
+  return withReviewWrite(directory, async () => {
+    await loadReviewProject(directory);
+    const store = await readEvidence(directory);
+    const cards = store.cards.map((card) => ({ ...card }));
+    const byId = new Map(cards.map((card) => [card.card_id, card]));
+    const activeIdentity = new Map(cards.filter(isActiveEvidenceCard).map((card) => [evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim), card.card_id]));
+    const now3 = (/* @__PURE__ */ new Date()).toISOString();
+    const results = [];
+    for (const patch of patches) {
+      const card = byId.get(patch.card_id);
+      if (!card) {
+        results.push({ card_id: patch.card_id, status: "rejected", reason: "unknown_card" });
+        continue;
+      }
+      if (!isActiveEvidenceCard(card)) {
+        results.push({ card_id: patch.card_id, status: "rejected", reason: "card_deleted" });
+        continue;
+      }
+      const nextClaim = patch.claim?.trim() ?? card.claim;
+      const nextType = patch.claim_type ?? card.claim_type;
+      const nextSection = patch.section !== void 0 ? patch.section : card.section;
+      if (nextClaim === card.claim && nextType === card.claim_type && nextSection === card.section) {
+        results.push({ card_id: patch.card_id, status: "unchanged", card });
+        continue;
+      }
+      const nextIdentity = evidenceIdentity(card.item_key, card.quote_norm_sha256, nextClaim);
+      const clash = activeIdentity.get(nextIdentity);
+      if (clash && clash !== card.card_id) {
+        results.push({ card_id: patch.card_id, status: "rejected", reason: "duplicate_claim", conflict_card_id: clash });
+        continue;
+      }
+      activeIdentity.delete(evidenceIdentity(card.item_key, card.quote_norm_sha256, card.claim));
+      card.claim = nextClaim;
+      card.claim_type = nextType;
+      card.section = nextSection;
+      card.updated_at = now3;
+      activeIdentity.set(nextIdentity, card.card_id);
+      results.push({
+        card_id: patch.card_id,
+        status: "updated",
+        card,
+        // Quote and quote hash stay frozen; callers cannot rewrite them through update (#44).
+        quote_unchanged: true,
+        quote_norm_sha256: card.quote_norm_sha256
+      });
+    }
+    if (results.some((row) => row.status === "updated")) {
+      await persistEvidenceCards(directory, store, cards);
+    }
+    return { results, ...corruptionReport(store.corrupt_lines) };
+  });
+}
+async function removeReviewEvidence(directory, cardIds) {
+  return withReviewWrite(directory, async () => {
+    await loadReviewProject(directory);
+    const store = await readEvidence(directory);
+    const cards = store.cards.map((card) => ({ ...card }));
+    const byId = new Map(cards.map((card) => [card.card_id, card]));
+    const now3 = (/* @__PURE__ */ new Date()).toISOString();
+    const results = [];
+    for (const card_id of cardIds) {
+      const card = byId.get(card_id);
+      if (!card) {
+        results.push({ card_id, status: "rejected", reason: "unknown_card" });
+        continue;
+      }
+      if (!isActiveEvidenceCard(card)) {
+        results.push({ card_id, status: "already_deleted", deleted_at: card.deleted_at });
+        continue;
+      }
+      card.deleted_at = now3;
+      card.updated_at = now3;
+      results.push({ card_id, status: "deleted", deleted_at: now3, tombstone: true });
+    }
+    if (results.some((row) => row.status === "deleted")) {
+      await persistEvidenceCards(directory, store, cards);
+    }
+    return { results, ...corruptionReport(store.corrupt_lines) };
+  });
+}
 var COLUMNS = ["card_id", "item_key", "claim_type", "support_tier", "page", "page_label", "page_source", "paragraph", "claim", "quote"];
 function evidenceTable(cards, format) {
   const rows = [COLUMNS, ...cards.map((card) => COLUMNS.map((column) => String(card[column] ?? "")))];
@@ -209416,13 +209796,15 @@ async function listReviewEvidence(directory, filters = {}) {
   const store = await readEvidence(directory);
   const keys = filters.item_keys ? new Set(filters.item_keys) : void 0;
   const query = filters.query?.normalize("NFKC").trim().toLowerCase();
-  const matched = store.cards.filter((card) => (!keys || keys.has(card.item_key)) && (!filters.claim_type || card.claim_type === filters.claim_type) && (!filters.support_tier || card.support_tier === filters.support_tier) && (!query || card.claim.normalize("NFKC").toLowerCase().includes(query)));
+  const matched = store.cards.filter((card) => (filters.include_deleted || isActiveEvidenceCard(card)) && (!keys || keys.has(card.item_key)) && (!filters.claim_type || card.claim_type === filters.claim_type) && (!filters.support_tier || card.support_tier === filters.support_tier) && (!query || card.claim.normalize("NFKC").toLowerCase().includes(query)));
   const offset = filters.offset ?? 0;
   const cards = matched.slice(offset, offset + (filters.limit ?? 50));
+  const deleted_count = store.cards.filter((card) => !isActiveEvidenceCard(card)).length;
   return {
     cards,
     total: matched.length,
     offset,
+    deleted_count,
     ...corruptionReport(store.corrupt_lines),
     ...filters.format && filters.format !== "json" ? { format: filters.format, table: evidenceTable(cards, filters.format) } : {}
   };
@@ -209600,14 +209982,17 @@ async function syncReviewNotes(directory, ctx, options) {
     evidence_sha256: textHash(store.raw)
   };
   const plans = join28(directory, "zotero-notes");
+  if (options.confirm_plan_hash && options.dry_run !== false) {
+    throw new Error("confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply");
+  }
   if (options.dry_run !== false) {
-    const plan2 = await previewNotes(ctx, base, store.cards);
+    const plan2 = await previewNotes(ctx, base, store.cards.filter(isActiveEvidenceCard));
     const plan_hash2 = planHash(plan2);
     const plan_path2 = join28(plans, `${plan_hash2.slice(7)}.plan.json`);
     await writeReviewFile(plan_path2, JSON.stringify({ plan_hash: plan_hash2, ...plan2 }, null, 2) + "\n");
     const summary = { create: 0, update: 0, unchanged: 0, conflict: 0 };
     for (const action of plan2.actions) summary[action.decision]++;
-    return { dry_run: true, status: summary.conflict ? "partial" : "ready", plan_hash: plan_hash2, plan_path: plan_path2, summary, actions: plan2.actions };
+    return { dry_run: true, status: summary.conflict ? "partial" : "preview", plan_hash: plan_hash2, plan_path: plan_path2, summary, actions: plan2.actions };
   }
   const plan_hash = reviewNotesHashSchema.parse(options.confirm_plan_hash);
   if (!ctx.web.canWrite) throw new Error("Saving review notes requires a Zotero write connection. Call setup_status.");
@@ -210729,6 +211114,8 @@ var planSchema2 = external_exports.object({
   reading_id: external_exports.string(),
   revision: revisionSchema,
   snapshot_sha256: hashSchema,
+  units_sha256: hashSchema,
+  note_html_sha256: hashSchema,
   target: external_exports.object({ library: reviewLibrarySchema, write_channel: channelSchema }).strict(),
   item_key: attachmentKeySchema,
   takeover: external_exports.boolean(),
@@ -210743,6 +211130,9 @@ var planSchema2 = external_exports.object({
 }).strict();
 function noteHash(html) {
   return textHash(normalizeNote(html, true));
+}
+function unitsHash(units) {
+  return textHash(JSON.stringify(units));
 }
 function planHash2(plan) {
   return `sha256:${textHash(JSON.stringify(planSchema2.parse(plan)))}`;
@@ -210765,10 +211155,14 @@ function writeTarget(ctx, library) {
 async function syncReadingNote(directory, ctx, options) {
   if (ctx.config.readOnly) throw new Error("Close-reading note sync is unavailable in read-only mode.");
   if (options.dry_run === false && !options.confirm_plan_hash) throw new Error("Apply requires confirm_plan_hash from a dry run.");
+  if (options.confirm_plan_hash && options.dry_run !== false) {
+    throw new Error("confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply");
+  }
   return withReviewWrite(directory, async () => {
     const reading = await requireReading(directory);
     const target2 = writeTarget(ctx, reading.library);
     const { library, write_channel } = target2;
+    const currentNoteHtml = renderReadingNote(reading);
     const base = {
       schema_version: "1.0",
       plan_type: planType,
@@ -210776,6 +211170,8 @@ async function syncReadingNote(directory, ctx, options) {
       reading_id: reading.reading_id,
       revision: reading.revision,
       snapshot_sha256: textHash(JSON.stringify(reading.annotations_snapshot)),
+      units_sha256: unitsHash(reading.units),
+      note_html_sha256: noteHash(currentNoteHtml),
       item_key: reading.item_key
     };
     const list = () => findManagedNote2(
@@ -210795,7 +211191,7 @@ async function syncReadingNote(directory, ctx, options) {
       let action2;
       try {
         const note = await list();
-        const note_html = renderReadingNote(reading);
+        const note_html = currentNoteHtml;
         if (!note) {
           if (baseline) throw new NoteConflict2("The managed note no longer has its marker or is missing.");
           const occupiedKey = await ctx.web.getItem(library, stableKey).catch((error2) => {
@@ -210827,7 +211223,7 @@ async function syncReadingNote(directory, ctx, options) {
       const plan_hash2 = planHash2(plan2);
       const plan_path = planPath(plan_hash2);
       await writeReviewFile(plan_path, JSON.stringify({ plan_hash: plan_hash2, ...plan2 }, null, 2) + "\n");
-      return { dry_run: true, status: action2.decision === "conflict" ? "conflict" : "ready", plan_hash: plan_hash2, plan_path, ...plan2 };
+      return { dry_run: true, status: action2.decision === "conflict" ? "conflict" : "preview", plan_hash: plan_hash2, plan_path, ...plan2 };
     }
     const plan_hash = reviewNotesHashSchema.parse(options.confirm_plan_hash);
     const raw = await readReviewFile(planPath(plan_hash));
@@ -210840,6 +211236,12 @@ async function syncReadingNote(directory, ctx, options) {
     }
     if (plan.item_key !== base.item_key || plan.reading_id !== base.reading_id || plan.revision !== base.revision || plan.snapshot_sha256 !== base.snapshot_sha256) {
       throw new Error("Close reading or annotation snapshot changed after preview. Preview again.");
+    }
+    if (plan.units_sha256 !== base.units_sha256 || plan.note_html_sha256 !== base.note_html_sha256) {
+      throw Object.assign(
+        new Error("plan_stale: close reading units or note HTML changed after preview. Run dry_run again."),
+        { code: "plan_stale" }
+      );
     }
     const { action } = plan;
     const receipt_path = join31(plans, `${plan_hash.slice(7)}.${randomUUID8()}.receipt.json`);
@@ -211036,7 +211438,8 @@ async function listCloseReadingPassages(dataDir, directory, filters) {
         revision: reading.revision,
         kind,
         sections,
-        quote: candidate.quote,
+        // Return de-hyphenated text so pasted quotes are not truncated at PDF end-of-line hyphens (#12).
+        quote: dehyphenateLineBreaks(candidate.quote),
         quote_status,
         ...candidate.source,
         annotation_key,
@@ -211105,7 +211508,7 @@ var reviewEvidenceAdd = {
 var reviewEvidenceList = {
   name: "review_evidence_list",
   title: "List or export local review evidence",
-  description: "Read evidence cards by item, claim type, support tier, or claim text. Return JSON cards and optionally a Markdown or CSV table.",
+  description: "Read evidence cards by item, claim type, support tier, or claim text. Soft-deleted cards are hidden unless include_deleted is true. Return JSON cards and optionally a Markdown or CSV table.",
   inputSchema: {
     ...reviewProjectArgs,
     item_keys: reviewItemKeys.optional(),
@@ -211114,12 +211517,48 @@ var reviewEvidenceList = {
     query: external_exports.string().trim().min(1).max(2e3).optional().describe("Case-insensitive substring in the claim."),
     format: external_exports.enum(["json", "markdown", "csv"]).optional(),
     limit: external_exports.number().int().min(1).max(100).optional().describe("Number of cards to return. Default 50."),
-    offset: external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional()
+    offset: external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    include_deleted: external_exports.boolean().optional().describe("When true, include soft-deleted tombstones in the listing.")
   },
   annotations: { readOnlyHint: true, openWorldHint: false },
   handler: async (args, ctx) => {
     const result = await listReviewEvidence(projectDirectory(args, ctx), args);
     return ok(result, `Returned ${result.cards.length} of ${result.total} matching evidence card(s).`);
+  }
+};
+var reviewEvidenceUpdate = {
+  name: "review_evidence_update",
+  title: "Update local review evidence claims",
+  description: "Fix claim text, claim_type, or section on existing evidence cards. Quote text and quote hashes stay frozen. Soft-deleted cards cannot be updated.",
+  inputSchema: {
+    ...reviewProjectArgs,
+    cards: external_exports.union([evidenceUpdateSchema, external_exports.array(evidenceUpdateSchema).min(1).max(30)])
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async (args, ctx) => {
+    const patches = Array.isArray(args.cards) ? args.cards : [args.cards];
+    const result = await updateReviewEvidence(projectDirectory(args, ctx), patches);
+    const updated = result.results.filter((row) => row.status === "updated").length;
+    return ok(result, `Updated ${updated} of ${result.results.length} evidence card(s).`);
+  }
+};
+var reviewEvidenceRemove = {
+  name: "review_evidence_remove",
+  title: "Soft-delete local review evidence",
+  description: "Soft-delete evidence cards. Cards disappear from list/export by default but remain as tombstones with deleted_at for audit. Quote hashes are preserved.",
+  inputSchema: {
+    ...reviewProjectArgs,
+    card_ids: external_exports.union([
+      external_exports.string().regex(/^EC-[A-Z0-9]+-\d{4}$/),
+      external_exports.array(external_exports.string().regex(/^EC-[A-Z0-9]+-\d{4}$/)).min(1).max(30)
+    ])
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async (args, ctx) => {
+    const cardIds = Array.isArray(args.card_ids) ? args.card_ids : [args.card_ids];
+    const result = await removeReviewEvidence(projectDirectory(args, ctx), cardIds);
+    const deleted = result.results.filter((row) => row.status === "deleted").length;
+    return ok(result, `Soft-deleted ${deleted} of ${result.results.length} evidence card(s).`);
   }
 };
 
@@ -211145,7 +211584,7 @@ async function loadDraftSources(directory) {
     items,
     byPmid,
     byDoi,
-    cards: new Map(evidence.cards.map((card) => [card.card_id, card]))
+    cards: new Map(evidence.cards.filter(isActiveEvidenceCard).map((card) => [card.card_id, card]))
   };
 }
 function resolveDraftReference(reference3, sources) {
@@ -211188,6 +211627,7 @@ function reference2(text2) {
   const key = match?.[1] ?? text2.trim().replace(/^@/u, "");
   const locator = match?.[2]?.trim().match(LOCATOR)?.[1]?.replace(/\s*[-‐‑–—−]\s*/gu, "\u2013");
   if (!match || match[2] !== void 0 && !locator) return { kind: "invalid", key };
+  if (/^no[-_]?citation$/iu.test(key)) return { kind: "no_citation", key: "no-citation" };
   if (/^EC-[A-Z0-9]+-\d{4}$/u.test(key) && !key.endsWith("-0000")) return { kind: "card", key, locator };
   const pmid = key.match(/^pmid:(\d{5,9})$/iu)?.[1];
   if (pmid) return { kind: "pmid", key: pmid, ...locator ? { locator } : {} };
@@ -211368,8 +211808,14 @@ var SEVERITIES = {
   abstract_only_support: "warning",
   single_source: "info",
   semantic_unsupported: "error",
-  semantic_partial: "warning"
+  semantic_partial: "warning",
+  /** Card quote ends mid-span; tool/context issue rather than author overclaim (#24). */
+  quote_span_too_short: "info",
+  /** Semantic partial where the claim goes beyond the evidence (#24). */
+  claim_exceeds_evidence: "warning"
 };
+var META_SECTION = /局限|证据空白|检索|方法|limitations?|methods?|search\s+strategy|evidence\s+gap/iu;
+var SENTENCE_END = /[.!?。！？…]["'”’)»）\]]*\s*$/u;
 var WRITING_SEVERITIES = {
   ...SEVERITIES,
   uncited_claim: "warning",
@@ -211432,12 +211878,12 @@ function matchesPage(locator, card) {
     return label === first || label === last;
   });
 }
-async function savedVerdicts(path, draftHash) {
+async function loadSemanticReport(path) {
   const raw = await readReviewFile(path);
-  if (!raw) return /* @__PURE__ */ new Map();
+  if (!raw) return { skeleton: [] };
   const saved = JSON.parse(raw);
-  if (saved?.draft_sha256 !== draftHash || !Array.isArray(saved.semantic_skeleton)) return /* @__PURE__ */ new Map();
-  const verdicts = /* @__PURE__ */ new Map();
+  if (!Array.isArray(saved?.semantic_skeleton)) return { draft_sha256: saved?.draft_sha256, skeleton: [] };
+  const skeleton = [];
   for (const entry of saved.semantic_skeleton) {
     const parsed = semanticVerdictSchema.safeParse({
       id: entry?.id,
@@ -211446,23 +211892,28 @@ async function savedVerdicts(path, draftHash) {
       verdict: entry?.verdict,
       rationale: entry?.rationale
     });
-    if (parsed.success) verdicts.set(parsed.data.id, parsed.data);
+    if (parsed.success) skeleton.push(parsed.data);
   }
-  return verdicts;
+  return { draft_sha256: saved?.draft_sha256, skeleton };
 }
 async function auditDraft(directory, draft, path, apply, writing_mode) {
   const sources = await loadDraftSources(directory);
   const draft_sha256 = textHash(draft);
-  const previous = await savedVerdicts(path, draft_sha256).catch((error2) => {
-    if (error2 instanceof SyntaxError) return /* @__PURE__ */ new Map();
+  const priorReport = await loadSemanticReport(path).catch((error2) => {
+    if (error2 instanceof SyntaxError) {
+      return { draft_sha256: void 0, skeleton: [] };
+    }
     throw error2;
   });
+  const previous = priorReport.draft_sha256 === draft_sha256 ? new Map(priorReport.skeleton.map((entry) => [entry.id, entry])) : /* @__PURE__ */ new Map();
+  const priorById = new Map(priorReport.skeleton.map((entry) => [entry.id, entry]));
   const pending = /* @__PURE__ */ new Map();
   for (const verdict of apply ?? []) {
     if (pending.has(verdict.id)) throw new Error(`Duplicate semantic verdict ID ${verdict.id}.`);
     pending.set(verdict.id, verdict);
   }
   const semantic = { supported: 0, partial: 0, unsupported: 0, pending: 0 };
+  let semantic_invalidated = 0;
   const issues = [];
   const sentences = [];
   const semantic_skeleton = [];
@@ -211478,19 +211929,23 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     }
     return pages;
   };
-  const segmentation = { ignoreComments: Boolean(writing_mode), joinWrappedLines: true };
+  const segmentation = { ignoreComments: true, joinWrappedLines: true };
   let marker_count = 0;
+  let singleSourceCount = 0;
+  let metaSection = false;
+  let priorSentenceCited = false;
+  let priorParagraphStart;
   for (const sentence of segmentDraft(draft, segmentation)) {
     const firstIssue = issues.length;
     const itemKeys = /* @__PURE__ */ new Set();
     const cardIds = /* @__PURE__ */ new Set();
     const quotes = /* @__PURE__ */ new Set();
     const tiers = /* @__PURE__ */ new Set();
-    const add = (code, message, marker, card_id, item_key) => {
+    const add = (code, message, marker, card_id, item_key, severity) => {
       const { line, column } = marker ?? sentence;
       issues.push({
         code,
-        severity: severities[code],
+        severity: severity ?? severities[code],
         line,
         column,
         sentence: sentence.text,
@@ -211500,10 +211955,22 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
         message
       });
     };
-    marker_count += sentence.markers.length;
+    if (priorParagraphStart !== void 0 && sentence.paragraph_start !== priorParagraphStart) {
+      priorSentenceCited = false;
+    }
+    priorParagraphStart = sentence.paragraph_start;
+    const headingText = /^(?: {0,3}#{1,6}[ \t]*)(.+?)\s*$/u.exec(sentence.text)?.[1];
+    if (headingText && !sentence.prose.trim()) {
+      metaSection = META_SECTION.test(headingText);
+      priorSentenceCited = false;
+    }
+    const deliberateUncited = sentence.markers.some((marker) => marker.references.some((reference3) => reference3.kind === "no_citation"));
+    const countableMarkers = sentence.markers.filter((marker) => !marker.references.every((reference3) => reference3.kind === "no_citation"));
+    marker_count += countableMarkers.length;
     const itemOnlyFulltext = /* @__PURE__ */ new Map();
-    for (const marker of sentence.markers) {
+    for (const marker of countableMarkers) {
       for (const reference3 of marker.references) {
+        if (reference3.kind === "no_citation") continue;
         const result = resolveDraftReference(reference3, sources);
         if ("code" in result) {
           const { card: card2 } = result;
@@ -211549,6 +212016,22 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
         } else if (!stale) {
           quotes.add(card.quote);
           tiers.add(card.support_tier);
+          if (!SENTENCE_END.test(card.quote.trim())) {
+            const pages = await pagesFor(item);
+            const page = pages?.find((entry) => entry.page === card.page);
+            const range = page?.paragraphs.find((entry) => entry.index === card.paragraph);
+            if (page && range) {
+              const context = page.text.slice(range.char_start, range.char_end).trim();
+              if (context && context !== card.quote) quotes.add(context);
+              add(
+                "quote_span_too_short",
+                `Evidence card ${card.card_id} quote ends mid-span; paragraph context was added for semantic review.`,
+                marker,
+                card.card_id,
+                card.item_key
+              );
+            }
+          }
         }
       }
     }
@@ -211568,8 +212051,17 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     }
     const measures = quantities(sentence.prose);
     const claim_like = measures.size > 0 || CLAIM_WORDS.test(sentence.prose.toLowerCase());
-    if (claim_like && (writing_mode ? !tiers.size : !sentence.markers.length)) {
-      add("uncited_claim", writing_mode ? "This claim-like sentence needs a verified evidence card." : "This claim-like sentence has no citation marker.");
+    const lacksCitation = writing_mode ? !tiers.size : !countableMarkers.length;
+    if (claim_like && lacksCitation && !deliberateUncited) {
+      const downgrade = metaSection || priorSentenceCited;
+      add(
+        "uncited_claim",
+        writing_mode ? "This claim-like sentence needs a verified evidence card." : downgrade ? metaSection ? "Claim-like sentence in a meta/limitations/methods section has no citation marker." : "Claim-like continuation after a cited sentence has no citation marker." : "This claim-like sentence has no citation marker.",
+        void 0,
+        void 0,
+        void 0,
+        downgrade ? "info" : void 0
+      );
     } else if (measures.size && itemKeys.size) {
       const cited = new Set([...quotes].flatMap((quote) => [...quantities(quote).keys()]));
       const missing = [...measures].filter(([key]) => !cited.has(key)).map(([, display]) => display);
@@ -211584,13 +212076,13 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     if (writing_mode) {
       const paragraph2 = paragraphs.get(sentence.paragraph_start) ?? { hasCard: false };
       if (/[\p{L}\p{N}]/u.test(sentence.prose)) paragraph2.first ??= sentence;
-      paragraph2.hasCard ||= tiers.size > 0;
+      paragraph2.hasCard ||= tiers.size > 0 || deliberateUncited;
       paragraphs.set(sentence.paragraph_start, paragraph2);
     }
     if (itemKeys.size === 1 && sentence.prose) {
-      add("single_source", "All resolved citations for this sentence come from one item.", void 0, void 0, [...itemKeys][0]);
+      singleSourceCount++;
     }
-    if (writing_mode ? tiers.size > 0 : sentence.markers.length > 0 || claim_like) {
+    if (writing_mode ? tiers.size > 0 : countableMarkers.length > 0 || claim_like) {
       const id = `S-${sentence.line}-${sentence.column}`;
       const currentQuotes = [...quotes];
       const sentence_sha256 = textHash(sentence.text);
@@ -211600,11 +212092,19 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
       if (submitted && !matches(submitted)) throw new Error(`Semantic verdict ${id} does not match the current sentence or quotes hash.`);
       pending.delete(id);
       const saved = previous.get(id);
+      const prior = priorById.get(id);
       const decision = submitted ?? (saved && matches(saved) ? saved : void 0);
       const verdict = decision?.verdict ?? null;
+      if (prior?.verdict && !decision) {
+        semantic_invalidated++;
+      }
       semantic[verdict ?? "pending"]++;
       if (decision?.verdict === "unsupported") add("semantic_unsupported", decision.rationale);
-      if (decision?.verdict === "partial") add("semantic_partial", decision.rationale);
+      if (decision?.verdict === "partial") {
+        const truncated = currentQuotes.some((quote) => !SENTENCE_END.test(quote.trim()));
+        if (truncated) add("quote_span_too_short", decision.rationale);
+        else add("claim_exceeds_evidence", decision.rationale);
+      }
       semantic_skeleton.push({
         id,
         line: sentence.line,
@@ -211614,8 +212114,16 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
         sentence_sha256,
         quotes_sha256,
         verdict,
-        rationale: decision?.rationale ?? null
+        rationale: decision?.rationale ?? null,
+        ...prior?.verdict && !decision ? {
+          previous_verdict: prior.verdict,
+          previous_rationale: prior.rationale ?? null,
+          previous_sentence_sha256: prior.sentence_sha256
+        } : {}
       });
+    }
+    if (/[\p{L}\p{N}]/u.test(sentence.prose)) {
+      priorSentenceCited = countableMarkers.length > 0 || tiers.size > 0 || deliberateUncited;
     }
     sentences.push({
       sentence: sentence.text,
@@ -211640,6 +212148,19 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
       card_id: null,
       item_key: null,
       message: "This paragraph has no verified evidence card. Cite its substantive claims or confirm it only states an author aim, hypothesis, or transition."
+    });
+  }
+  if (singleSourceCount) {
+    issues.push({
+      code: "single_source",
+      severity: severities.single_source,
+      line: 1,
+      column: 1,
+      sentence: "",
+      marker: null,
+      card_id: null,
+      item_key: null,
+      message: `${singleSourceCount} sentence(s) are single-source (all resolved citations come from one item).`
     });
   }
   if (marker_count === 0) {
@@ -211682,6 +212203,7 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
     issues,
     sentences,
     semantic_skeleton,
+    semantic_invalidated,
     fulltext_audit_applied: !fulltextWithoutCard,
     fulltext_audit_skipped_reason: fulltextWithoutCard ? "fulltext_item_without_card: cite [@EC-\u2026] evidence cards for full-text corpus items" : null,
     ...writing_mode && { writing_mode }
@@ -211707,6 +212229,12 @@ async function reviewBibliographyAudit(directory, draft, sources, markers, clust
   const evidencePages = /* @__PURE__ */ new Map();
   for (const cluster of clusters) {
     for (const key of new Set(cluster.map((item) => item.id))) counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const item of cluster) {
+      if (!item.locator) continue;
+      const pages = locators.get(item.id) ?? /* @__PURE__ */ new Set();
+      pages.add(item.locator);
+      locators.set(item.id, pages);
+    }
   }
   for (const marker of markers) {
     for (const ref of marker.references) {
@@ -211741,9 +212269,15 @@ async function reviewBibliographyAudit(directory, draft, sources, markers, clust
       if (VERDICTS.indexOf(decision) > VERDICTS.indexOf(verdicts.get(key) ?? "machine_passed")) verdicts.set(key, decision);
     }
   }
+  const NEVER_ESCALATE = /* @__PURE__ */ new Set([
+    "semantic_partial",
+    "semantic_unsupported",
+    "number_mismatch",
+    "quote_span_too_short"
+  ]);
   const sentenceKeys = new Map(report.sentences.map((sentence) => [sentenceId(sentence), sentence.item_keys]));
   for (const issue2 of report.issues) {
-    if (issue2.severity === "info" || issue2.code === "semantic_partial" || issue2.code === "semantic_unsupported") continue;
+    if (issue2.severity === "info" || NEVER_ESCALATE.has(issue2.code)) continue;
     const verdict = issue2.severity === "error" ? "error" : "warning";
     const keys = issue2.item_key ? [issue2.item_key] : sentenceKeys.get(sentenceId(issue2)) ?? [];
     for (const key of keys) {
@@ -212056,6 +212590,15 @@ function rtfScanCitation(item, metadata) {
   const identifier = [name, title && `"${title}"`, year].filter(Boolean).join(", ");
   return identifier + (item.locator ? `, ${item.locator.replaceAll("\u2013", "-")}` : "");
 }
+function stripMarkdownForScan(text2) {
+  const protectedSpans = [];
+  const masked = text2.replace(/\{[^{}\r\n]*\}/gu, (span) => {
+    protectedSpans.push(span);
+    return `\0SCAN${protectedSpans.length - 1}\0`;
+  });
+  const stripped = masked.replace(/^ {0,3}#{1,6}[ \t]+/gmu, "").replace(/(?<![\p{L}\p{N}*_])((?:\*{1,3}|_{1,3}))(?=\S)(.+?)(?<=\S)\1(?![*_])/gu, "$2");
+  return stripped.replace(/\u0000SCAN(\d+)\u0000/gu, (_match, index) => protectedSpans[Number(index)]);
+}
 function encodeScanRtf(text2) {
   const body = text2.replace(/\r\n?|\n|[\\{}\t]|[^\x20-\x7e]/g, (character) => {
     if (character === "	") return "\\tab ";
@@ -212092,6 +212635,14 @@ function renderMarkers(draft, markers, citations) {
     return before + citations[index];
   }).join("") + draft.slice(cursor);
 }
+function polishBibliographyEntry(entry, locale) {
+  let text2 = entry.replace(/<\/?div\b[^>]*>/gu, "").replace(/\s*\n\s*/gu, " ").trim();
+  text2 = text2.replace(/^(\d+)\.(?=\S)/u, "$1. ");
+  if (locale === "zh-CN") {
+    text2 = text2.replace(/\s*[\[【]网际网络[\]】]/gu, "").replace(/\s*[\[【]Internet[\]】]/giu, "").replace(/\s*载于:\s*/gu, " ").replace(/\s*Retrieved from:\s*/giu, " ");
+  }
+  return text2.replace(/\s{2,}/gu, " ").trim();
+}
 async function exportReviewDraft(directory, draft, options, ctx) {
   return withReviewWrite(directory, async () => {
     const sources = await loadDraftSources(directory);
@@ -212106,7 +212657,8 @@ async function exportReviewDraft(directory, draft, options, ctx) {
           throw new Error(`Cannot export citation ${reference3.key} at line ${marker.line}, column ${marker.column} (${result.code}). Run review_verify_draft.`);
         }
         const id = result.item.item_key;
-        const locator = reference3.locator;
+        const autoLocator = !reference3.locator && result.card?.page_source === "exact" && result.card.page_label ? String(result.card.page_label) : void 0;
+        const locator = reference3.locator ?? autoLocator;
         const item = locator ? { id, locator, label: "page" } : { id };
         cluster.set(JSON.stringify([id, locator]), item);
       }
@@ -212171,7 +212723,7 @@ async function exportReviewDraft(directory, draft, options, ctx) {
     if (isScan) {
       const rtf = options.format === "rtf_scan";
       const citations = clusters.map((cluster) => rtf ? "{" + cluster.map((item) => rtfScanCitation(item, items.get(item.id))).join("; ") + "}" : cluster.map((item) => odfScanMarker(item, items.get(item.id), uris.get(item.id))).join(" "));
-      const rendered2 = renderMarkers(draft, markers, citations).trimEnd() + "\n";
+      const rendered2 = stripMarkdownForScan(renderMarkers(draft, markers, citations).trimEnd()) + "\n";
       const content2 = rtf ? encodeScanRtf(rendered2) : rendered2;
       await writeAudit();
       await writeReviewFile(path, content2);
@@ -212200,7 +212752,7 @@ async function exportReviewDraft(directory, draft, options, ctx) {
       return summary;
     }
     const inText = renderMarkers(draft, markers, rendered.citations);
-    const references = rendered.entries.map((entry) => entry.replace(/<\/?div\b[^>]*>/gu, "").replace(/\s*\n\s*/gu, " ").trim());
+    const references = rendered.entries.map((entry) => polishBibliographyEntry(entry, locale));
     const content = inText.trimEnd() + (references.length ? `
 
 ## ${heading}
@@ -212295,17 +212847,47 @@ var outlineSchema = external_exports.object({
     }))
   }))
 });
+var MOVE_ALIASES = {
+  field_context: ["field_context", "\u9886\u57DF\u80CC\u666F", "\u7814\u7A76\u80CC\u666F", "\u80CC\u666F"],
+  mechanism: ["mechanism", "\u5206\u5B50\u673A\u5236", "\u673A\u5236", "\u5173\u952E\u5173\u7CFB"],
+  knowledge_gap: ["knowledge_gap", "\u77E5\u8BC6\u7A7A\u7F3A", "\u77E5\u8BC6\u7A7A\u767D", "\u8BC1\u636E\u7A7A\u767D", "\u7A7A\u767D", "\u7F3A\u53E3"],
+  rationale_hypothesis: ["rationale_hypothesis", "\u7ACB\u9879\u4F9D\u636E", "\u7814\u7A76\u5047\u8BBE", "\u5047\u8BF4", "\u7ACB\u9898"],
+  study_aim: ["study_aim", "\u7814\u7A76\u76EE\u7684", "\u7814\u7A76\u76EE\u6807", "\u76EE\u7684"]
+};
+var KNOWN_MOVE_IDS = new Set(Object.keys(MOVE_ALIASES));
+function stripHeadingNumber(title) {
+  return title.replace(/^\s*(?:\d+[.)、．]|(?:[一二三四五六七八九十]+)、)\s*/u, "").trim();
+}
+function resolveMoveId(title, explicit) {
+  const candidate = (explicit ?? "").trim();
+  if (candidate && KNOWN_MOVE_IDS.has(candidate)) return candidate;
+  const cleaned = stripHeadingNumber(title);
+  if (!cleaned) return candidate || void 0;
+  const first = cleaned.split(/\s+/u, 1)[0] ?? "";
+  if (KNOWN_MOVE_IDS.has(first)) return first;
+  const aliases = Object.entries(MOVE_ALIASES).flatMap(([move, names]) => names.filter((name) => name !== move).map((name) => ({ move, name })));
+  aliases.sort((a, b) => b.name.length - a.name.length);
+  for (const { move, name } of aliases) {
+    if (cleaned === name || cleaned.startsWith(`${name} `) || cleaned.startsWith(`${name}\uFF1A`) || cleaned.startsWith(`${name}:`) || cleaned.startsWith(name) && !new RegExp("\\p{L}|\\p{N}", "u").test(cleaned.slice(name.length, name.length + 1) || " ")) {
+      return move;
+    }
+  }
+  return candidate || void 0;
+}
 function jsonSections(raw, ignoreComments) {
-  return outlineSchema.parse(JSON.parse(raw)).sections.map((section2, index) => ({
-    title: section2.title || section2.section_id || `Section ${index + 1}`,
-    move_id: section2.section_id,
-    children: [],
-    claims: section2.claims.map(({ claim_id, text: text2, card_ids }) => ({
-      claim_id,
-      text: ignoreComments ? maskComments(maskCode(text2)) : text2,
-      references: card_ids.map((key) => ({ kind: "card", key }))
-    }))
-  }));
+  return outlineSchema.parse(JSON.parse(raw)).sections.map((section2, index) => {
+    const title = section2.title || section2.section_id || `Section ${index + 1}`;
+    return {
+      title,
+      move_id: resolveMoveId(title, section2.section_id),
+      children: [],
+      claims: section2.claims.map(({ claim_id, text: text2, card_ids }) => ({
+        claim_id,
+        text: ignoreComments ? maskComments(maskCode(text2)) : text2,
+        references: card_ids.map((key) => ({ kind: "card", key }))
+      }))
+    };
+  });
 }
 function markdownSections(raw, ignoreComments) {
   const sections = [];
@@ -212340,7 +212922,7 @@ function markdownSections(raw, ignoreComments) {
       const level = heading[1].length;
       while (stack.length && stack.at(-1).level >= level) stack.pop();
       const title = heading[2].replace(/\s+#+\s*$/u, "").trim();
-      section2 = { title, move_id: title.split(/\s+/u, 1)[0], claims: [], children: [] };
+      section2 = { title, move_id: resolveMoveId(title), claims: [], children: [] };
       (stack.at(-1)?.section.children ?? sections).push(section2);
       stack.push({ level, section: section2 });
     } else if (list) {
@@ -212389,6 +212971,7 @@ async function checkReviewOutline(directory, options = {}) {
   let section_count = 0;
   let claim_count = 0;
   let supported_claims = 0;
+  const singleSourceClaims = [];
   function checkSection(section2) {
     section_count++;
     let supported = false;
@@ -212424,7 +213007,7 @@ async function checkReviewOutline(directory, options = {}) {
             add("missing_abstract_only_label", `Add ${ABSTRACT_ONLY_LABEL} to this claim.`);
           }
         }
-        if (itemKeys.size === 1) add("single_source", "All supporting cards come from one item.");
+        if (itemKeys.size === 1) singleSourceClaims.push({ claim_id: claim.claim_id, line: claim.line, section: section2.title });
       }
     }
     if (supported && section2.move_id) supportedMoves.add(section2.move_id);
@@ -212435,12 +213018,24 @@ async function checkReviewOutline(directory, options = {}) {
     return supported;
   }
   for (const section2 of sections) checkSection(section2);
+  if (singleSourceClaims.length) {
+    issues.push({
+      code: "single_source",
+      message: `${singleSourceClaims.length} claim(s) are single-source (all supporting cards come from one item).`
+    });
+  }
   if (!sections.length) issues.push({ code: "unsupported_section", message: "Outline has no sections or claims." });
   const required_moves = writing_mode ? requiredMoves[writing_mode] : [];
   const covered_moves = required_moves.filter((move) => supportedMoves.has(move));
   const missing_moves = required_moves.filter((move) => !supportedMoves.has(move));
   for (const move of missing_moves) {
-    issues.push({ code: "missing_required_move", section: move, message: "Required move needs at least one claim citing a saved evidence card directly under its section." });
+    const aliases = (MOVE_ALIASES[move] ?? [move]).filter((name) => name !== move).slice(0, 4).join("/");
+    const aliasHint = aliases ? ` (aliases: ${aliases})` : "";
+    issues.push({
+      code: "missing_required_move",
+      section: move,
+      message: `No section maps to move \`${move}\`${aliasHint}; name a section starting with that id or a known alias, or use outline.json with section_id. Required move also needs at least one claim citing a saved evidence card directly under its section.`
+    });
   }
   const uncited_item_keys = [...sources.items.keys()].filter((key) => !cited.has(key)).sort();
   if (uncited_item_keys.length) issues.push({ code: "coverage_gap", message: `Uncited corpus items: ${uncited_item_keys.join(", ")}.` });
@@ -212502,6 +213097,136 @@ var zoteroApplyReviewNotes = {
     if (args.dry_run === false && !args.confirm_plan_hash) throw new Error("Apply requires confirm_plan_hash from a dry run.");
     const result = await syncReviewNotes(projectDirectory(args, ctx), ctx, args);
     return ok(result, `Review notes ${result.dry_run ? "preview" : "apply"} is ${result.status}.`);
+  }
+};
+
+// src/features/artifact-notes/apply.ts
+import { createHash as createHash21 } from "node:crypto";
+import { mkdir as mkdir20, writeFile as writeFile21 } from "node:fs/promises";
+import { join as join35 } from "node:path";
+var artifactPlanHashSchema = external_exports.string().regex(/^sha256:[0-9a-f]{64}$/u);
+var tagSuffixSchema = external_exports.string().trim().min(1).max(80).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/u);
+var planSchema3 = external_exports.object({
+  schema_version: external_exports.literal("1.0"),
+  plan_type: external_exports.literal("zotero-artifact-note"),
+  library: external_exports.object({ type: external_exports.enum(["user", "group"]), id: external_exports.number().int().nonnegative() }),
+  collection_key: external_exports.string().min(1),
+  tag: external_exports.string().min(1),
+  title: external_exports.string().min(1),
+  html: external_exports.string().min(1),
+  note_html: external_exports.string().min(1)
+}).strict();
+function hashPlan(plan) {
+  return `sha256:${createHash21("sha256").update(JSON.stringify(planSchema3.parse(plan))).digest("hex")}`;
+}
+function artifactTag(suffix) {
+  return `AI4S:Artifact:${tagSuffixSchema.parse(suffix)}`;
+}
+function noteHtml2(title, html) {
+  const safeTitle = title.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return `<h1>${safeTitle}</h1>
+${html}`;
+}
+async function planDir(dataDir) {
+  const directory = join35(dataDir, "artifact-notes");
+  await mkdir20(directory, { recursive: true });
+  return directory;
+}
+function buildPlan(library, args) {
+  const title = args.title.trim();
+  const html = args.html.trim();
+  if (!title) throw new Error("title must not be empty.");
+  if (!html) throw new Error("html must not be empty.");
+  return planSchema3.parse({
+    schema_version: "1.0",
+    plan_type: "zotero-artifact-note",
+    library: { type: library.type, id: library.id },
+    collection_key: args.collection_key,
+    tag: artifactTag(args.tag_suffix),
+    title,
+    html,
+    note_html: noteHtml2(title, html)
+  });
+}
+async function applyArtifactNote(ctx, library, args) {
+  if (args.confirm_plan_hash && args.dry_run !== false) {
+    throw new Error("confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply");
+  }
+  const plan = buildPlan(library, args);
+  const plan_hash = hashPlan(plan);
+  const directory = await planDir(ctx.config.dataDir);
+  const plan_path = join35(directory, `${plan_hash.slice(7)}.plan.json`);
+  if (args.dry_run !== false) {
+    await writeFile21(plan_path, `${JSON.stringify({ plan_hash, ...plan }, null, 2)}
+`, "utf8");
+    return {
+      dry_run: true,
+      status: "preview",
+      plan_hash,
+      plan_path,
+      collection_key: plan.collection_key,
+      tag: plan.tag,
+      title: plan.title,
+      note_html: plan.note_html
+    };
+  }
+  const confirm = artifactPlanHashSchema.parse(args.confirm_plan_hash);
+  if (confirm !== plan_hash) {
+    throw new Error("confirm_plan_hash does not match the current artifact note plan. Re-run dry_run and confirm the new plan_hash.");
+  }
+  if (!ctx.web.canWrite) throw new Error("Saving artifact notes requires a Zotero write connection. Call setup_status.");
+  await writeFile21(plan_path, `${JSON.stringify({ plan_hash, ...plan }, null, 2)}
+`, "utf8");
+  const created = await ctx.web.writeItems(library, [{
+    itemType: "note",
+    note: plan.note_html,
+    tags: [{ tag: plan.tag }],
+    collections: [plan.collection_key]
+  }]);
+  if (created.failed.length || !created.successful[0]?.key) {
+    throw new Error(`Artifact note creation failed: ${JSON.stringify(created.failed)}`);
+  }
+  const note = created.successful[0];
+  return {
+    dry_run: false,
+    status: "created",
+    plan_hash,
+    collection_key: plan.collection_key,
+    tag: plan.tag,
+    title: plan.title,
+    note_key: note.key,
+    zotero_version: note.version ?? created.newLibraryVersion ?? null
+  };
+}
+
+// src/tools/apply-artifact-note.ts
+var zoteroApplyArtifactNote = {
+  name: "zotero_apply_artifact_note",
+  title: "Preview or apply a collection-level artifact note",
+  description: "Preview a collection-level AI4S:Artifact:* note (citation audit, reading plan, methods note, etc.). Default dry_run saves a local plan and returns status preview. Apply with dry_run false and confirm_plan_hash to create one independent note tagged AI4S:Artifact:<tag_suffix>.",
+  inputSchema: {
+    collection_key: external_exports.string().min(1).describe("Zotero collection that should own the note."),
+    tag_suffix: external_exports.string().min(1).describe("Suffix after AI4S:Artifact:, e.g. CitationAudit or ReadingPlan."),
+    title: external_exports.string().min(1).describe("Note heading."),
+    html: external_exports.string().min(1).describe("Note body HTML (already rendered)."),
+    dry_run: external_exports.boolean().optional().describe("Defaults to true (preview only)."),
+    confirm_plan_hash: artifactPlanHashSchema.optional().describe("Required when dry_run is false. Copy plan_hash from the preview."),
+    library_type: external_exports.enum(["user", "group"]).optional(),
+    library_id: external_exports.number().int().optional()
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  handler: async (args, ctx) => {
+    if (ctx.config.readOnly) throw new Error("Artifact notes are unavailable in read-only mode.");
+    if (args.dry_run === false && !args.confirm_plan_hash) {
+      throw new Error("Apply requires confirm_plan_hash from a dry run.");
+    }
+    const library = ctx.router.defaultLibrary();
+    const target2 = {
+      type: args.library_type ?? library.type,
+      id: args.library_id ?? library.id
+    };
+    const result = await applyArtifactNote(ctx, target2, args);
+    return ok(result, `Artifact note ${result.dry_run ? "preview" : "apply"} is ${result.status}.`);
   }
 };
 
@@ -212821,12 +213546,29 @@ var tools = [
   review_passages_default,
   reviewEvidenceAdd,
   reviewEvidenceList,
+  reviewEvidenceUpdate,
+  reviewEvidenceRemove,
   reviewOutlineCheck,
   reviewVerifyDraft,
   reviewExport,
   zoteroApplyReviewNotes,
+  zoteroApplyArtifactNote,
   ...closeReadingTools
 ];
+
+// src/lib/tool-profiles.ts
+var TOOL_NAME = /\bzotero_[a-z0-9_]+|review_[a-z0-9_]+|close_reading_[a-z0-9_]+|fulltext_[a-z0-9_]+|setup_status|open_setup|install_search_helper|search_tools|onboarding_pairing_code\b/g;
+function filterToolDescription(description, hiddenNames, fallback = "the tools exposed by the current profile (see setup_status.hidden_tools)") {
+  if (!hiddenNames.size) return description;
+  let touched = false;
+  const rewritten = description.replace(TOOL_NAME, (name) => {
+    if (!hiddenNames.has(name)) return name;
+    touched = true;
+    return fallback;
+  });
+  if (!touched) return description;
+  return `${rewritten} If the current profile does not expose a named helper, use ${fallback} instead.`;
+}
 
 // src/server.ts
 var WORKBENCH_TOOL_NAMES = /* @__PURE__ */ new Set([
@@ -212861,10 +213603,13 @@ var WORKBENCH_TOOL_NAMES = /* @__PURE__ */ new Set([
   "review_passages",
   "review_evidence_add",
   "review_evidence_list",
+  "review_evidence_update",
+  "review_evidence_remove",
   "review_outline_check",
   "review_verify_draft",
   "review_export",
   "zotero_apply_review_notes",
+  "zotero_apply_artifact_note",
   "close_reading_annotations",
   "close_reading_prepare",
   "close_reading_text",
@@ -212882,6 +213627,8 @@ var LOCAL_ONLY_TOOLS = /* @__PURE__ */ new Set([
   "review_passages",
   "review_evidence_add",
   "review_evidence_list",
+  "review_evidence_update",
+  "review_evidence_remove",
   "review_outline_check",
   "review_verify_draft",
   "review_export",
@@ -212925,10 +213672,10 @@ async function buildContext(config2, overrides = {}) {
   const capabilities = await probeCapabilities(config2, { web, local, logger });
   const router = new LibraryRouter({ config: config2, capabilities, web, local });
   const schema = new SchemaService({ web });
-  const styles2 = new StyleResolver({ cacheDir: join35(config2.dataDir, "csl-styles") });
+  const styles2 = new StyleResolver({ cacheDir: join36(config2.dataDir, "csl-styles") });
   const translation = new TranslationServerClient(config2.translationServerUrl, fetcher);
   const search = new SearchIndex({ embedder: createEmbeddingProvider(config2, logger), logger });
-  const searchIndexPath = join35(
+  const searchIndexPath = join36(
     config2.dataDir,
     overrides.zoteroUserId !== void 0 ? `search-index-${overrides.zoteroUserId}.json` : "search-index.json"
   );
@@ -212953,10 +213700,11 @@ async function buildContext(config2, overrides = {}) {
     searchIndexPath
   };
   ctx.hiddenTools = listHiddenTools(config2);
+  const hiddenNames = new Set(ctx.hiddenTools.map((tool2) => tool2.name));
   ctx.toolCatalog = selectActiveTools(config2).map((t) => ({
     name: t.name,
     title: t.title,
-    description: t.description,
+    description: filterToolDescription(t.description, hiddenNames),
     deferLoading: t.deferLoading
   }));
   return ctx;
@@ -213157,7 +213905,7 @@ var import_ip_address = __toESM(require_ip_address(), 1);
 import { isIPv6 } from "node:net";
 import { isIPv6 as isIPv62 } from "node:net";
 import { Buffer as Buffer2 } from "node:buffer";
-import { createHash as createHash21 } from "node:crypto";
+import { createHash as createHash22 } from "node:crypto";
 import { isIP } from "node:net";
 function ipKeyGenerator(ip, ipv6Subnet = 56) {
   if (isIPv6(ip)) {
@@ -213334,7 +214082,7 @@ var getResetSeconds = (windowMs, resetTime) => {
   return resetSeconds;
 };
 var getPartitionKey = (key) => {
-  const hash3 = createHash21("sha256");
+  const hash3 = createHash22("sha256");
   hash3.update(key);
   const partitionKey = hash3.digest("hex").slice(0, 12);
   return Buffer2.from(partitionKey).toString("base64");
@@ -216599,7 +217347,7 @@ async function startHttp(serverOrFactory, opts = {}) {
 
 // src/auth/router.ts
 var import_express11 = __toESM(require_express2(), 1);
-import { join as join36 } from "node:path";
+import { join as join37 } from "node:path";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/auth/router.js
 var import_express10 = __toESM(require_express2(), 1);
@@ -217311,8 +218059,8 @@ function renderConsentPage({ authId, clientName, redirectHost, error: error2 }) 
 }
 
 // src/auth/store.ts
-import { createCipheriv, createDecipheriv, createHash as createHash22, randomBytes as randomBytes2 } from "node:crypto";
-import { readFile as readFile20, writeFile as writeFile21, rename as rename16, mkdir as mkdir20 } from "node:fs/promises";
+import { createCipheriv, createDecipheriv, createHash as createHash23, randomBytes as randomBytes2 } from "node:crypto";
+import { readFile as readFile20, writeFile as writeFile22, rename as rename16, mkdir as mkdir21 } from "node:fs/promises";
 import { dirname as dirname26 } from "node:path";
 var MemoryStore2 = class {
   clients = /* @__PURE__ */ new Map();
@@ -217397,7 +218145,7 @@ var FileStore = class _FileStore extends MemoryStore2 {
   dirty = false;
   writing = Promise.resolve();
   static async open(path, secret) {
-    const key = createHash22("sha256").update(secret).digest();
+    const key = createHash23("sha256").update(secret).digest();
     const store = new _FileStore(path, key);
     await store.load();
     return store;
@@ -217438,8 +218186,8 @@ var FileStore = class _FileStore extends MemoryStore2 {
       const tag = cipher.getAuthTag();
       const payload = Buffer.concat([iv, tag, ct]).toString("base64");
       const tmp = `${this.path}.tmp-${randomBytes2(6).toString("hex")}`;
-      await mkdir20(dirname26(this.path), { recursive: true });
-      await writeFile21(tmp, payload);
+      await mkdir21(dirname26(this.path), { recursive: true });
+      await writeFile22(tmp, payload);
       await rename16(tmp, this.path);
     })();
     return this.writing;
@@ -218045,7 +218793,7 @@ async function buildOAuth(config2, hooks = {}) {
   let store;
   if (config2.oauth.store === "file") {
     if (!config2.oauth.tokenSecret) throw new Error("store=file requires ZOTEUS_OAUTH_TOKEN_SECRET");
-    store = await FileStore.open(join36(config2.dataDir, "oauth-store.json"), config2.oauth.tokenSecret);
+    store = await FileStore.open(join37(config2.dataDir, "oauth-store.json"), config2.oauth.tokenSecret);
   } else {
     store = new MemoryStore2();
   }
@@ -218219,16 +218967,16 @@ async function runSetupCli(options = {}) {
 }
 
 // src/features/plugin-channel/metrics-backfill-jobs.ts
-import { createHash as createHash23, randomUUID as randomUUID12 } from "node:crypto";
-import { lstat as lstat3, readFile as readFile21, readdir as readdir4, rename as rename17, writeFile as writeFile22 } from "node:fs/promises";
-import { join as join37, resolve as resolve6 } from "node:path";
+import { createHash as createHash24, randomUUID as randomUUID12 } from "node:crypto";
+import { lstat as lstat3, readFile as readFile21, readdir as readdir4, rename as rename17, writeFile as writeFile23 } from "node:fs/promises";
+import { join as join38, resolve as resolve6 } from "node:path";
 var ID2 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 var HASH2 = /^[a-f0-9]{64}$/;
 var PLAN_HASH2 = /^sha256:[a-f0-9]{64}$/;
 var KEY8 = /^[A-Z0-9]{8}$/;
 var CREATED_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 function backfillJobPlanHash(job) {
-  return createHash23("sha256").update(JSON.stringify([
+  return createHash24("sha256").update(JSON.stringify([
     job.schema_version,
     job.job_id,
     job.job_type,
@@ -218237,7 +218985,7 @@ function backfillJobPlanHash(job) {
   ])).digest("hex");
 }
 function defaultBackfillReceiptPath(dataDir, jobId) {
-  return join37(resolve6(dataDir), "receipts", `metrics-backfill-${jobId}.json`);
+  return join38(resolve6(dataDir), "receipts", `metrics-backfill-${jobId}.json`);
 }
 function isApplyRequest(payload) {
   return payload.mode === "apply";
@@ -218282,13 +219030,13 @@ function validateBackfillJob(job, id) {
 }
 function createMetricsBackfillConsumer(options) {
   const dataDir = resolve6(options.dataDir ?? defaultDataDir());
-  const root = join37(dataDir, "plugin-jobs");
+  const root = join38(dataDir, "plugin-jobs");
   const intervalMs = options.intervalMs ?? 5e3;
   const now3 = options.now ?? (() => /* @__PURE__ */ new Date());
   let timer = null;
   let scanning = null;
   async function read(name) {
-    const path = join37(root, name);
+    const path = join38(root, name);
     try {
       const info3 = await lstat3(path);
       if (!info3.isFile() || info3.size > 4096) throw new Error("Unsafe plugin channel file.");
@@ -218299,9 +219047,9 @@ function createMetricsBackfillConsumer(options) {
     }
   }
   async function writeResult(result) {
-    const target2 = join37(root, `${result.job_id}.result.json`);
+    const target2 = join38(root, `${result.job_id}.result.json`);
     const temporary = `${target2}.${randomUUID12()}.tmp`;
-    await writeFile22(temporary, JSON.stringify(result), { flag: "wx", mode: 384 });
+    await writeFile23(temporary, JSON.stringify(result), { flag: "wx", mode: 384 });
     await rename17(temporary, target2);
   }
   async function processOne(id) {

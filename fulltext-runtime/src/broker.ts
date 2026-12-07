@@ -2,15 +2,31 @@ import { randomUUID } from 'node:crypto';
 import { asFulltextError, FulltextError } from './errors.js';
 import { canonicalJson, normalizeDoi, sha256 } from './lib/canonical.js';
 import type {
-  BrokerIndex, Candidate, ErrorCode, FetchRecord, FetchRequest, FulltextAdapter, JobRecord, JobState, PdfVerification, RecordState, VerifiedRecord,
+  BrokerIndex, Candidate, ErrorCode, FetchRecord, FetchRequest, FulltextAdapter, JobRecord, JobState, PdfVerification, RecordState, RetrievalAttempt, VerifiedRecord,
 } from './domain.js';
 import { TERMINAL_JOB_STATES } from './domain.js';
 import type { InstitutionalOpenUrl } from './providers/institutional-openurl.js';
 import { INSTITUTIONAL_NEXT_ACTION, type BrowserLauncher } from './session/system-browser.js';
 import { compactLegacyJob, FulltextStore } from './store.js';
-import { verifyPdf } from './verification.js';
+import { arxivIdFromDoi, normalizeArxivId, verifyPdf } from './verification.js';
 
-type PdfVerifier = (bytes: Uint8Array, target: { doi: string; title: string }) => Promise<PdfVerification>;
+type PdfVerifier = (bytes: Uint8Array, target: { doi: string; title: string; arxivId?: string }) => Promise<PdfVerification>;
+
+function identifierMatched(verification: PdfVerification): boolean {
+  return verification.doiMatch || Boolean(verification.arxivMatch);
+}
+
+/** Keep host+path for diagnosis; drop query/hash so signed tokens never land in receipts. */
+function attemptUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
 
 function now(): string { return new Date().toISOString(); }
 function jobId(): string { return `ft-${randomUUID()}`; }
@@ -294,35 +310,64 @@ export class FulltextBroker {
       return institutional ? 'INSTITUTION_ACCESS_UNAVAILABLE' : 'NO_MATCHING_PROVIDER';
     }
     let lastCode: ErrorCode = institutional ? 'INSTITUTION_ACCESS_UNAVAILABLE' : 'NO_OPEN_ACCESS_COPY';
+    const attempts: RetrievalAttempt[] = [];
+    const pushAttempt = async (attempt: RetrievalAttempt): Promise<void> => {
+      attempts.push(attempt);
+      await this.setRecord(id, record.evidenceId, undefined, undefined, undefined, attempts);
+    };
     for (const candidate of candidates) {
       if ((await this.requireJob(id)).state === 'canceled') return;
       if (candidate.fileRole !== 'main_article') {
         lastCode = 'MAIN_ARTICLE_NOT_VERIFIED';
+        await pushAttempt({
+          provider: candidate.provider, url: attemptUrl(candidate.url), http_status: null, outcome: lastCode,
+        });
         continue;
       }
-      await this.setRecord(id, record.evidenceId, 'candidate_found');
+      await this.setRecord(id, record.evidenceId, 'candidate_found', undefined, undefined, attempts);
       try {
-        await this.setRecord(id, record.evidenceId, 'downloading');
+        await this.setRecord(id, record.evidenceId, 'downloading', undefined, undefined, attempts);
         const download = await this.adapter.download(candidate);
         await this.transition(id, institutional ? 'validating_institutional_candidate' : 'validating_oa_candidates',
           'Validating downloaded PDF artifacts.');
-        await this.setRecord(id, record.evidenceId, 'validating');
+        await this.setRecord(id, record.evidenceId, 'validating', undefined, undefined, attempts);
         const doi = normalizeDoi(record.doi ?? '');
-        const verification = await this.verifier(download.bytes, { doi, title: record.title });
-        if (verification.level !== 'strong_identifier' || !verification.doiMatch || !verification.titleMatch) {
-          lastCode = verification.doiMatch ? 'MAIN_ARTICLE_NOT_VERIFIED' : 'IDENTITY_MISMATCH';
+        const arxivId = normalizeArxivId(record.arxivId) ?? arxivIdFromDoi(record.doi) ?? undefined;
+        const verification = await this.verifier(download.bytes, { doi, title: record.title, arxivId });
+        const idOk = identifierMatched(verification);
+        const explicitCandidate = record.candidateUrls.length > 0;
+        // Explicit candidate_urls are a manual confirmation: accept weak_title
+        // (title match without DOI/arXiv in the PDF) instead of IDENTITY_MISMATCH.
+        const acceptWeakTitle = explicitCandidate && verification.level === 'weak_title' && verification.titleMatch;
+        const acceptStrong = verification.level === 'strong_identifier' && idOk && verification.titleMatch;
+        const httpStatus = download.httpStatus ?? 200;
+        if (!acceptStrong && !acceptWeakTitle) {
+          lastCode = idOk ? 'MAIN_ARTICLE_NOT_VERIFIED' : 'IDENTITY_MISMATCH';
+          await pushAttempt({
+            provider: candidate.provider, url: attemptUrl(candidate.url), http_status: httpStatus, outcome: lastCode,
+          });
           continue;
         }
         await this.store.writeArtifact(verification.sha256, download.bytes);
         const { provider, accessMode, documentVersion, fileRole } = candidate;
+        await pushAttempt({
+          provider: candidate.provider, url: attemptUrl(candidate.url), http_status: httpStatus, outcome: 'verified',
+        });
         await this.setRecord(id, record.evidenceId, 'verified', undefined, {
           evidenceId: record.evidenceId, zoteroItemKey: record.zoteroItemKey, doi, title: record.title,
           source: { provider, accessMode, documentVersion, fileRole }, verification,
-        });
+        }, attempts);
         return;
       } catch (error) {
-        lastCode = asFulltextError(error).code;
+        const fulltextError = asFulltextError(error);
+        lastCode = fulltextError.code;
         noteRateLimit(lastCode);
+        await pushAttempt({
+          provider: candidate.provider,
+          url: attemptUrl(candidate.url),
+          http_status: fulltextError.httpStatus ?? null,
+          outcome: lastCode,
+        });
       }
     }
     return lastCode;
@@ -348,7 +393,11 @@ export class FulltextBroker {
           md5: record.verification.md5, bytes: record.verification.bytes,
           content_type: 'application/pdf', page_count: record.verification.pageCount,
         },
-        verification: { level: 'strong_identifier', doi_match: true, title_match: true },
+        verification: {
+          level: record.verification.level === 'weak_title' ? 'weak_title' : 'strong_identifier',
+          doi_match: identifierMatched(record.verification),
+          title_match: true,
+        },
       })),
     };
     const handoffHash = `sha256:${sha256(canonicalJson(base))}`;
@@ -367,18 +416,26 @@ export class FulltextBroker {
   }
 
   private async setRecord(
-    id: string, evidenceId: string, state: RecordState, errorCode?: ErrorCode, verified?: VerifiedRecord,
+    id: string,
+    evidenceId: string,
+    state?: RecordState,
+    errorCode?: ErrorCode,
+    verified?: VerifiedRecord,
+    attempts?: RetrievalAttempt[],
   ): Promise<void> {
     await this.withMutation(async () => {
       const job = await this.requireJob(id);
       if (job.state === 'canceled') return;
       const record = job.records.find((entry) => entry.evidenceId === evidenceId);
       if (!record) throw new Error('Missing record in fulltext job.');
-      record.state = state;
-      record.errorCode = errorCode;
-      record.message = errorCode ? new FulltextError(errorCode).message : undefined;
+      if (state !== undefined) {
+        record.state = state;
+        record.errorCode = errorCode;
+        record.message = errorCode ? new FulltextError(errorCode).message : undefined;
+        if (state === 'auth_required') job.userActionRequired = true;
+      }
       if (verified) record.verified = verified;
-      if (state === 'auth_required') job.userActionRequired = true;
+      if (attempts) record.attempts = attempts.map((attempt) => ({ ...attempt }));
       job.updatedAt = now();
       await this.store.saveJob(job);
     });

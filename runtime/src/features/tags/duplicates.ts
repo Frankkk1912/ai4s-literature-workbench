@@ -92,7 +92,26 @@ export function isProtectedTag(name: string): boolean {
     || /^CAS:/i.test(text);
 }
 
+/** MeSH descriptor/qualifier tags where `*` marks the major topic (#37). */
+export function isMeshShapedTag(name: string): boolean {
+  return /^\*?[^/]+(?:\/\*?[^/]+)+$/u.test(name.normalize('NFKC').trim());
+}
+
+export function semicolonSegments(name: string): string[] {
+  return name.split(/[;；]/u).map((part) => part.trim()).filter(Boolean);
+}
+
+export function hasCjk(value: string): boolean {
+  return /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/u.test(value);
+}
+
+export function hasLatinLetter(value: string): boolean {
+  return /[A-Za-z]/u.test(value);
+}
+
 export function punctuationKey(value: string): string {
+  // Keep MeSH star placement out of punctuation folding — those tags are not duplicates.
+  if (isMeshShapedTag(value)) return `mesh:${comparisonKey(value)}`;
   return comparisonKey(conceptLabel(value)).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -116,6 +135,8 @@ export function structuralKind(left: string, right: string): Exclude<MatchKind, 
   if (left === right) return null;
   if (comparisonKey(left) === comparisonKey(right)) return 'case';
   if (comparisonKey(conceptLabel(left)) === comparisonKey(conceptLabel(right))) return 'label';
+  // Distinct MeSH major-topic placements must not collapse via punctuation.
+  if (isMeshShapedTag(left) || isMeshShapedTag(right)) return null;
   const punctuation = punctuationKey(left);
   if (punctuation && punctuation === punctuationKey(right)) return 'punctuation';
   const plural = pluralKey(left);
@@ -363,10 +384,19 @@ export function findDuplicateClusters(
     const protectedMembers = members.filter((member) => member.protected);
     const mixed = protectedMembers.length > 0 && protectedMembers.length < members.length;
     const reasons = MATCH_KINDS.filter((kind) => group.kinds.has(kind));
+    const semicolonDump = members.some((member) => semicolonSegments(member.name).length >= 2);
+    const crossScript = members.some((member) => hasCjk(member.name))
+      && members.some((member) => hasLatinLetter(member.name) && !hasCjk(member.name));
+    const needs_judgment = mixed || dimensions.size > 1 || semicolonDump || crossScript;
     clusters.push({
       reasons,
-      suggested_winner: mixed ? null : suggestWinner(members, entries),
-      needs_judgment: mixed || dimensions.size > 1,
+      suggested_winner: mixed || semicolonDump || crossScript ? null : suggestWinner(members, entries),
+      needs_judgment,
+      ...(semicolonDump ? {
+        judgment_hint: 'Looks like an unsplit keyword dump; split on ; / ； before merging.',
+      } : crossScript ? {
+        judgment_hint: 'Cluster mixes CJK and Latin tags; confirm they are true synonyms before merging.',
+      } : {}),
       protected: protectedMembers.length === members.length && protectedMembers.length > 0,
       mixed_protected: mixed,
       dimension_conflict: dimensions.size > 1,

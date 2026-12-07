@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { LibraryRef } from '../../api/web-client.js';
 import type { ToolContext } from '../../registry/registry.js';
-import { readEvidence } from './evidence-store.js';
+import { isActiveEvidenceCard, readEvidence } from './evidence-store.js';
 import { loadReviewProject, readReviewFile, textHash, writeReviewFile } from './project.js';
 import { attachmentKeySchema, reviewLibrarySchema, reviewSlugSchema, type EvidenceCard } from './schemas.js';
 import { itemData, itemKey, itemVersion, literatureItem, zoteroPages } from './zotero-items.js';
@@ -195,14 +195,17 @@ export async function syncReviewNotes(
     evidence_sha256: textHash(store.raw),
   } as const;
   const plans = join(directory, 'zotero-notes');
+  if (options.confirm_plan_hash && options.dry_run !== false) {
+    throw new Error('confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply');
+  }
   if (options.dry_run !== false) {
-    const plan = await previewNotes(ctx, base, store.cards);
+    const plan = await previewNotes(ctx, base, store.cards.filter(isActiveEvidenceCard));
     const plan_hash = planHash(plan);
     const plan_path = join(plans, `${plan_hash.slice(7)}.plan.json`);
     await writeReviewFile(plan_path, JSON.stringify({ plan_hash, ...plan }, null, 2) + '\n');
     const summary = { create: 0, update: 0, unchanged: 0, conflict: 0 };
     for (const action of plan.actions) summary[action.decision]++;
-    return { dry_run: true, status: summary.conflict ? 'partial' : 'ready', plan_hash, plan_path, summary, actions: plan.actions };
+    return { dry_run: true, status: summary.conflict ? 'partial' : 'preview', plan_hash, plan_path, summary, actions: plan.actions };
   }
 
   const plan_hash = reviewNotesHashSchema.parse(options.confirm_plan_hash);

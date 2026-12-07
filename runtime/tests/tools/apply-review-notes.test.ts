@@ -101,10 +101,20 @@ async function setup(itemKeys = ['PARENT1']) {
 }
 
 describe('zotero_apply_review_notes', () => {
+  it('rejects confirm_plan_hash while dry_run is still true and previews as preview (#38)', async () => {
+    const { call, apply, writes } = await setup();
+    const preview = await call();
+    expect(preview).toMatchObject({ dry_run: true, status: 'preview' });
+    await expect(call({ confirm_plan_hash: preview.plan_hash })).rejects.toThrow(/dry_run is still true/u);
+    expect(writes).toEqual([]);
+    const receipt = await apply(preview.plan_hash);
+    expect(receipt).toMatchObject({ dry_run: false, status: 'complete' });
+  });
+
   it('previews and hash-checks notes, syncs one per item, updates only owned notes and skips unchanged notes', async () => {
     const { directory, call, apply, notes, writes } = await setup();
     const preview = await call();
-    expect(preview).toMatchObject({ dry_run: true, status: 'ready', summary: { create: 1 }, actions: [
+    expect(preview).toMatchObject({ dry_run: true, status: 'preview', summary: { create: 1 }, actions: [
       { item_key: 'PARENT1', decision: 'create', card_ids: ['EC-PARENT1-0001'] },
     ] });
     expect(preview.actions[0].note_html).toContain('<h1>AI4S-Evidence: test-review</h1>');

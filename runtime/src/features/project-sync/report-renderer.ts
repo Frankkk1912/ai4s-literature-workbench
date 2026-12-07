@@ -6,12 +6,17 @@ function escapeHtml(value: string): string {
 }
 
 function inline(value: string): string {
-  let rendered = escapeHtml(value);
-  rendered = rendered.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Tokenize inline code first so asterisks inside backticks never become <em> (#22).
+  const parts: string[] = [];
+  const masked = value.replace(/`([^`]+)`/g, (_match, code: string) => {
+    parts.push(`<code>${escapeHtml(code)}</code>`);
+    return `\u0000CODE${parts.length - 1}\u0000`;
+  });
+  let rendered = escapeHtml(masked);
   rendered = rendered.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
   rendered = rendered.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   rendered = rendered.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
-  return rendered;
+  return rendered.replace(/\u0000CODE(\d+)\u0000/g, (_match, index) => parts[Number(index)]!);
 }
 
 function tableRow(line: string): string[] {
@@ -21,6 +26,19 @@ function tableRow(line: string): string[] {
 function isDivider(line: string): boolean {
   const cells = tableRow(line);
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+}
+
+function isListItem(line: string): RegExpMatchArray | null {
+  return line.match(/^\s*(?:[-*+]|\d+[.)])\s+(.+)$/);
+}
+
+function isSoftContinuation(line: string, inList: boolean): boolean {
+  if (!inList || !line.trim()) return false;
+  if (isListItem(line)) return false;
+  if (line.startsWith('#') || line.startsWith('```') || line.startsWith('> ')) return false;
+  if (line.includes('|')) return false;
+  // Indented or plain wrap of the previous list item.
+  return /^\s+\S/.test(line) || /^[^\s#>`|0-9*\-+]/.test(line);
 }
 
 /** Render the conservative Markdown subset used by literature-research reports. */
@@ -81,8 +99,14 @@ export function renderReportMarkdown(markdown: string): string {
       flushParagraph();
       const wanted = unordered ? 'ul' : 'ol';
       if (list !== wanted) { closeList(); list = wanted; output.push(`<${list}>`); }
-      output.push(`<li>${inline((unordered ?? ordered)![1]!)}</li>`);
-      index += 1; continue;
+      const chunks = [(unordered ?? ordered)![1]!];
+      index += 1;
+      while (index < lines.length && isSoftContinuation(lines[index] ?? '', true)) {
+        chunks.push((lines[index] ?? '').trim());
+        index += 1;
+      }
+      output.push(`<li>${inline(chunks.join(' '))}</li>`);
+      continue;
     }
     if (line.startsWith('> ')) {
       flushParagraph(); closeList();

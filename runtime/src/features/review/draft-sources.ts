@@ -1,6 +1,6 @@
 import { loadReviewCorpus } from './corpus.js';
 import type { DraftReference } from './draft-markers.js';
-import { readEvidence } from './evidence-store.js';
+import { isActiveEvidenceCard, readEvidence } from './evidence-store.js';
 import { loadReviewProject } from './project.js';
 import type { CorpusEntry, EvidenceCard } from './schemas.js';
 
@@ -19,7 +19,7 @@ export async function loadDraftSources(directory: string) {
     items,
     byPmid,
     byDoi,
-    cards: new Map(evidence.cards.map((card) => [card.card_id, card])),
+    cards: new Map(evidence.cards.filter(isActiveEvidenceCard).map((card) => [card.card_id, card])),
   };
 }
 

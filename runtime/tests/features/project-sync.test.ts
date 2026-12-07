@@ -57,7 +57,11 @@ async function fixture(records: any[]) {
   await writeFile(evidencePath, JSON.stringify({ records }), 'utf8'); return { dir, reportPath, evidencePath };
 }
 function context(dataDir: string, web: FakeWeb): any { return { config: { dataDir }, web, schema: { validateItem: async () => ({ valid: true, errors: [] }) } }; }
-const record = { source: 'pubmed', id: '123', title: 'A stable-ID study', doi: '10.1000/test.1', pmid: '12345678', authors: ['Smith J'], journal: 'Test Journal', date: '2025', article_types: ['Journal Article'] };
+const record = {
+  source: 'pubmed', id: '123', title: 'A stable-ID study', doi: '10.1000/test.1', pmid: '12345678',
+  authors: ['Smith J'], journal: 'Test Journal', date: '2025', article_types: ['Journal Article'],
+  volume: '133', issue: '5', pages: 'e123–e134',
+};
 
 describe('project sync', () => {
   it('imports a search record as the project Note', async () => {
@@ -95,6 +99,28 @@ describe('project sync', () => {
     const html = renderReportMarkdown('# Report\n\n| A | B |\n|---|---|\n| <x> | [link](https://example.com) |');
     expect(html).toContain('<h1>Report</h1>'); expect(html).toContain('<table>'); expect(html).toContain('&lt;x&gt;'); expect(html).toContain('<a href="https://example.com">link</a>');
   });
+
+  it('joins soft-wrapped list items, keeps bold after lists, and parses code before emphasis (#22)', () => {
+    const html = renderReportMarkdown([
+      '## Limitations',
+      '1. OpenAlex coverage is incomplete for',
+      '   regional journals and late-indexed venues.',
+      '2. Second limitation spans',
+      'one soft-wrapped line.',
+      '',
+      '**Bold after list** remains strong.',
+      '',
+      '- Cards: `EC-5JGD667H-*` / `EC-AQPS5BXJ-*`',
+    ].join('\n'));
+    expect(html).toContain('<ol>');
+    expect(html.match(/<ol>/g)).toHaveLength(1);
+    expect(html).toContain('<li>OpenAlex coverage is incomplete for regional journals and late-indexed venues.</li>');
+    expect(html).toContain('<li>Second limitation spans one soft-wrapped line.</li>');
+    expect(html).toContain('<p><strong>Bold after list</strong> remains strong.</p>');
+    expect(html).toContain('<code>EC-5JGD667H-*</code>');
+    expect(html).toContain('<code>EC-AQPS5BXJ-*</code>');
+    expect(html).not.toMatch(/<code>[^<]*<em>/u);
+  });
   it('uses stable identifiers and rejects a conflicting supplied ID', () => {
     expect(stableEvidenceId(record)).toBe('doi:10.1000/test.1'); expect(() => stableEvidenceId({ ...record, evidence_id: 'pmid:12345678' })).toThrow(/mismatch/);
   });
@@ -110,6 +136,18 @@ describe('project sync', () => {
       applied: false, skipped_reason: 'no-enrichment-input',
     });
   });
+  it('copies PubMed volume/issue/pages into the Zotero item payload (#27)', async () => {
+    const files = await fixture([record]);
+    const web = new FakeWeb();
+    await syncLiteratureProject(context(files.dir, web), { type: 'user', id: 1 }, {
+      projectSlug: 'volume-fields', collectionName: 'Volume Fields', searchDate: '2026-07-17',
+      reportPath: files.reportPath, evidencePath: files.evidencePath,
+    });
+    expect(dataOf(web.items.find((item) => dataOf(item).itemType === 'journalArticle'))).toMatchObject({
+      volume: '133', issue: '5', pages: 'e123–e134', publicationTitle: 'Test Journal',
+    });
+  });
+
   it('writes default Priority 1 without a recommendations sidecar and reports the skip (#7)', async () => {
     const files = await fixture([record]);
     const web = new FakeWeb();

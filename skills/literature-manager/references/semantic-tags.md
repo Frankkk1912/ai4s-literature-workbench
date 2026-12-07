@@ -37,22 +37,21 @@ Tags for imported papers, selected Zotero items, or a collection.
 
 ## Newly imported evidence
 
-When `semantic_tag_candidates.json` exists from `literature-research`:
+There is no `semantic_tag_candidates.json` draft file. After a reviewed import:
 
-1. Apply the reviewed import plan first and read the import receipt.
-2. Map stable evidence IDs in the candidate artifact to resulting Zotero item
-   keys from the receipt.
-3. Call `zotero_semantic_tag_context` for those item keys to get current item
+1. Take the resulting Zotero item keys from the import receipt (or the target
+   collection).
+2. Call `zotero_semantic_tag_context` for those keys to get current item
    versions and vocabulary revision.
-4. Reconcile each candidate with the current vocabulary. Candidate canonical
-   text is not authority to create a duplicate; an accurate alias match must be
-   reused.
-5. Call `zotero_apply_semantic_tags`. Preserve the semantic receipt beside the
+3. Reconcile agent-proposed English candidates with the current vocabulary.
+   Candidate canonical text is not authority to create a duplicate; an accurate
+   alias match must be reused.
+4. Call `zotero_apply_semantic_tags`. Preserve the semantic receipt beside the
    import receipt in the run handoff.
 
-Do not insert semantic candidates into the import plan before vocabulary
-reconciliation. The library vocabulary, not a single research run, owns the
-canonical terminology.
+`zotero_sync_literature_project` never writes Agent Tags; keep tagging as this
+separate opt-in workflow. The library vocabulary, not a single research run,
+owns the canonical terminology.
 
 ## Vocabulary portability
 

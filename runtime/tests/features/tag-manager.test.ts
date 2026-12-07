@@ -88,6 +88,32 @@ describe('duplicate tag scan', () => {
     expect(scan.near_matches).toEqual([]);
   });
 
+  it('keeps MeSH star variants, semicolon dumps, and CJK/Latin pairs out of auto-merge (#37)', () => {
+    const scan = findDuplicateClusters([
+      { name: '*Neuroprotective Agents/pharmacology', numItems: 2, auto: false },
+      { name: 'Neuroprotective Agents/*pharmacology', numItems: 1, auto: false },
+      { name: 'Abietanes/*pharmacology/therapeutic use', numItems: 1, auto: false },
+      { name: 'Abietanes/pharmacology/*therapeutic use', numItems: 1, auto: false },
+      { name: '#丹参酮ⅡA', numItems: 4, auto: false },
+      { name: '丹参酮IIA;中药;缺血性脑卒中;神经;信号通路', numItems: 1, auto: false },
+      { name: '丹参酮ⅡA;脑缺血;炎性反应', numItems: 1, auto: false },
+      { name: '#BBB', numItems: 3, auto: false },
+      { name: '血脑屏障(BBB)模型', numItems: 1, auto: false },
+    ], vocabulary([]), { includeNear: true });
+
+    expect(clusterWith(scan, '*Neuroprotective Agents/pharmacology')).toBeUndefined();
+    expect(clusterWith(scan, 'Abietanes/*pharmacology/therapeutic use')).toBeUndefined();
+
+    const tanshinone = clusterWith(scan, '#丹参酮ⅡA') ?? clusterWith(scan, '丹参酮ⅡA;脑缺血;炎性反应');
+    expect(tanshinone).toBeTruthy();
+    expect(tanshinone!.needs_judgment).toBe(true);
+    expect(tanshinone!.judgment_hint).toMatch(/split/iu);
+
+    const bbb = clusterWith(scan, '#BBB') ?? clusterWith(scan, '血脑屏障(BBB)模型');
+    expect(bbb).toBeTruthy();
+    expect(bbb!.needs_judgment).toBe(true);
+  });
+
   it('suggests token-overlap pairs only when near matches are requested', () => {
     const tags = [
       { name: 'neural network', numItems: 2, auto: false },

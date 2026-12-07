@@ -31,16 +31,60 @@ interface OutlineSection {
   children: OutlineSection[];
 }
 
+/** Canonical move ids plus bilingual heading aliases (longest match first). */
+export const MOVE_ALIASES: Record<string, readonly string[]> = {
+  field_context: ['field_context', '领域背景', '研究背景', '背景'],
+  mechanism: ['mechanism', '分子机制', '机制', '关键关系'],
+  knowledge_gap: ['knowledge_gap', '知识空缺', '知识空白', '证据空白', '空白', '缺口'],
+  rationale_hypothesis: ['rationale_hypothesis', '立项依据', '研究假设', '假说', '立题'],
+  study_aim: ['study_aim', '研究目的', '研究目标', '目的'],
+};
+
+const KNOWN_MOVE_IDS = new Set(Object.keys(MOVE_ALIASES));
+
+function stripHeadingNumber(title: string): string {
+  return title.replace(/^\s*(?:\d+[.)、．]|(?:[一二三四五六七八九十]+)、)\s*/u, '').trim();
+}
+
+/** Resolve a markdown/JSON heading to a writing-mode move id. */
+export function resolveMoveId(title: string, explicit?: string): string | undefined {
+  const candidate = (explicit ?? '').trim();
+  if (candidate && KNOWN_MOVE_IDS.has(candidate)) return candidate;
+  const cleaned = stripHeadingNumber(title);
+  if (!cleaned) return candidate || undefined;
+  const first = cleaned.split(/\s+/u, 1)[0] ?? '';
+  if (KNOWN_MOVE_IDS.has(first)) return first;
+  // Prefer longer aliases so "领域背景" wins over "背景".
+  const aliases = Object.entries(MOVE_ALIASES).flatMap(([move, names]) =>
+    names.filter((name) => name !== move).map((name) => ({ move, name })));
+  aliases.sort((a, b) => b.name.length - a.name.length);
+  for (const { move, name } of aliases) {
+    if (
+      cleaned === name
+      || cleaned.startsWith(`${name} `)
+      || cleaned.startsWith(`${name}：`)
+      || cleaned.startsWith(`${name}:`)
+      || cleaned.startsWith(name) && !/\p{L}|\p{N}/u.test(cleaned.slice(name.length, name.length + 1) || ' ')
+    ) {
+      return move;
+    }
+  }
+  return candidate || undefined;
+}
+
 function jsonSections(raw: string, ignoreComments: boolean): OutlineSection[] {
-  return outlineSchema.parse(JSON.parse(raw)).sections.map((section, index) => ({
-    title: section.title || section.section_id || `Section ${index + 1}`,
-    move_id: section.section_id,
-    children: [],
-    claims: section.claims.map(({ claim_id, text, card_ids }) => ({
-      claim_id, text: ignoreComments ? maskComments(maskCode(text)) : text,
-      references: card_ids.map((key) => ({ kind: 'card', key })),
-    })),
-  }));
+  return outlineSchema.parse(JSON.parse(raw)).sections.map((section, index) => {
+    const title = section.title || section.section_id || `Section ${index + 1}`;
+    return {
+      title,
+      move_id: resolveMoveId(title, section.section_id),
+      children: [],
+      claims: section.claims.map(({ claim_id, text, card_ids }) => ({
+        claim_id, text: ignoreComments ? maskComments(maskCode(text)) : text,
+        references: card_ids.map((key) => ({ kind: 'card', key })),
+      })),
+    };
+  });
 }
 
 function markdownSections(raw: string, ignoreComments: boolean): OutlineSection[] {
@@ -74,7 +118,7 @@ function markdownSections(raw: string, ignoreComments: boolean): OutlineSection[
       const level = heading[1]!.length;
       while (stack.length && stack.at(-1)!.level >= level) stack.pop();
       const title = heading[2]!.replace(/\s+#+\s*$/u, '').trim();
-      section = { title, move_id: title.split(/\s+/u, 1)[0], claims: [], children: [] };
+      section = { title, move_id: resolveMoveId(title), claims: [], children: [] };
       (stack.at(-1)?.section.children ?? sections).push(section);
       stack.push({ level, section });
     } else if (list) {
@@ -129,6 +173,7 @@ export async function checkReviewOutline(directory: string, options: {
   let section_count = 0;
   let claim_count = 0;
   let supported_claims = 0;
+  const singleSourceClaims: Array<{ claim_id: string; line?: number; section: string }> = [];
   function checkSection(section: OutlineSection): boolean {
     section_count++;
     let supported = false;
@@ -165,7 +210,7 @@ export async function checkReviewOutline(directory: string, options: {
             add('missing_abstract_only_label', `Add ${ABSTRACT_ONLY_LABEL} to this claim.`);
           }
         }
-        if (itemKeys.size === 1) add('single_source', 'All supporting cards come from one item.');
+        if (itemKeys.size === 1) singleSourceClaims.push({ claim_id: claim.claim_id, line: claim.line, section: section.title });
       }
     }
     if (supported && section.move_id) supportedMoves.add(section.move_id);
@@ -176,12 +221,25 @@ export async function checkReviewOutline(directory: string, options: {
     return supported;
   }
   for (const section of sections) checkSection(section);
+  // #33: fold per-claim single_source noise into one summary so coverage_gap stays visible.
+  if (singleSourceClaims.length) {
+    issues.push({
+      code: 'single_source',
+      message: `${singleSourceClaims.length} claim(s) are single-source (all supporting cards come from one item).`,
+    });
+  }
   if (!sections.length) issues.push({ code: 'unsupported_section', message: 'Outline has no sections or claims.' });
   const required_moves = writing_mode ? requiredMoves[writing_mode] : [];
   const covered_moves = required_moves.filter((move) => supportedMoves.has(move));
   const missing_moves = required_moves.filter((move) => !supportedMoves.has(move));
   for (const move of missing_moves) {
-    issues.push({ code: 'missing_required_move', section: move, message: 'Required move needs at least one claim citing a saved evidence card directly under its section.' });
+    const aliases = (MOVE_ALIASES[move] ?? [move]).filter((name) => name !== move).slice(0, 4).join('/');
+    const aliasHint = aliases ? ` (aliases: ${aliases})` : '';
+    issues.push({
+      code: 'missing_required_move',
+      section: move,
+      message: `No section maps to move \`${move}\`${aliasHint}; name a section starting with that id or a known alias, or use outline.json with section_id. Required move also needs at least one claim citing a saved evidence card directly under its section.`,
+    });
   }
   const uncited_item_keys = [...sources.items.keys()].filter((key) => !cited.has(key)).sort();
   if (uncited_item_keys.length) issues.push({ code: 'coverage_gap', message: `Uncited corpus items: ${uncited_item_keys.join(', ')}.` });

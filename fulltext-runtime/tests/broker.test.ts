@@ -75,6 +75,8 @@ function request(records: Array<Partial<FetchRecord>> = []): any {
       evidenceId: record.evidenceId ?? `doi:10.1000/example-${index}`,
       zoteroItemKey: record.zoteroItemKey ?? `ABCD123${index}`,
       doi: record.doi ?? `10.1000/example-${index}`,
+      arxivId: record.arxivId,
+      pmid: record.pmid,
       title: record.title ?? `Example article ${index}`,
       itemType: record.itemType ?? 'journalArticle', candidateUrls: record.candidateUrls ?? [],
     })) : [{ evidenceId: 'doi:10.1000/example', zoteroItemKey: 'ABCD1234', doi: '10.1000/example', title: 'Example article', itemType: 'journalArticle', candidateUrls: [] }],
@@ -111,6 +113,116 @@ describe('FulltextBroker OA-only jobs', () => {
     await expect(broker.submit({ ...request(), records: [{ ...request().records[0]!, title: 'Different article' }] }))
       .rejects.toEqual(expect.objectContaining({ code: 'REQUEST_ID_CONFLICT' }));
     await waitFor(broker, submitted.jobId, 'failed');
+  });
+
+  it('writes both failed candidates into the receipt attempts array', async () => {
+    const root = await temporaryDirectory();
+    const store = new FulltextStore(join(root, 'data'), join(root, 'exchange'));
+    const adapter: FulltextAdapter = {
+      providerNames: () => ['pmc', 'candidate-oa-url'],
+      async resolveCandidates() {
+        return [
+          { provider: 'pmc', url: 'https://pmc.example.org/a.pdf', accessMode: 'open_access_http', documentVersion: 'version_of_record', fileRole: 'main_article' },
+          { provider: 'candidate-oa-url', url: 'https://oa.example.org/b.pdf', accessMode: 'open_access_http', documentVersion: 'version_of_record', fileRole: 'main_article' },
+        ];
+      },
+      async download(candidate) {
+        if (candidate.provider === 'pmc') {
+          throw new FulltextError('RATE_LIMITED', 'Host paused', { httpStatus: 403 });
+        }
+        throw new FulltextError('DOWNLOAD_NOT_PDF', 'HTML interstitial', { httpStatus: 200 });
+      },
+    };
+    const broker = new FulltextBroker(store, adapter, async () => {
+      throw new Error('verifier should not run');
+    });
+    const submitted = await broker.submit(request([{}]));
+    const status = await waitFor(broker, submitted.jobId, 'failed');
+    expect(status.records[0]).toMatchObject({ error_code: 'DOWNLOAD_NOT_PDF' });
+    // Compact status stays free of attempt URLs; the receipt file carries them.
+    expect(JSON.stringify(status)).not.toContain('pmc.example.org');
+    const receipt = JSON.parse(await readFile(store.jobReceiptPath(submitted.jobId), 'utf8'));
+    expect(receipt.records[0].attempts).toEqual([
+      { provider: 'pmc', url: 'https://pmc.example.org/a.pdf', http_status: 403, outcome: 'RATE_LIMITED' },
+      { provider: 'candidate-oa-url', url: 'https://oa.example.org/b.pdf', http_status: 200, outcome: 'DOWNLOAD_NOT_PDF' },
+    ]);
+  });
+
+  it('accepts weak_title when the caller supplied explicit candidate_urls', async () => {
+    const root = await temporaryDirectory();
+    const bytes = new TextEncoder().encode('%PDF-1.4\nfixture title-only PDF bytes\n');
+    const broker = new FulltextBroker(
+      new FulltextStore(join(root, 'data'), join(root, 'exchange')),
+      new FakeAdapter(new Set(['doi:10.1000/manual-url'])),
+      async () => ({
+        sha256: sha256(bytes), md5: 'b'.repeat(32), bytes: bytes.byteLength, pageCount: 1,
+        level: 'weak_title', doiMatch: false, titleMatch: true, arxivMatch: false,
+      }),
+    );
+    const submitted = await broker.submit(request([{
+      evidenceId: 'doi:10.1000/manual-url',
+      zoteroItemKey: 'MANUAL01',
+      doi: '10.1000/manual-url',
+      title: 'Manual URL article',
+      candidateUrls: ['https://oa.example.org/article.pdf'],
+    }]));
+    const status = await waitFor(broker, submitted.jobId, 'complete');
+    expect(status.counts).toMatchObject({ requested: 1, verified: 1 });
+    const handoff = JSON.parse(await readFile(join(root, 'exchange', 'handoffs', `${status.handoff_id}.json`), 'utf8'));
+    expect(validateFulltextHandoff(handoff).records[0]?.verification).toMatchObject({
+      level: 'weak_title', doi_match: false, title_match: true,
+    });
+  });
+
+  it('still rejects weak_title as IDENTITY_MISMATCH without candidate_urls', async () => {
+    const root = await temporaryDirectory();
+    const bytes = new TextEncoder().encode('%PDF-1.4\nfixture title-only PDF bytes\n');
+    const broker = new FulltextBroker(
+      new FulltextStore(join(root, 'data'), join(root, 'exchange')),
+      new FakeAdapter(new Set(['doi:10.1000/example-0'])),
+      async () => ({
+        sha256: sha256(bytes), md5: 'b'.repeat(32), bytes: bytes.byteLength, pageCount: 1,
+        level: 'weak_title', doiMatch: false, titleMatch: true, arxivMatch: false,
+      }),
+    );
+    const submitted = await broker.submit(request([{}]));
+    const status = await waitFor(broker, submitted.jobId, 'failed');
+    expect(status.records[0]).toMatchObject({ error_code: 'IDENTITY_MISMATCH', state: 'unverified' });
+  });
+
+  it('accepts an arXiv PDF whose text has arXiv:id but not the DataCite DOI', async () => {
+    const root = await temporaryDirectory();
+    const bytes = new TextEncoder().encode('%PDF-1.4\nfixture arxiv verified bytes\n');
+    const adapter: FulltextAdapter = {
+      providerNames: () => ['arxiv'],
+      async resolveCandidates(record) {
+        return record.arxivId
+          ? [{ provider: 'arxiv', url: `https://arxiv.org/pdf/${record.arxivId}`, accessMode: 'open_access_http', documentVersion: 'preprint', fileRole: 'main_article' }]
+          : [];
+      },
+      async download() {
+        return { bytes, contentType: 'application/pdf' };
+      },
+    };
+    const broker = new FulltextBroker(
+      new FulltextStore(join(root, 'data'), join(root, 'exchange')),
+      adapter,
+      async (_bytes, target) => ({
+        sha256: sha256(bytes), md5: 'b'.repeat(32), bytes: bytes.byteLength, pageCount: 1,
+        level: target.arxivId === '2611.20368' ? 'strong_identifier' : 'mismatch',
+        doiMatch: false, titleMatch: true, arxivMatch: target.arxivId === '2611.20368',
+      }),
+    );
+    const submitted = await broker.submit(request([{
+      evidenceId: 'arxiv:2611.20368',
+      zoteroItemKey: 'ARXIV001',
+      doi: '10.48550/arXiv.2611.20368',
+      arxivId: '2611.20368',
+      title: 'HoloGene Methods',
+    }]));
+    const status = await waitFor(broker, submitted.jobId, 'complete');
+    expect(status.counts).toMatchObject({ requested: 1, verified: 1 });
+    expect(status.handoff_id).toMatch(/^fth-/);
   });
 
   it('keeps trying other hosts after one host is rate limited and surfaces the warning', async () => {
@@ -221,9 +333,10 @@ describe('institutional HTTP routing', () => {
     });
     expect(h.saveJob.mock.calls.map(([job]) => job.state)).toEqual(expect.arrayContaining(['retrieving_institutional_pdf', 'validating_institutional_candidate']));
     expect(persisted?.request).toEqual({ requestId: 'a'.repeat(64), routePolicy });
-    const outputs = [JSON.stringify(status), JSON.stringify(h.saveJob.mock.calls), rawHandoff,
-      await readFile(h.store.jobPath(jobId), 'utf8'), await readFile(h.store.jobReceiptPath(jobId), 'utf8')];
-    expect(outputs.join('\n')).not.toMatch(/https:\/\/example\.edu|fixture-marker|oa-signature/);
+    // Compact status and handoff stay URL-free; receipt attempts may name the candidate URL.
+    expect([JSON.stringify(status), rawHandoff].join('\n')).not.toMatch(/https:\/\/example\.edu|fixture-marker|oa-signature/);
+    const receipt = JSON.parse(await readFile(h.store.jobReceiptPath(jobId), 'utf8'));
+    expect(receipt.records[0].attempts?.some((attempt: { provider: string }) => attempt.provider === 'institutional-openurl')).toBe(true);
   });
 
   it('stops before institutional resolution when OA verifies and bars automatic attachments for PMID-only parents', async () => {
@@ -279,9 +392,18 @@ describe('institutional HTTP routing', () => {
       expect(status.records[0]).toMatchObject({
         error_code: 'PUBLISHER_ROUTE_CHANGED', message: 'The HTTP request could not be completed. Check network access or try another legal source.',
       });
-      const outputs = [JSON.stringify(status), JSON.stringify(diagnostic.mock.calls),
-        await readFile(h.store.jobPath(jobId), 'utf8'), await readFile(h.store.jobReceiptPath(jobId), 'utf8')];
-      expect(outputs.join('\n')).not.toMatch(/https:\/\/example\.edu|fixture-marker|Fixture transport exception/);
+      // Status and stderr stay free of resolver URLs/secrets; receipt attempts keep host+path only.
+      expect([JSON.stringify(status), JSON.stringify(diagnostic.mock.calls)].join('\n'))
+        .not.toMatch(/https:\/\/example\.edu|fixture-marker|Fixture transport exception/);
+      const receipt = JSON.parse(await readFile(h.store.jobReceiptPath(jobId), 'utf8'));
+      expect(receipt.records[0].attempts).toEqual([
+        expect.objectContaining({
+          provider: 'institutional-openurl',
+          url: 'https://example.edu/resolve',
+          outcome: 'PUBLISHER_ROUTE_CHANGED',
+        }),
+      ]);
+      expect(JSON.stringify(receipt)).not.toContain('fixture-marker');
     } finally {
       diagnostic.mockRestore();
     }

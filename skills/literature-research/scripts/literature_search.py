@@ -29,7 +29,13 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
 
 # Shared TLS trust (system certs, custom CA env vars, explicit insecure).
 # Lives next to this script; the literature-manager script imports it too.
-import workbench_tls
+try:
+    import workbench_tls
+except ImportError as exc:  # pragma: no cover - exercised via subprocess -I
+    raise SystemExit(
+        "Missing sibling module workbench_tls. "
+        "Run via: uv run literature-research/scripts/literature_search.py ..."
+    ) from exc
 from journal_matching import journal_name_key
 
 sanitize_url = workbench_tls.sanitize_url
@@ -965,6 +971,9 @@ def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
             text_of(article.find(path))
             for path in (".//Journal/ISOAbbreviation", ".//MedlineJournalInfo/MedlineTA")
         ]
+        volume = text_of(article.find(".//JournalIssue/Volume"))
+        issue = text_of(article.find(".//JournalIssue/Issue"))
+        pages = text_of(article.find(".//Pagination/MedlinePgn"))
         records.append(
             {
                 "source": "pubmed",
@@ -983,6 +992,9 @@ def parse_pubmed_xml(xml_text: str) -> list[dict[str, Any]]:
                 "journal_abbreviations": list(dict.fromkeys(name for name in abbreviations if name)),
                 "mesh_terms": [term for term in mesh_terms if term],
                 "article_types": [kind for kind in article_types if kind],
+                "volume": volume,
+                "issue": issue,
+                "pages": pages,
             }
         )
     return records
@@ -2922,6 +2934,12 @@ def command_merge_rank(args: argparse.Namespace) -> None:
         baseline_records = baseline_payload.get("records", baseline_payload if isinstance(baseline_payload, list) else [])
     ranked, delta = search_quality.apply_incremental(ranked, baseline_records)
     ranked = search_quality.sort_ranked(ranked)
+    total_before_truncation = len(ranked)
+    if total_before_truncation > args.top_n:
+        print(
+            f"truncated {total_before_truncation} -> {args.top_n} (--top-n)",
+            file=sys.stderr,
+        )
     output = {
         "created_at": current_date(),
         "query_plan": load_json(args.query_plan) if args.query_plan else None,
@@ -2931,6 +2949,7 @@ def command_merge_rank(args: argparse.Namespace) -> None:
         "input_count": len(all_records),
         "deduplicated_count": len(deduped),
         "top_n": args.top_n,
+        "total_before_truncation": total_before_truncation,
         "records": ranked[: args.top_n],
     }
     if delta is not None:

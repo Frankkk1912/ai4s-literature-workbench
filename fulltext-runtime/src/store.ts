@@ -161,6 +161,14 @@ export class FulltextStore {
         zotero_item_key: record.zoteroItemKey,
         state: record.state,
         error_code: record.errorCode ?? null,
+        ...(record.attempts?.length ? {
+          attempts: record.attempts.map((attempt) => ({
+            provider: attempt.provider,
+            url: attempt.url,
+            http_status: attempt.http_status,
+            outcome: attempt.outcome,
+          })),
+        } : {}),
       })),
       updated_at: job.updatedAt,
     });

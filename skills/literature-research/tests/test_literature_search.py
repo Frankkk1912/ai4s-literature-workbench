@@ -129,6 +129,9 @@ class TestParsePubMedXML(unittest.TestCase):
         self.assertIn("1234-5679", rec["issns"])
         self.assertIn("EXAMPLE-GENE protein, human", rec["mesh_terms"])
         self.assertIn("Heart Failure", rec["mesh_terms"])
+        self.assertEqual(rec["volume"], "133")
+        self.assertEqual(rec["issue"], "5")
+        self.assertEqual(rec["pages"], "e123–e134")
 
     def test_second_record_review(self) -> None:
         rec = self.records[1]
@@ -339,6 +342,51 @@ class TestMergeRankEndToEnd(unittest.TestCase):
         # Top record should have EXAMPLE-GENE in title
         self.assertIn("EXAMPLE-GENE", scored[0]["title"])
 
+    def test_merge_rank_top_n_truncation_warning(self) -> None:
+        """#2: --top-n must warn on stderr and record total_before_truncation."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            input_path = tmp_path / "source.json"
+            output_path = tmp_path / "ranked_all.json"
+            records = [
+                {
+                    "id": f"id-{i}",
+                    "source": "pubmed",
+                    "title": f"Paper {i} EXAMPLE-GENE heart",
+                    "abstract": "cardiac EXAMPLE-GENE",
+                    "journal": "J",
+                    "year": 2020 + i,
+                    "doi": f"10.1/{i}",
+                    "url": f"https://example.com/{i}",
+                    "issns": [],
+                    "authors": [],
+                }
+                for i in range(5)
+            ]
+            input_path.write_text(
+                json.dumps({"source": "pubmed", "records": records}),
+                encoding="utf-8",
+            )
+            stderr = io.StringIO()
+            args = argparse.Namespace(
+                inputs=[str(input_path)],
+                output=str(output_path),
+                csv=None,
+                query_plan=None,
+                keywords="EXAMPLE-GENE",
+                top_n=3,
+                baseline=None,
+                citation_weight="none",
+            )
+            with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()):
+                ls.command_merge_rank(args)
+            err = stderr.getvalue()
+            self.assertIn("truncated 5 -> 3 (--top-n)", err)
+            payload = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["total_before_truncation"], 5)
+            self.assertEqual(payload["top_n"], 3)
+            self.assertEqual(len(payload["records"]), 3)
+
 
 class TestRenderReport(unittest.TestCase):
     """Snapshot test: report contains expected section headers."""
@@ -369,6 +417,30 @@ class TestRenderReport(unittest.TestCase):
             self.assertNotIn("证据概览", text)
         finally:
             Path(tmp_path).unlink(missing_ok=True)
+
+
+class TestWorkbenchTlsImportHint(unittest.TestCase):
+    """#3: bare python -I without sibling modules must point at uv run."""
+
+    def test_import_error_mentions_uv_run(self) -> None:
+        import shutil
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            isolated = Path(tmp)
+            # Copy only the entry script so sibling workbench_tls is missing.
+            shutil.copy2(SCRIPT_DIR / "literature_search.py", isolated / "literature_search.py")
+            result = subprocess.run(
+                [sys.executable, "-I", str(isolated / "literature_search.py"), "--help"],
+                cwd=str(isolated),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            combined = (result.stdout or "") + (result.stderr or "")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("uv run literature-research/scripts/literature_search.py", combined)
+            self.assertIn("workbench_tls", combined)
 
 
 class TestWriteCSVExtraFields(unittest.TestCase):
@@ -2561,7 +2633,8 @@ class TestRecommendPriority(unittest.TestCase):
             self.assertTrue(sidecar_path.exists())
             sidecar = ls.load_json(sidecar_path)
             self.assertEqual(sidecar["artifact_type"], "literature-priority-recommendations")
-            self.assertEqual(sidecar["scope"], Path(output_dir).name)
+            # Scope is slugified (underscores → hyphens), matching project_scope_slug().
+            self.assertEqual(sidecar["scope"], ls.project_scope_slug(Path(output_dir).name))
             self.assertIn("doi:10.1000/core", sidecar["recommendations"])
             self.assertEqual(sidecar["recommendations"]["doi:10.1000/core"]["priority"], 3)
             report = Path(output_dir, "report.md").read_text(encoding="utf-8")

@@ -11,9 +11,9 @@ import { StyleResolver } from '../../../src/features/citation/styles.js';
 import { buildReviewCorpus } from '../../../src/features/review/corpus.js';
 import { addReviewEvidence } from '../../../src/features/review/evidence-store.js';
 import { initReviewProject, reviewDirectory } from '../../../src/features/review/project.js';
-import { exportReviewDraft } from '../../../src/features/review/render.js';
+import { exportReviewDraft, polishBibliographyEntry } from '../../../src/features/review/render.js';
 import { verifyReviewDraft } from '../../../src/features/review/verify.js';
-import { article, fixture, itemsScope, reviewMock } from './helpers.js';
+import { article, fixture, gold, itemsScope, pdf, reviewMock } from './helpers.js';
 
 const gb = 'china-national-standard-gb-t-7714-2015-numeric';
 const superscript = 'vancouver-superscript';
@@ -383,6 +383,17 @@ describe('review export', () => {
     `);
   });
 
+  it('strips markdown headings and emphasis from rtf_scan without breaking cite markers (#28)', async () => {
+    const mock = await project();
+    const draft = '## 1. 标题\n\n结论是 **粗体** 结果 [@ENITEM01].';
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'rtf_scan' }, mock.ctx);
+    expect(result.content).not.toContain('##');
+    expect(result.content).not.toContain('**');
+    // encodeScanRtf escapes braces; the scannable cite payload remains intact.
+    expect(result.content).toContain('\\{Garcia, "A & B < C", 2021\\}');
+    expect(result.content).toMatch(/\\u-?\d+\?/u); // CJK still RTF-escaped
+  });
+
   it('writes an audit table with identifiers, support and applied semantic verdicts', async () => {
     const mock = await project();
     const key = 'ENITEM01';
@@ -397,5 +408,40 @@ describe('review export', () => {
     ]);
     const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown' }, mock.ctx);
     expect(await readFile(result.audit_path, 'utf8')).toContain('| ENITEM01 | 10.1234/example | 12345678 | 1 | abstract | unsupported |');
+  });
+
+  it('polishes zh-CN bibliography spacing and suppresses Internet/载于 terms (#27)', () => {
+    expect(polishBibliographyEntry('1.Smith J. Title [网际网络]. 2023年; 载于: https://example.com', 'zh-CN'))
+      .toBe('1. Smith J. Title. 2023年; https://example.com');
+    expect(polishBibliographyEntry('12.Garcia. Title.', 'en-US')).toBe('12. Garcia. Title.');
+  });
+
+  it('renders volume/issue/pages in Vancouver markdown bibliography (#27)', async () => {
+    const mock = await project();
+    const result = await exportReviewDraft(mock.directory, 'First [@item:ENITEM01].', {
+      format: 'markdown', style: 'vancouver', locale: 'en-US',
+    }, mock.ctx);
+    expect(result.content).toMatch(/4\(2\):\s*11/u);
+    expect(result.content).toMatch(/^1\. /mu);
+  });
+
+  it('auto-fills citation locators from exact card page_label when the marker omits them (#26)', async () => {
+    const mock = await project();
+    const key = 'ENITEM01';
+    const quote = gold['en-single-column.pdf'].quotes[0]!.quote;
+    const page_label = gold['en-single-column.pdf'].quotes[0]!.page_label;
+    mock.children.set(key, [pdf('ENFILE01')]);
+    mock.pdfFiles.set('ENFILE01', await readFile(fixture('en-single-column.pdf')));
+    await buildReviewCorpus(mock.directory, mock.ctx, { force: true });
+    const added = await addReviewEvidence(mock.directory, [{
+      item_key: key, quote, claim: 'A plateau occurred.', claim_type: 'finding',
+    }]);
+    expect(added.results[0]).toMatchObject({ status: 'accepted', page_source: 'exact', page_label });
+    const draft = `A plateau occurred [@EC-${key}-0001].`;
+    const result = await exportReviewDraft(mock.directory, draft, { format: 'markdown', style: 'apa' }, mock.ctx);
+    expect(result.bibliography_audit).toMatchObject([{
+      item_key: key, citation_locators: page_label, evidence_page_labels: page_label,
+    }]);
+    expect(result.content).toMatch(new RegExp(`p\\.\\s*${page_label}`, 'u'));
   });
 });

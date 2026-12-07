@@ -111,7 +111,13 @@ describe('setup status groups', () => {
 
   it('says which of the two things Zotero needs when it cannot be read', () => {
     const closed = evaluateSetup({ ...baseFacts(), zotero: { ...baseFacts().zotero, localState: 'unreachable' } });
-    expect(closed.find((i) => i.id === 'zotero_read')?.detail.en).toMatch(/Open Zotero/);
+    const closedDetail = closed.find((i) => i.id === 'zotero_read')!.detail;
+    expect(closedDetail.en).toMatch(/Open Zotero/);
+    expect(closedDetail.en).toMatch(/Find Available PDF/u);
+    expect(closedDetail.zh).toMatch(/查找可用 PDF/u);
+    const probeError = evaluateSetup({ ...baseFacts(), zotero: { ...baseFacts().zotero, localState: 'error' } });
+    expect(probeError.find((i) => i.id === 'zotero_read')?.detail.en).toMatch(/Something is listening/u);
+    expect(probeError.find((i) => i.id === 'zotero_read')?.detail.en).toMatch(/Find Available PDF/u);
     const off = evaluateSetup({ ...baseFacts(), zotero: { ...baseFacts().zotero, localState: 'forbidden' } });
     const detail = off.find((i) => i.id === 'zotero_read')!.detail;
     expect(detail.en).toMatch(/Zotero is open, but/);

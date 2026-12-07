@@ -1,7 +1,7 @@
 import { ZodError } from 'zod';
 import { loadReviewCorpus } from '../review/corpus.js';
 import { evidenceSourceProblem, meetsEvidenceQuoteMinimum } from '../review/evidence-store.js';
-import { normalizeForMatch } from '../review/match-normalization.js';
+import { dehyphenateLineBreaks, normalizeForMatch } from '../review/match-normalization.js';
 import { loadReviewProject } from '../review/project.js';
 import { sameLibrary } from './notes.js';
 import { quoteForPromotion } from './promote.js';
@@ -73,7 +73,9 @@ export async function listCloseReadingPassages(dataDir: string, directory: strin
       const { unit_id, kind, quote_status, annotation_key, annotation_state, page_label, page_source, char_start, char_end } = unit;
       const abstractOnly = candidate.source.text_source === 'abstract';
       candidates.push({
-        item_key, title, unit_id, revision: reading.revision, kind, sections, quote: candidate.quote, quote_status,
+        item_key, title, unit_id, revision: reading.revision, kind, sections,
+        // Return de-hyphenated text so pasted quotes are not truncated at PDF end-of-line hyphens (#12).
+        quote: dehyphenateLineBreaks(candidate.quote), quote_status,
         ...candidate.source, annotation_key, annotation_state, page_label, page_source, char_start, char_end,
         support_tier: abstractOnly ? 'abstract' : 'full_text', text_notice: abstractOnly ? '仅有摘要' : undefined,
       });

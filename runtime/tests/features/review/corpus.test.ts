@@ -186,8 +186,24 @@ describe('review corpus', () => {
     const directory = await mock.init(itemsScope([...mock.items.keys()]));
     const result = await buildReviewCorpus(directory, mock.ctx, { zotero_data_dir: zoteroData, linked_attachment_base_dir: linkedBase });
     expect(result.failures).toEqual([
-      { item_key: 'LINKED01', reasons: ['unsafe_local_path', 'pdf_text_unavailable'] },
-      { item_key: 'MANAGED1', reasons: ['unsafe_local_path', 'pdf_text_unavailable'] },
+      { item_key: 'LINKED01', reasons: expect.arrayContaining(['linked_file_outside_base_dir', 'pdf_text_unavailable']) },
+      { item_key: 'MANAGED1', reasons: expect.arrayContaining(['linked_file_outside_base_dir', 'pdf_text_unavailable']) },
     ]);
+  });
+
+  it.skipIf(process.platform === 'win32')('reports foreign Windows absolute linked_file paths (#36)', async () => {
+    const mock = reviewMock(dataDir, { local: true });
+    const zoteroData = join(dataDir, 'zotero');
+    await mkdir(zoteroData, { recursive: true });
+    mock.items.set('WINLINK1', article('WINLINK1'));
+    mock.children.set('WINLINK1', [pdf('WINFILE1', {
+      linkMode: 'linked_file',
+      path: 'E:\\Zotero Attachment\\Hansen et al.pdf',
+    })]);
+    const directory = await mock.init(itemsScope(['WINLINK1']));
+    const result = await buildReviewCorpus(directory, mock.ctx, { zotero_data_dir: zoteroData });
+    const failure = result.failures.find((entry) => entry.item_key === 'WINLINK1');
+    expect(failure?.reasons.some((reason) => reason.startsWith('linked_file_absolute_foreign_path'))).toBe(true);
+    expect(failure?.reasons.some((reason) => reason.includes('E:\\'))).toBe(true);
   });
 });

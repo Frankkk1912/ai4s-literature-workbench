@@ -52,17 +52,36 @@ describe('AI Summary context', () => {
       ITEM0002: { key: 'ITEM0002', version: 5, data: { itemType: 'journalArticle', title: 'No abstract', abstractNote: '' } },
     } as Record<string, any>;
     const ctx = {
+      web: { hasKey: false },
       router: {
         defaultLibrary: () => library,
         getItem: vi.fn(async (key) => structuredClone(items[key])),
       },
     } as any;
     const result = await aiSummaryContext.handler({ item_keys: ['ITEM0001', 'ITEM0002'] }, ctx);
-    expect(result.structuredContent).toMatchObject({ language: 'zh-CN', mode: 'missing' });
+    expect(result.structuredContent).toMatchObject({ language: 'zh-CN', mode: 'missing', version_source: 'local' });
     expect(result.structuredContent?.summary).toMatchObject({ candidate: 1, skipped: 1 });
     const candidate = (result.structuredContent?.items as any[])[0];
-    expect(candidate).toMatchObject({ item_key: 'ITEM0001', language: 'zh-CN', existing_summary_state: 'missing' });
+    expect(candidate).toMatchObject({
+      item_key: 'ITEM0001', language: 'zh-CN', existing_summary_state: 'missing', version_source: 'local',
+    });
     expect(candidate.abstract).toBe(abstract);
+  });
+
+  it('prefers cloud versions when a Web API key is available (#42)', async () => {
+    const local = { key: 'ITEM0001', version: 1732, data: { itemType: 'journalArticle', title, abstractNote: abstract, extra: '' } };
+    const cloud = { key: 'ITEM0001', version: 41692, data: { itemType: 'journalArticle', title, abstractNote: abstract, extra: '' } };
+    const ctx = {
+      web: { hasKey: true, getItem: vi.fn(async () => structuredClone(cloud)) },
+      router: { defaultLibrary: () => library, getItem: vi.fn(async () => structuredClone(local)) },
+    } as any;
+    const result = await aiSummaryContext.handler({ item_keys: ['ITEM0001'] }, ctx);
+    expect(result.structuredContent).toMatchObject({ version_source: 'cloud' });
+    expect((result.structuredContent?.items as any[])[0]).toMatchObject({
+      version: 41692, version_source: 'cloud',
+    });
+    expect(ctx.web.getItem).toHaveBeenCalled();
+    expect(ctx.router.getItem).not.toHaveBeenCalled();
   });
 
   it('keeps current summaries unchanged in missing mode and exposes them in refresh mode', async () => {
@@ -70,7 +89,10 @@ describe('AI Summary context', () => {
       itemType: 'journalArticle', title, abstractNote: abstract,
       extra: mergeAiSummaryExtra('', payload()),
     } };
-    const ctx = { router: { defaultLibrary: () => library, getItem: vi.fn(async () => structuredClone(item)) } } as any;
+    const ctx = {
+      web: { hasKey: false },
+      router: { defaultLibrary: () => library, getItem: vi.fn(async () => structuredClone(item)) },
+    } as any;
     const missing = await aiSummaryContext.handler({ item_keys: ['ITEM0001'] }, ctx);
     expect(missing.structuredContent?.summary).toMatchObject({ candidate: 0, unchanged: 1 });
     const refresh = await aiSummaryContext.handler({ item_keys: ['ITEM0001'], mode: 'refresh' }, ctx);
@@ -80,6 +102,21 @@ describe('AI Summary context', () => {
 });
 
 describe('AI Summary application', () => {
+  it('dry-runs a Extra preview without writing (#43)', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ai-summaries-dry-'));
+    const item = { key: 'ITEM0001', version: 4, data: {
+      itemType: 'journalArticle', title, abstractNote: abstract, extra: 'Human note',
+    } };
+    const patchItem = vi.fn();
+    const ctx = { config: { dataDir }, web: { getItem: vi.fn(async () => structuredClone(item)), patchItem } } as any;
+    const result = await executeAiSummaries(ctx, library, {
+      trigger: 'explicit-user-request', mode: 'missing', dry_run: true, items: [recommendation()],
+    });
+    expect(result).toMatchObject({ dry_run: true, status: 'preview', version_source: 'cloud' });
+    expect((result.actions as any[])[0]).toMatchObject({ decision: 'create', text: recommendation().text });
+    expect(patchItem).not.toHaveBeenCalled();
+  });
+
   it('creates only AI4S-Summary Extra, preserves other metadata, and writes plan/receipt', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'ai-summaries-'));
     const item = { key: 'ITEM0001', version: 4, data: {

@@ -8,6 +8,33 @@ import { loadPdfjs } from './lib/pdfjs-loader.js';
 import type { PdfVerification } from './domain.js';
 
 const DOI_PATTERN = /10\.\d{4,9}\/[\w.()/:;-]+/gi;
+const ARXIV_ID = /^(?:[a-z-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/i;
+
+/** Strip a leading `arXiv:` and keep only well-formed ids (with optional version). */
+export function normalizeArxivId(value: string | undefined): string | null {
+  if (!value) return null;
+  const id = value.trim().replace(/^arxiv:\s*/i, '');
+  return ARXIV_ID.test(id) ? id : null;
+}
+
+/** DataCite DOI form `10.48550/arXiv.<id>` → bare arXiv id. */
+export function arxivIdFromDoi(doi: string | undefined): string | null {
+  if (!doi) return null;
+  const match = /^10\.48550\/arxiv\.(.+)$/i.exec(normalizeDoi(doi));
+  return match ? normalizeArxivId(match[1] ?? '') : null;
+}
+
+function arxivBase(id: string): string {
+  return id.replace(/v\d+$/i, '');
+}
+
+/** A text hit on `arXiv:<id>` or `arxiv.org/abs/<id>` counts as the strong identifier. */
+export function arxivAppearsInText(text: string, arxivId: string): boolean {
+  const base = arxivBase(arxivId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!base) return false;
+  const needle = `${base}(?:v\\d+)?`;
+  return new RegExp(`(?:arxiv:\\s*|arxiv\\.org/abs/)${needle}\\b`, 'i').test(text);
+}
 
 function tokens(value: string): Set<string> {
   return new Set(value.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -25,7 +52,7 @@ function titleMatches(expected: string, observed: string): boolean {
 
 export async function verifyPdf(
   bytes: Uint8Array,
-  target: { doi: string; title: string },
+  target: { doi: string; title: string; arxivId?: string },
 ): Promise<PdfVerification> {
   if (bytes.byteLength < 256 || new TextDecoder('latin1').decode(bytes.subarray(0, 8)) !== '%PDF-1.4' && !new TextDecoder('latin1').decode(bytes.subarray(0, 8)).startsWith('%PDF-')) {
     throw new FulltextError('DOWNLOAD_NOT_PDF', 'Downloaded content does not have a PDF signature.');
@@ -75,14 +102,17 @@ export async function verifyPdf(
   const text = chunks.join(' ');
   const expectedDoi = normalizeDoi(target.doi);
   const foundDois = new Set((text.match(DOI_PATTERN) ?? []).map(normalizeDoi));
-  const doiMatch = foundDois.has(expectedDoi);
+  const doiMatch = Boolean(expectedDoi) && foundDois.has(expectedDoi);
+  const expectedArxiv = normalizeArxivId(target.arxivId) ?? arxivIdFromDoi(target.doi);
+  const arxivMatch = Boolean(expectedArxiv && arxivAppearsInText(text, expectedArxiv));
+  const identifierMatch = doiMatch || arxivMatch;
   const titleMatch = titleMatches(target.title, text);
-  const level: PdfVerification['level'] = doiMatch && titleMatch ? 'strong_identifier'
-    : doiMatch ? 'unverified'
+  const level: PdfVerification['level'] = identifierMatch && titleMatch ? 'strong_identifier'
+    : identifierMatch ? 'unverified'
       : titleMatch ? 'weak_title'
         : 'mismatch';
   return {
     sha256: sha256(bytes), md5: md5(bytes), bytes: bytes.byteLength, pageCount: doc.numPages,
-    level, doiMatch, titleMatch,
+    level, doiMatch, titleMatch, arxivMatch,
   };
 }

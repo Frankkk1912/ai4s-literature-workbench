@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeForMatch, normalizeForMatchWithOffsets } from '../../../src/features/review/text-layer.js';
+import {
+  dehyphenateLineBreaks,
+  normalizeForMatch,
+  normalizeForMatchWithOffsets,
+  normalizeQuoteNeedle,
+} from '../../../src/features/review/text-layer.js';
 import { tokenize } from '../../../src/features/search/tokenize.js';
 
 describe('normalizeForMatch', () => {
@@ -16,6 +21,13 @@ describe('normalizeForMatch', () => {
   ])('normalizes %j with and without a source map', (raw, expected) => {
     expect(normalizeForMatch(raw)).toBe(expected);
     expect(normalizeForMatchWithOffsets(raw).text).toBe(expected);
+  });
+
+  it('dehyphenates PDF line breaks and trims a trailing soft hyphen on quote needles (#12)', () => {
+    expect(dehyphenateLineBreaks('Lysis Buf-\nfer')).toBe('Lysis Buffer');
+    expect(normalizeQuoteNeedle('Lysis Buf-')).toBe('Lysis Buf');
+    expect(normalizeQuoteNeedle('Lysis Buf-\nfer')).toBe('Lysis Buffer');
+    expect(normalizeQuoteNeedle('their left ventricu-')).toBe('their left ventricu');
   });
 
   it('maps expanded glyphs, composed characters, and deleted breaks back to UTF-16 slices', () => {

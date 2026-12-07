@@ -6,15 +6,29 @@ import type { ItemQuery, ItemResult, ListResult } from './web-client.js';
  *   ok           Zotero answered
  *   forbidden    Zotero is running but "Allow other applications on this computer to
  *                communicate with Zotero" is off (it answers 403)
- *   unreachable  nothing answered: Zotero is closed, or on another port
+ *   unreachable  nothing is listening on the local API port (Zotero closed / wrong port)
+ *   error        something answered, but the probe request failed for another reason
+ *                (non-403 HTTP, parse failure). Find Available PDF can still work via the add-on.
  */
-export type LocalState = 'ok' | 'forbidden' | 'unreachable';
+export type LocalState = 'ok' | 'forbidden' | 'unreachable' | 'error';
 
 export interface LocalProbe {
   state: LocalState;
   /** Set by Zotero 10 and later, which also accept writes through the local API. */
   serverId?: string;
   version?: string;
+  /** Optional detail when state is error or unreachable. */
+  reason?: string;
+}
+
+function isConnectionFailure(err: unknown): boolean {
+  if (err instanceof LocalApiError) return false;
+  const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code ?? '') : '';
+  if (['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EHOSTUNREACH', 'EPIPE'].includes(code)) return true;
+  const message = err instanceof Error ? err.message : String(err);
+  if (/ECONNREFUSED|ECONNRESET|fetch failed|socket hang up|network/iu.test(message)) return true;
+  const cause = err instanceof Error ? err.cause : undefined;
+  return cause != null && cause !== err ? isConnectionFailure(cause) : false;
 }
 
 /** A non-2xx answer from the desktop connection. */
@@ -94,9 +108,14 @@ export class LocalApiClient {
         version: headers.get('x-zotero-version') ?? undefined,
       };
     } catch (err) {
-      return {
-        state: err instanceof LocalApiError && err.status === 403 ? 'forbidden' : 'unreachable',
-      };
+      if (err instanceof LocalApiError && err.status === 403) return { state: 'forbidden' };
+      if (isConnectionFailure(err)) {
+        return { state: 'unreachable', reason: 'connection_refused' };
+      }
+      const reason = err instanceof LocalApiError
+        ? `http_${err.status}`
+        : err instanceof Error ? err.name || 'probe_failed' : 'probe_failed';
+      return { state: 'error', reason };
     }
   }
 

@@ -16,7 +16,7 @@ function regularItem(data: any): boolean {
   return !['attachment', 'note', 'annotation'].includes(String(data.itemType ?? ''));
 }
 
-function project(item: any, mode: SummaryMode, language: string): {
+function project(item: any, mode: SummaryMode, language: string, versionSource: 'cloud' | 'local'): {
   candidate?: Record<string, unknown>;
   result?: Record<string, unknown>;
   outcome: 'candidate' | 'unchanged' | 'stale' | 'skipped' | 'conflicted';
@@ -26,7 +26,7 @@ function project(item: any, mode: SummaryMode, language: string): {
   const version = versionOf(item);
   const title = normalizeEvidenceText(data.title);
   const abstract = normalizeEvidenceText(data.abstractNote);
-  const base = { item_key: itemKey, version, title: title || '(untitled)' };
+  const base = { item_key: itemKey, version, version_source: versionSource, title: title || '(untitled)' };
   if (!regularItem(data)) {
     return { outcome: 'skipped', result: { ...base, outcome: 'skipped', reason: 'unsupported-item-type' } };
   }
@@ -60,7 +60,7 @@ const aiSummaryContext: ToolDefinition = {
   name: 'zotero_ai_summary_context',
   title: 'Prepare AI Summary context',
   description:
-    'Read one item set or collection for explicitly requested one-sentence AI summaries. Returns only title-and-abstract evidence, stable input hashes, item versions, and existing AI4S-Summary state. Default language is Chinese (zh-CN). In missing mode, current or stale summaries are not regenerated; use refresh only when the user explicitly asks to refresh or overwrite. No writes.',
+    'Read one item set or collection for explicitly requested one-sentence AI summaries. Returns only title-and-abstract evidence, stable input hashes, item versions, version_source (cloud when a Web API key is available, else local), and existing AI4S-Summary state. Prefer cloud versions because zotero_apply_ai_summaries writes through the cloud Web API. Default language is Chinese (zh-CN). In missing mode, current or stale summaries are not regenerated; use refresh only when the user explicitly asks to refresh or overwrite. No writes.',
   inputSchema: {
     item_keys: z.array(z.string().regex(/^[A-Z0-9]{8}$/)).min(1).max(50).optional(),
     collection_key: z.string().regex(/^[A-Z0-9]{8}$/).optional(),
@@ -81,13 +81,25 @@ const aiSummaryContext: ToolDefinition = {
     const library: LibraryRef = args.library_id
       ? { type: args.library_type ?? 'group', id: args.library_id }
       : ctx.router.defaultLibrary();
+    const preferCloud = ctx.web.hasKey === true;
+    const versionSource: 'cloud' | 'local' = preferCloud ? 'cloud' : 'local';
+    const readItem = async (key: string) => preferCloud
+      ? ctx.web.getItem(library, key)
+      : ctx.router.getItem(key, { library });
     const rawItems: any[] = [];
     let totalResults = 0;
     let libraryVersion: number | undefined;
     const start = args.start ?? 0;
     if (args.item_keys) {
-      for (const key of args.item_keys) rawItems.push(await ctx.router.getItem(key, { library }));
+      for (const key of args.item_keys) rawItems.push(await readItem(key));
       totalResults = rawItems.length;
+    } else if (preferCloud) {
+      const result = await ctx.web.listItems(library, {
+        collectionKey: args.collection_key, top: true, limit: args.limit ?? 25, start,
+      });
+      rawItems.push(...result.data);
+      totalResults = result.totalResults;
+      libraryVersion = result.lastModifiedVersion;
     } else {
       const result = await ctx.router.searchItems({
         library, collectionKey: args.collection_key, top: true, limit: args.limit ?? 25, start,
@@ -100,7 +112,7 @@ const aiSummaryContext: ToolDefinition = {
     const results: Record<string, unknown>[] = [];
     const counts = { candidate: 0, unchanged: 0, stale: 0, skipped: 0, conflicted: 0 };
     for (const item of rawItems) {
-      const projected = project(item, mode, language);
+      const projected = project(item, mode, language, versionSource);
       counts[projected.outcome] += 1;
       if (projected.candidate) candidates.push(projected.candidate);
       if (projected.result) results.push(projected.result);
@@ -109,7 +121,7 @@ const aiSummaryContext: ToolDefinition = {
     return ok({
       library, scope: args.collection_key ? { type: 'collection', collection_key: args.collection_key } : { type: 'items' },
       mode, language, items: candidates, results, summary: counts, totalResults, libraryVersion,
-      start, next_start: nextStart,
+      start, next_start: nextStart, version_source: versionSource,
       rules: { basis: 'title-abstract', one_sentence: true, max_characters: 240, markdown: false,
         default_language: 'zh-CN', no_external_knowledge: true },
     }, `Prepared ${candidates.length} AI Summary candidate(s); unchanged=${counts.unchanged}, stale=${counts.stale}, skipped=${counts.skipped}, conflicts=${counts.conflicted}.`);

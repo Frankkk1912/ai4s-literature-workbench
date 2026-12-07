@@ -1,5 +1,5 @@
 export interface DraftReference {
-  kind: 'card' | 'item' | 'pmid' | 'doi' | 'invalid';
+  kind: 'card' | 'item' | 'pmid' | 'doi' | 'no_citation' | 'invalid';
   key: string;
   locator?: string;
 }
@@ -41,6 +41,8 @@ function reference(text: string): DraftReference {
   const key = match?.[1] ?? text.trim().replace(/^@/u, '');
   const locator = match?.[2]?.trim().match(LOCATOR)?.[1]?.replace(/\s*[-‐‑–—−]\s*/gu, '–');
   if (!match || (match[2] !== undefined && !locator)) return { kind: 'invalid', key };
+  // Deliberate uncited reasoning / inference sentence (#18 顺带 / #24).
+  if (/^no[-_]?citation$/iu.test(key)) return { kind: 'no_citation', key: 'no-citation' };
   if (/^EC-[A-Z0-9]+-\d{4}$/u.test(key) && !key.endsWith('-0000')) return { kind: 'card', key, locator };
   const pmid = key.match(/^pmid:(\d{5,9})$/iu)?.[1];
   if (pmid) return { kind: 'pmid', key: pmid, ...(locator ? { locator } : {}) };
