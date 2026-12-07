@@ -1,13 +1,20 @@
-# Report-Stage Semantic Tag Candidates
+# Agent Tag Recommendations (no draft file)
 
-When Agent Tags are enabled for a retrieved batch, create
-`semantic_tag_candidates.json` during the same relevance review that writes
-Priority recommendations. Do not launch a second paper-by-paper model pass
-merely for tagging, and do not put the tags into `report.md`.
+There is no `semantic_tag_candidates.json` producer or consumer in this
+repository. Do not invent that file during literature-research, and do not hand
+a candidate JSON path to `literature-manager`.
 
-These are English semantic candidates, not final Zotero tags. The
-`literature-manager` workflow must compare them with the current library
-vocabulary after import and decide `reuse` versus `new` before applying them.
+When Frank enables Agent Tags after import or for an existing collection:
+
+1. Call `zotero_semantic_tag_context` for the target item keys or collection.
+2. Propose zero to four English tags per item in the agent turn (dimensions
+   `topic`, `entity`, `method`, `mechanism`), following the selection rules
+   below.
+3. Hand the reconciled proposals to `literature-manager` for
+   `zotero_apply_semantic_tags` with live versions and vocabulary revision.
+
+`zotero_sync_literature_project` never writes Agent Tags; tagging remains a
+separate opt-in workflow.
 
 ## Selection rules
 
@@ -22,38 +29,3 @@ vocabulary after import and decide `reuse` versus `new` before applying them.
   than two conservative tags, and never propose a `mechanism` tag.
 - Zero candidates with reason code `no-confident-tag` is valid.
 - Tags are navigation metadata, not evidence for a scientific conclusion.
-
-## Compact contract
-
-```json
-{
-  "schema_version": "1.0",
-  "artifact_type": "literature-semantic-tag-candidates",
-  "language": "en",
-  "scope": "example-gene-cvd",
-  "items": {
-    "doi:10.1000/example": {
-      "evidence_depth": "title-abstract",
-      "tags": [
-        {
-          "canonical": "Macrophage",
-          "dimension": "entity",
-          "aliases": ["Macrophages"],
-          "description": "Macrophages as a principal biological study subject"
-        },
-        {
-          "canonical": "Single-cell transcriptomics",
-          "dimension": "method",
-          "aliases": ["scRNA-seq", "Single-cell RNA sequencing"],
-          "description": "Transcriptome profiling at single-cell resolution"
-        }
-      ]
-    }
-  }
-}
-```
-
-Use stable evidence IDs exactly as defined in `ranked_all.json`. Keep aliases
-short and scientifically equivalent; do not invent an alias merely to make the
-array non-empty. Descriptions define vocabulary meaning and must not summarize
-paper results.

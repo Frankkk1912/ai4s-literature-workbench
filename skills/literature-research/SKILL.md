@@ -91,11 +91,12 @@ terse reason codes. Edit the draft freely, then re-run `render-report`
 so the Priority column matches. Priority means personal reading/use priority
 for the named project, not evidence quality.
 
-When Frank enables Agent Tags for the retrieved batch, use that same relevance
-review to write `semantic_tag_candidates.json` following
+When Frank enables Agent Tags for the retrieved batch, propose English tag
+candidates during the same relevance review following
 [semantic-tag-recommendations.md](references/semantic-tag-recommendations.md).
-It contains compact English candidates keyed by stable evidence ID; final
-reuse/new decisions wait for the current Zotero library vocabulary.
+Do not write a `semantic_tag_candidates.json` draft file; hand proposals to
+`literature-manager` after import so `zotero_semantic_tag_context` can reconcile
+them against the live library vocabulary.
 
 Answers and manuscript prose belong in `literature-writing`. Write a separate
 summary only when the user explicitly asks for one, and do not put it in
@@ -226,15 +227,15 @@ API calls after N seconds and writes a partial result; cache hits are kept.
    demote, or delete entries. Do not start another LLM pass or write prose
    reasons per paper. Re-run `render-report` so `report.md` shows Priority 2
    and 3.
-7. If Agent Tags are enabled, write `semantic_tag_candidates.json` in the same
-   pass. Use zero to four English tags per paper, or at most two without an
-   abstract; never force dimensions or tag a narrow entity that is not a
-   principal study subject.
-8. Hand `ranked_all.json`, `report.md`, `priority_recommendations.json`, and
-   any enabled `semantic_tag_candidates.json` to `literature-manager` for
-   Zotero work. Hand ranked evidence to `literature-writing` when the user
-   wants an answer or manuscript prose. Do not expose plan paths, hashes, or
-   receipts during the ordinary exact-ID path.
+7. If Agent Tags are enabled, keep zero to four English tag proposals per paper
+   (or at most two without an abstract) for the later
+   `literature-manager` semantic-tag workflow. Never force dimensions or tag a
+   narrow entity that is not a principal study subject, and do not write a
+   `semantic_tag_candidates.json` file.
+8. Hand `ranked_all.json`, `report.md`, and `priority_recommendations.json` to
+   `literature-manager` for Zotero work. Hand ranked evidence to
+   `literature-writing` when the user wants an answer or manuscript prose. Do
+   not expose plan paths, hashes, or receipts during the ordinary exact-ID path.
 
 When the request includes a new Zotero import, EasyScholar enrichment is a
 default handoff action after the final selection exists. Run

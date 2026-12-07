@@ -479,12 +479,12 @@ Priority when the recommendation changes and the live tag still equals its
 last managed value. Untracked tags and manual overrides are preserved; changing
 those requires Frank's explicit re-rating request.
 
-When `semantic_tag_candidates.json` is present, apply the import first, map its
-stable evidence IDs through the import receipt, and then reconcile candidates
-with `zotero_semantic_tag_context`. Do not write run-specific candidates before
-checking the persistent vocabulary. Final tags use
-`AI4S:Semantic:<canonical English>`; each item receives zero to four, or at
-most two without an abstract and never a metadata-only mechanism tag.
+`zotero_sync_literature_project` does not write Agent Tags. After import or for
+an existing collection, reconcile proposals with `zotero_semantic_tag_context`
+against the persistent vocabulary, then call `zotero_apply_semantic_tags`.
+Final tags use `AI4S:Semantic:<canonical English>`; each item receives zero to
+four, or at most two without an abstract and never a metadata-only mechanism
+tag. There is no `semantic_tag_candidates.json` draft path.
 
 ## MCP and API Boundary
 A Zotero MCP server is optional runtime convenience. Do not make MCP state the
