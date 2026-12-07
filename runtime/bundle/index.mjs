@@ -7290,7 +7290,8 @@ var require_symbols = __commonJS({
       kNoProxyAgent: /* @__PURE__ */ Symbol("no proxy agent"),
       kHttpProxyAgent: /* @__PURE__ */ Symbol("http proxy agent"),
       kHttpsProxyAgent: /* @__PURE__ */ Symbol("https proxy agent"),
-      kSocks5ProxyAgent: /* @__PURE__ */ Symbol("socks5 proxy agent")
+      kSocks5ProxyAgent: /* @__PURE__ */ Symbol("socks5 proxy agent"),
+      kInterceptorKind: /* @__PURE__ */ Symbol("interceptor kind")
     };
   }
 });
@@ -7865,6 +7866,22 @@ var require_errors2 = __commonJS({
         return true;
       }
     };
+    var kProxyConnectionError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_PRX_CONN");
+    var ProxyConnectionError = class extends UndiciError {
+      constructor(cause, message, options = {}) {
+        super(message, { cause, ...options });
+        this.name = "ProxyConnectionError";
+        this.message = message || "Proxy Connection failed";
+        this.code = "UND_ERR_PRX_CONN";
+        this.cause = cause;
+      }
+      static [Symbol.hasInstance](instance) {
+        return instance && instance[kProxyConnectionError] === true;
+      }
+      get [kProxyConnectionError]() {
+        return true;
+      }
+    };
     var kMaxOriginsReachedError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_MAX_ORIGINS_REACHED");
     var MaxOriginsReachedError = class extends UndiciError {
       constructor(message) {
@@ -7926,6 +7943,7 @@ var require_errors2 = __commonJS({
       RequestRetryError,
       ResponseError,
       SecureProxyConnectionError,
+      ProxyConnectionError,
       MaxOriginsReachedError,
       Socks5ProxyError,
       MessageSizeExceededError
@@ -9774,6 +9792,8 @@ var require_dispatcher = __commonJS({
     "use strict";
     var EventEmitter = __require("node:events");
     var WrapHandler = require_wrap_handler();
+    var { InvalidArgumentError } = require_errors2();
+    var { kInterceptorKind } = require_symbols();
     var wrapInterceptor = (dispatch) => (opts, handler) => dispatch(opts, WrapHandler.wrap(handler));
     var Dispatcher = class extends EventEmitter {
       dispatch() {
@@ -9788,6 +9808,7 @@ var require_dispatcher = __commonJS({
       compose(...args) {
         const interceptors = Array.isArray(args[0]) ? args[0] : args;
         let dispatch = this.dispatch.bind(this);
+        const orderSensitiveKinds = [];
         for (const interceptor of interceptors) {
           if (interceptor == null) {
             continue;
@@ -9795,11 +9816,19 @@ var require_dispatcher = __commonJS({
           if (typeof interceptor !== "function") {
             throw new TypeError(`invalid interceptor, expected function received ${typeof interceptor}`);
           }
+          if (interceptor[kInterceptorKind] != null) {
+            orderSensitiveKinds.push(interceptor[kInterceptorKind]);
+          }
           dispatch = interceptor(dispatch);
           dispatch = wrapInterceptor(dispatch);
           if (dispatch == null || typeof dispatch !== "function" || dispatch.length !== 2) {
             throw new TypeError("invalid interceptor");
           }
+        }
+        const cacheIndex = orderSensitiveKinds.indexOf("cache");
+        const redirectIndex = orderSensitiveKinds.indexOf("redirect");
+        if (cacheIndex !== -1 && redirectIndex !== -1 && cacheIndex < redirectIndex) {
+          throw new InvalidArgumentError("the cache interceptor must be composed after the redirect interceptor; composing the cache before the redirect disables the cache's cross-origin and credential redirect guards (GHSA-75VM-9G8F-99J4, GHSA-MQG3-3V4R-CM32, GHSA-4W7W-5XRC-9H26, GHSA-7XG3-FPHP-28HG)");
         }
         return new Proxy(this, {
           get: (target2, key) => key === "dispatch" ? dispatch : target2[key]
@@ -13871,7 +13900,9 @@ var require_client_h1 = __commonJS({
       const llhttpWasmData = process.env.JEST_WORKER_ID ? require_llhttp_wasm() : void 0;
       let mod;
       let useWasmSIMD = true;
-      if (process.arch === "ppc64") {
+      if (process.arch === "riscv64") {
+        useWasmSIMD = false;
+      } else if (process.arch === "ppc64") {
         const [major, minor] = process.versions.node.split(".").map((n) => parseInt(n, 10));
         if (major < 24 || major === 24 && minor < 12) {
           useWasmSIMD = false;
@@ -14108,8 +14139,20 @@ var require_client_h1 = __commonJS({
       finish() {
         assert2(currentParser === null);
         assert2(this.ptr != null);
-        assert2(!this.paused);
         const { llhttp } = this;
+        if (this.paused) {
+          let data2;
+          do {
+            llhttp.llhttp_resume(this.ptr);
+            this.paused = false;
+            data2 = this.socket.read() || EMPTY_BUF;
+            this.execute(data2);
+          } while (this.paused && data2.length > 0);
+          if (this.paused) {
+            llhttp.llhttp_resume(this.ptr);
+            this.paused = false;
+          }
+        }
         let ret;
         try {
           currentParser = this;
@@ -15141,6 +15184,8 @@ var require_client_h2 = __commonJS({
     } = require_symbols();
     var { channels } = require_diagnostics();
     var kOpenStreams = /* @__PURE__ */ Symbol("open streams");
+    var kHeldReplayAttempts = /* @__PURE__ */ Symbol("held replay attempts");
+    var MAX_HELD_REPLAY_ATTEMPTS = 1;
     var extractBody;
     var http2;
     try {
@@ -15353,6 +15398,28 @@ var require_client_h2 = __commonJS({
         client[kPendingIdx] = client[kRunningIdx];
       }
     }
+    function registerHeldRefusal(request) {
+      const attempts = (request[kHeldReplayAttempts] ?? 0) + 1;
+      request[kHeldReplayAttempts] = attempts;
+      return attempts <= MAX_HELD_REPLAY_ATTEMPTS;
+    }
+    function refuseHeldRequests(client, err14) {
+      const queue = client[kQueue];
+      const failed = [];
+      let j = client[kPendingIdx];
+      for (let i = client[kPendingIdx]; i < queue.length; i++) {
+        const request = queue[i];
+        if (request != null && !registerHeldRefusal(request)) {
+          failed.push(request);
+        } else {
+          queue[j++] = request;
+        }
+      }
+      queue.length = j;
+      for (let i = 0; i < failed.length; i++) {
+        util2.errorRequest(client, failed[i], err14);
+      }
+    }
     function onHttp2SessionGoAway(errorCode) {
       const err14 = this[kError] || new SocketError(`HTTP/2: "GOAWAY" frame received with code ${errorCode}`, util2.getSocketInfo(this[kSocket]));
       const client = this[kClient];
@@ -15403,8 +15470,12 @@ var require_client_h2 = __commonJS({
       if (this[kHTTP2Session] !== null) {
         this[kHTTP2Session].destroy(err14);
       }
+      const held = client[kRunning] === 0;
       client[kPendingIdx] = client[kRunningIdx];
       assert2(client[kRunning] === 0);
+      if (held) {
+        refuseHeldRequests(client, err14);
+      }
       client.emit("disconnect", client[kUrl], [client], err14);
       client[kResume]();
     }
@@ -16357,6 +16428,10 @@ var require_client = __commonJS({
         const request = client[kQueue][client[kPendingIdx]];
         if (request === null) {
           return;
+        }
+        if (request.aborted) {
+          client[kQueue].splice(client[kPendingIdx], 1);
+          continue;
         }
         if (client[kUrl].protocol === "https:" && client[kServerName] !== request.servername) {
           if (client[kRunning] > 0) {
@@ -17849,7 +17924,7 @@ var require_proxy_agent = __commonJS({
     var Agent3 = require_agent();
     var Pool = require_pool();
     var DispatcherBase = require_dispatcher_base();
-    var { InvalidArgumentError, RequestAbortedError, SecureProxyConnectionError } = require_errors2();
+    var { InvalidArgumentError, RequestAbortedError, SecureProxyConnectionError, ProxyConnectionError } = require_errors2();
     var buildConnector = require_connect();
     var Client = require_client();
     var { channels } = require_diagnostics();
@@ -17936,7 +18011,7 @@ var require_proxy_agent = __commonJS({
         this[kProxy] = { uri: href, protocol };
         this[kRequestTls] = opts.requestTls;
         this[kProxyTls] = opts.proxyTls;
-        this[kProxyHeaders] = opts.headers || {};
+        this[kProxyHeaders] = { ...opts.headers };
         this[kTunnelProxy] = proxyTunnel;
         if (opts.auth && opts.token) {
           throw new InvalidArgumentError("opts.auth cannot be used in combination with opts.token");
@@ -18028,6 +18103,8 @@ var require_proxy_agent = __commonJS({
             } catch (err14) {
               if (err14.code === "ERR_TLS_CERT_ALTNAME_INVALID") {
                 callback(new SecureProxyConnectionError(err14));
+              } else if (err14.code === "UND_ERR_SOCKET") {
+                callback(new ProxyConnectionError(err14));
               } else {
                 callback(err14);
               }
@@ -18118,16 +18195,22 @@ var require_env_http_proxy_agent = __commonJS({
         super();
         this.#opts = opts;
         const { httpProxy, httpsProxy, noProxy, ...agentOpts } = opts;
-        this[kNoProxyAgent] = new Agent3(agentOpts);
+        const { connect, tls, requestTls } = agentOpts;
+        const connectOpts = typeof connect === "function" ? void 0 : connect;
+        const tlsOpts = typeof tls === "object" ? tls : void 0;
+        this[kNoProxyAgent] = new Agent3(
+          requestTls && typeof connect !== "function" ? { ...agentOpts, connect: { ...requestTls, ...connect } } : agentOpts
+        );
+        const proxyOpts = connectOpts || tlsOpts ? { ...agentOpts, requestTls: { ...tlsOpts, ...requestTls, ...connectOpts } } : agentOpts;
         const HTTP_PROXY = httpProxy ?? process.env.http_proxy ?? process.env.HTTP_PROXY;
         if (HTTP_PROXY) {
-          this[kHttpProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTP_PROXY });
+          this[kHttpProxyAgent] = new ProxyAgent({ ...proxyOpts, uri: HTTP_PROXY });
         } else {
           this[kHttpProxyAgent] = this[kNoProxyAgent];
         }
         const HTTPS_PROXY = httpsProxy ?? process.env.https_proxy ?? process.env.HTTPS_PROXY;
         if (HTTPS_PROXY) {
-          this[kHttpsProxyAgent] = new ProxyAgent({ ...agentOpts, uri: HTTPS_PROXY });
+          this[kHttpsProxyAgent] = new ProxyAgent({ ...proxyOpts, uri: HTTPS_PROXY });
         } else {
           this[kHttpsProxyAgent] = this[kHttpProxyAgent];
         }
@@ -18227,7 +18310,7 @@ var require_retry_handler = __commonJS({
     "use strict";
     var assert2 = __require("node:assert");
     var { kRetryHandlerDefaultRetry } = require_symbols();
-    var { RequestRetryError } = require_errors2();
+    var { RequestRetryError, RequestAbortedError } = require_errors2();
     var WrapHandler = require_wrap_handler();
     var {
       isDisturbed,
@@ -18427,6 +18510,10 @@ var require_retry_handler = __commonJS({
         this.handler.onRequestUpgrade?.(this.controllerProxy, statusCode, headers, socket);
       }
       static [kRetryHandlerDefaultRetry](err14, { state, opts }, cb) {
+        if (typeof err14 !== "object" || err14 === null) {
+          cb(err14 || new RequestAbortedError());
+          return;
+        }
         const { statusCode, code, headers } = err14;
         const { method, retryOptions } = opts;
         const {
@@ -18765,7 +18852,7 @@ var require_readable = __commonJS({
           err14 = new RequestAbortedError();
         }
         if (err14) {
-          this[kAbort]();
+          this[kAbort](err14);
         }
         if (!this[kUsed]) {
           setImmediate(callback, err14);
@@ -19387,6 +19474,7 @@ var require_api_stream = __commonJS({
         this.trailers = null;
         this.body = body;
         this.onInfo = onInfo || null;
+        this.responseStarted = false;
         if (util2.isStream(body)) {
           body.on("error", (err14) => {
             this.onError(err14);
@@ -19432,11 +19520,14 @@ var require_api_stream = __commonJS({
             util2.destroy(res2, err14);
           }
           this.callback = null;
-          this.runInAsyncScope(callback, null, err14 || null, { opaque: opaque2, trailers });
+          if (callback) {
+            this.runInAsyncScope(callback, null, err14 || null, { opaque: opaque2, trailers });
+          }
           if (err14) {
             abort();
           }
         });
+        this.responseStarted = true;
         res.on("drain", resume);
         this.res = res;
         const needDrain = res.writableNeedDrain !== void 0 ? res.writableNeedDrain : res._writableState?.needDrain;
@@ -19462,7 +19553,7 @@ var require_api_stream = __commonJS({
         if (res) {
           this.res = null;
           util2.destroy(res, err14);
-        } else if (callback) {
+        } else if (callback && !this.responseStarted) {
           this.callback = null;
           queueMicrotask(() => {
             this.runInAsyncScope(callback, null, err14, { opaque });
@@ -21995,8 +22086,9 @@ var require_redirect_handler = __commonJS({
           this.opts.body = null;
         }
         this.location = this.history.length >= this.maxRedirections || util2.isDisturbed(this.opts.body) || redirectableStatusCodes.indexOf(statusCode) === -1 ? null : headers.location;
-        if (this.opts.origin) {
-          this.history.push(new URL(this.opts.path, this.opts.origin));
+        const requestUrl = this.opts.origin ? buildRequestUrl(this.opts.origin, this.opts.path) : void 0;
+        if (requestUrl) {
+          this.history.push(requestUrl);
         }
         if (!this.location) {
           this.handler.onResponseStart?.(controller, statusCode, headers, statusMessage);
@@ -22007,7 +22099,7 @@ var require_redirect_handler = __commonJS({
           headers: { ...headers },
           receivedAt: Date.now()
         });
-        const { origin, pathname, search } = util2.parseURL(new URL(this.location, this.opts.origin && new URL(this.opts.path, this.opts.origin)));
+        const { origin, pathname, search } = util2.parseURL(new URL(this.location, requestUrl));
         const path = search ? `${pathname}${search}` : pathname;
         const redirectUrlString = `${origin}${path}`;
         for (const historyUrl of this.history) {
@@ -22015,8 +22107,12 @@ var require_redirect_handler = __commonJS({
             throw new InvalidArgumentError(`Redirect loop detected. Cannot redirect to ${origin}. This typically happens when using a Client or Pool with cross-origin redirects. Use an Agent for cross-origin redirects.`);
           }
         }
-        this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, this.opts.origin !== origin);
+        const crossOrigin = !this.opts.origin || new URL(this.opts.origin).origin !== origin;
+        this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, crossOrigin);
         this.opts.path = path;
+        if (crossOrigin && this.opts.servername != null) {
+          this.opts.servername = null;
+        }
         this.opts.origin = origin;
         this.opts.query = null;
       }
@@ -22037,6 +22133,13 @@ var require_redirect_handler = __commonJS({
         this.handler.onResponseError?.(controller, error2);
       }
     };
+    function buildRequestUrl(origin, path) {
+      const base = new URL(origin);
+      if (typeof path === "string" && path[0] === "/") {
+        return new URL(`${base.origin}${path}`);
+      }
+      return new URL(path, base);
+    }
     function shouldRemoveHeader(header, removeContent, unknownOrigin) {
       if (header.length === 4) {
         return util2.headerNameToString(header) === "host";
@@ -22087,8 +22190,9 @@ var require_redirect = __commonJS({
   "node_modules/undici/lib/interceptor/redirect.js"(exports, module) {
     "use strict";
     var RedirectHandler = require_redirect_handler();
+    var { kInterceptorKind } = require_symbols();
     function createRedirectInterceptor({ maxRedirections: defaultMaxRedirections } = {}) {
-      return (dispatch) => {
+      const interceptor = (dispatch) => {
         return function Intercept(opts, handler) {
           const { maxRedirections = defaultMaxRedirections, ...rest } = opts;
           if (maxRedirections == null || maxRedirections === 0) {
@@ -22099,6 +22203,8 @@ var require_redirect = __commonJS({
           return dispatch(dispatchOpts, redirectHandler);
         };
       };
+      interceptor[kInterceptorKind] = "redirect";
+      return interceptor;
     }
     module.exports = createRedirectInterceptor;
   }
@@ -22250,7 +22356,7 @@ var require_dump = __commonJS({
         return super.onResponseStart(controller, statusCode, headers, statusMessage);
       }
       onResponseError(controller, err14) {
-        super.onResponseError(controller, this.aborted === true ? this.reason : err14);
+        super.onResponseError(controller, this.aborted === true ? this.reason ?? err14 ?? new RequestAbortedError() : err14);
       }
       onResponseData(controller, chunk3) {
         this.#size = this.#size + chunk3.length;
@@ -22266,7 +22372,7 @@ var require_dump = __commonJS({
       }
       onResponseEnd(controller, trailers) {
         if (this.aborted === true) {
-          super.onResponseError(controller, this.reason);
+          super.onResponseError(controller, this.reason ?? new RequestAbortedError());
           return;
         }
         super.onResponseEnd(controller, this.#dumped ? {} : trailers);
@@ -22740,8 +22846,15 @@ var require_cache = __commonJS({
     var MAX_DELTA_SECONDS = 2147483647;
     var RESTRICTIVE_DIRECTIVE_NAMES = ["no-store", "private", "no-cache"];
     var kInvalidCacheControlDirectives = /* @__PURE__ */ Symbol("invalid cache-control directives");
+    function isOWS(code) {
+      return code === 32 || code === 9;
+    }
     function trimOWS(value) {
-      return value.replace(/^[\t ]+|[\t ]+$/g, "");
+      let start = 0;
+      let end = value.length;
+      while (start < end && isOWS(value.charCodeAt(start))) start++;
+      while (end > start && isOWS(value.charCodeAt(end - 1))) end--;
+      return start === 0 && end === value.length ? value : value.substring(start, end);
     }
     function arrayIncludes(array2, value) {
       for (let i = 0; i < array2.length; i++) {
@@ -22752,10 +22865,14 @@ var require_cache = __commonJS({
       return false;
     }
     function trimOWSStart(value) {
-      return value.replace(/^[\t ]+/, "");
+      let start = 0;
+      while (start < value.length && isOWS(value.charCodeAt(start))) start++;
+      return start === 0 ? value : value.substring(start);
     }
     function trimOWSEnd(value) {
-      return value.replace(/[\t ]+$/, "");
+      let end = value.length;
+      while (end > 0 && isOWS(value.charCodeAt(end - 1))) end--;
+      return end === value.length ? value : value.substring(0, end);
     }
     function findUnescapedQuote(value, start) {
       let escaped = false;
@@ -22968,6 +23085,34 @@ var require_cache = __commonJS({
         throw new TypeError(`expected value.etag to be string, got ${typeof value.etag}`);
       }
     }
+    var COALESCE_THRESHOLD = 64 * 1024;
+    var COALESCE_MAX_CHUNKS = 1024;
+    function createBodyChunkCoalescer(body) {
+      let pendingChunks = [];
+      let pendingSize = 0;
+      const flush = () => {
+        if (pendingChunks.length === 1) {
+          body.push(pendingChunks[0]);
+        } else if (pendingChunks.length > 1) {
+          body.push(Buffer.concat(pendingChunks, pendingSize));
+        }
+        pendingChunks = [];
+        pendingSize = 0;
+      };
+      const push = (chunk3) => {
+        if (chunk3.byteLength >= COALESCE_THRESHOLD) {
+          flush();
+          body.push(chunk3);
+        } else {
+          pendingChunks.push(chunk3);
+          pendingSize += chunk3.byteLength;
+          if (pendingSize >= COALESCE_THRESHOLD || pendingChunks.length >= COALESCE_MAX_CHUNKS) {
+            flush();
+          }
+        }
+      };
+      return { push, flush };
+    }
     function parseCacheControlHeader(header) {
       const output = {};
       const invalidNumericDirectives = /* @__PURE__ */ new Set();
@@ -23084,7 +23229,9 @@ var require_cache = __commonJS({
                   output[key] = true;
                 } else if (output[key] !== true) {
                   if (key in output) {
-                    output[key] = output[key].concat(headers);
+                    for (let j = 0; j < headers.length; j++) {
+                      output[key].push(headers[j]);
+                    }
                   } else {
                     output[key] = headers;
                   }
@@ -23095,7 +23242,7 @@ var require_cache = __commonJS({
                   output[key] = true;
                 } else if (output[key] !== true) {
                   if (key in output) {
-                    output[key] = output[key].concat(fieldName);
+                    output[key].push(fieldName);
                   } else {
                     output[key] = [fieldName];
                   }
@@ -23176,6 +23323,43 @@ var require_cache = __commonJS({
     function isInvalidOrWildcardVaryHeader(varyHeader) {
       return hasVaryStar(varyHeader) || parseVaryHeader(varyHeader, {}) === void 0;
     }
+    function revalidationResponseAddsVary(cachedValue, varyDirectives) {
+      if (!varyDirectives) {
+        return false;
+      }
+      for (const key in varyDirectives) {
+        if (cachedValue.vary == null || !Object.hasOwn(cachedValue.vary, key)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    function revalidationResponseChangesVary(cachedValue, varyDirectives) {
+      if (!varyDirectives) {
+        return false;
+      }
+      if (revalidationResponseAddsVary(cachedValue, varyDirectives)) {
+        return true;
+      }
+      for (const key in cachedValue.vary) {
+        if (!Object.hasOwn(varyDirectives, key)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    function revalidationTargetMatchesCacheKey(cacheKey2, history) {
+      if (!Array.isArray(history) || history.length === 0) {
+        return true;
+      }
+      try {
+        const cachedUrl = new URL(cacheKey2.path, cacheKey2.origin);
+        const responseUrl = history[history.length - 1];
+        return responseUrl.origin === cachedUrl.origin && responseUrl.pathname === cachedUrl.pathname && responseUrl.search === cachedUrl.search;
+      } catch {
+        return false;
+      }
+    }
     function isEtagUsable(etag) {
       if (etag.length <= 2) {
         return false;
@@ -23187,6 +23371,21 @@ var require_cache = __commonJS({
         return etag.length !== 4;
       }
       return false;
+    }
+    function revalidationEtagMatchesCachedValue(cachedValue, headers) {
+      if (!Object.hasOwn(headers ?? {}, "etag")) {
+        return true;
+      }
+      const responseEtag = headers.etag;
+      const cachedEtag = cachedValue.etag;
+      if (typeof responseEtag !== "string" || typeof cachedEtag !== "string" || !isEtagUsable(responseEtag) || !isEtagUsable(cachedEtag)) {
+        return false;
+      }
+      if (!responseEtag.startsWith("W/")) {
+        return responseEtag === cachedEtag;
+      }
+      const cachedOpaqueTag = cachedEtag.startsWith("W/") ? cachedEtag.slice(2) : cachedEtag;
+      return responseEtag.slice(2) === cachedOpaqueTag;
     }
     function assertCacheStore(store, name = "CacheStore") {
       if (typeof store !== "object" || store === null) {
@@ -23229,15 +23428,21 @@ var require_cache = __commonJS({
       normalizeHeaders,
       assertCacheKey,
       assertCacheValue,
+      createBodyChunkCoalescer,
       parseCacheControlHeader,
       hasInvalidCacheControlDirective,
       parseVaryHeader,
       hasVaryStar,
+      revalidationResponseAddsVary,
+      revalidationResponseChangesVary,
+      revalidationTargetMatchesCacheKey,
       isInvalidOrWildcardVaryHeader,
       isEtagUsable,
+      revalidationEtagMatchesCachedValue,
       assertCacheMethods,
       assertCacheStore,
-      makeDeduplicationKey
+      makeDeduplicationKey,
+      trimOWS
     };
   }
 });
@@ -23751,10 +23956,15 @@ var require_cache_handler = __commonJS({
     var {
       parseCacheControlHeader,
       hasInvalidCacheControlDirective,
+      revalidationResponseChangesVary,
+      revalidationTargetMatchesCacheKey,
       parseVaryHeader,
       hasVaryStar,
       isInvalidOrWildcardVaryHeader,
-      isEtagUsable
+      isEtagUsable,
+      trimOWS,
+      revalidationEtagMatchesCachedValue,
+      revalidationResponseAddsVary
     } = require_cache();
     var { parseHttpDate } = require_date();
     function noop() {
@@ -23785,9 +23995,6 @@ var require_cache_handler = __commonJS({
     ];
     var MAX_RESPONSE_AGE = 2147483647e3;
     var REVALIDATION_ONLY_RETENTION = 864e5;
-    function trimOWS(value) {
-      return value.replace(/^[\t ]+|[\t ]+$/g, "");
-    }
     function arrayIncludes(array2, value) {
       for (let i = 0; i < array2.length; i++) {
         if (array2[i] === value) {
@@ -23908,16 +24115,25 @@ var require_cache_handler = __commonJS({
        */
       #pending304End;
       /**
-       * @param {import('../../types/cache-interceptor.d.ts').default.CacheHandlerOptions} opts
+       * Called when a validating (304) response does not identify the same
+       * representation as the cached value, so the cached body must not be reused
+       * or freshened. Lets a background revalidation discard the stale body and
+       * re-fetch unconditionally.
+       * @type {((cacheKey: import('../../types/cache-interceptor.d.ts').default.CacheKey) => void) | undefined}
+       */
+      #onInvalidRevalidation;
+      /**
+       * @param {import('../../types/cache-interceptor.d.ts').default.CacheHandlerOptions & { onInvalidRevalidation?: (cacheKey: import('../../types/cache-interceptor.d.ts').default.CacheKey) => void }} opts
        * @param {import('../../types/cache-interceptor.d.ts').default.CacheKey} cacheKey
        * @param {import('../../types/dispatcher.d.ts').default.DispatchHandler} handler
        */
-      constructor({ store, type, cacheByDefault }, cacheKey2, handler) {
+      constructor({ store, type, cacheByDefault, onInvalidRevalidation }, cacheKey2, handler) {
         this.#store = store;
         this.#cacheType = type;
         this.#cacheByDefault = cacheByDefault;
         this.#cacheKey = cacheKey2;
         this.#handler = handler;
+        this.#onInvalidRevalidation = onInvalidRevalidation;
       }
       onRequestStart(controller, context) {
         this.#writeStream?.destroy();
@@ -24098,6 +24314,20 @@ var require_cache_handler = __commonJS({
             if (!cachedValue) {
               downstreamOnHeaders();
               finish304();
+              return;
+            }
+            const targetMatches = revalidationTargetMatchesCacheKey(this.#cacheKey, this.#history);
+            const refetch = targetMatches && (!revalidationEtagMatchesCachedValue(cachedValue, resHeaders) || revalidationResponseAddsVary(cachedValue, varyDirectives));
+            if (!targetMatches || refetch || revalidationResponseChangesVary(cachedValue, varyDirectives)) {
+              if (util2.isStream(cachedValue.body)) {
+                cachedValue.body.on("error", noop).destroy();
+              }
+              deleteCachedValue(this.#store, this.#cacheKey);
+              downstreamOnHeaders();
+              finish304();
+              if (refetch) {
+                this.#onInvalidRevalidation?.(this.#cacheKey);
+              }
               return;
             }
             value.statusCode = cachedValue.statusCode;
@@ -24368,7 +24598,7 @@ var require_cache_handler = __commonJS({
       if (typeof ageValue !== "string" || !/^[\t ]*[0-9]+[\t ]*$/.test(ageValue)) {
         return MAX_RESPONSE_AGE;
       }
-      const age = BigInt(ageValue.replace(/^[\t ]+|[\t ]+$/g, ""));
+      const age = BigInt(trimOWS(ageValue));
       if (age >= BigInt(MAX_RESPONSE_AGE / 1e3)) {
         return MAX_RESPONSE_AGE;
       }
@@ -24496,7 +24726,7 @@ var require_memory_cache_store = __commonJS({
     "use strict";
     var { Writable } = __require("node:stream");
     var { EventEmitter } = __require("node:events");
-    var { assertCacheKey, assertCacheValue } = require_cache();
+    var { assertCacheKey, assertCacheValue, createBodyChunkCoalescer } = require_cache();
     var MemoryCacheStore = class extends EventEmitter {
       #maxCount = 1024;
       #maxSize = 104857600;
@@ -24584,6 +24814,7 @@ var require_memory_cache_store = __commonJS({
         const topLevelKey = `${key.origin}:${key.path}`;
         const store = this;
         const entry = { ...key, ...val, body: [], size: 0 };
+        const coalescer = createBodyChunkCoalescer(entry.body);
         return new Writable({
           write(chunk3, encoding, callback) {
             if (typeof chunk3 === "string") {
@@ -24593,11 +24824,12 @@ var require_memory_cache_store = __commonJS({
             if (entry.size >= store.#maxEntrySize) {
               this.destroy();
             } else {
-              entry.body.push(chunk3);
+              coalescer.push(chunk3);
             }
             callback(null);
           },
           final(callback) {
+            coalescer.flush();
             let entries = store.#entries.get(topLevelKey);
             if (!entries) {
               entries = [];
@@ -24800,13 +25032,17 @@ var require_cache2 = __commonJS({
       assertCacheMethods,
       makeCacheKey,
       normalizeHeaders,
+      revalidationResponseAddsVary,
+      revalidationTargetMatchesCacheKey,
       parseCacheControlHeader,
       isInvalidOrWildcardVaryHeader,
       parseVaryHeader,
-      isEtagUsable
+      trimOWS,
+      revalidationEtagMatchesCachedValue
     } = require_cache();
     var { AbortError } = require_errors2();
     var { parseHttpDate } = require_date();
+    var { kInterceptorKind } = require_symbols();
     function assertCacheOrigins(origins, name) {
       if (origins === void 0) return;
       if (!Array.isArray(origins)) {
@@ -24821,9 +25057,6 @@ var require_cache2 = __commonJS({
     }
     var nop = () => {
     };
-    function trimOWS(value) {
-      return value.replace(/^[\t ]+|[\t ]+$/g, "");
-    }
     function arrayIncludes(array2, value) {
       for (let i = 0; i < array2.length; i++) {
         if (array2[i] === value) {
@@ -24851,6 +25084,27 @@ var require_cache2 = __commonJS({
         }
       }
       return false;
+    }
+    var defaultPorts = { "http:": "80", "https:": "443" };
+    function hostHeaderMatchesOrigin(headers, origin) {
+      if (!Object.hasOwn(headers, "host")) {
+        return true;
+      }
+      const host = headers.host;
+      if (typeof host !== "string") {
+        return false;
+      }
+      let url2;
+      try {
+        url2 = new URL(origin);
+      } catch {
+        return false;
+      }
+      const value = host.toLowerCase();
+      if (value === url2.host) {
+        return true;
+      }
+      return url2.port === "" && defaultPorts[url2.protocol] !== void 0 && value === `${url2.host}:${defaultPorts[url2.protocol]}`;
     }
     function needsRevalidation(result, cacheControlDirectives, { headers = {} }) {
       if (cacheControlDirectives?.["no-cache"]) {
@@ -24883,17 +25137,6 @@ var require_cache2 = __commonJS({
     function revalidationResponseUpdatesCacheControl(headers) {
       return headers["cache-control"] !== void 0;
     }
-    function revalidationResponseAddsVary(result, varyDirectives) {
-      if (!varyDirectives) {
-        return false;
-      }
-      for (const key in varyDirectives) {
-        if (result.vary == null || !Object.hasOwn(result.vary, key)) {
-          return true;
-        }
-      }
-      return false;
-    }
     function deleteCachedValue(store, cacheKey2) {
       try {
         store.delete(cacheKey2)?.catch?.(nop);
@@ -24922,34 +25165,6 @@ var require_cache2 = __commonJS({
         }
       }
       return headers;
-    }
-    function revalidationTargetMatchesCacheKey(cacheKey2, context) {
-      const history = context?.history;
-      if (!Array.isArray(history) || history.length === 0) {
-        return true;
-      }
-      try {
-        const cachedUrl = new URL(cacheKey2.path, cacheKey2.origin);
-        const responseUrl = history[history.length - 1];
-        return responseUrl.origin === cachedUrl.origin && responseUrl.pathname === cachedUrl.pathname && responseUrl.search === cachedUrl.search;
-      } catch {
-        return false;
-      }
-    }
-    function revalidationEtagMatchesCachedValue(result, headers) {
-      if (!Object.hasOwn(headers, "etag")) {
-        return true;
-      }
-      const responseEtag = headers.etag;
-      const cachedEtag = result.etag;
-      if (typeof responseEtag !== "string" || typeof cachedEtag !== "string" || !isEtagUsable(responseEtag) || !isEtagUsable(cachedEtag)) {
-        return false;
-      }
-      if (!responseEtag.startsWith("W/")) {
-        return responseEtag === cachedEtag;
-      }
-      const cachedOpaqueTag = cachedEtag.startsWith("W/") ? cachedEtag.slice(2) : cachedEtag;
-      return responseEtag.slice(2) === cachedOpaqueTag;
     }
     function isStale(result, cacheControlDirectives, cacheType) {
       const now3 = Date.now();
@@ -25102,26 +25317,34 @@ var require_cache2 = __commonJS({
           sendCachedValue(handler, opts, result, age, null, true);
           queueMicrotask(() => {
             const headers2 = makeRevalidationHeaders(opts, result);
+            const updateCacheOnly = {
+              onRequestStart() {
+              },
+              onRequestUpgrade() {
+              },
+              onResponseStart() {
+              },
+              onResponseData() {
+              },
+              onResponseEnd() {
+              },
+              onResponseError() {
+              }
+            };
+            const backgroundRefetch = () => {
+              deleteCachedValue(globalOpts.store, cacheKey2);
+              dispatch(opts, new CacheHandler(globalOpts, cacheKey2, updateCacheOnly));
+            };
             dispatch(
               {
                 ...opts,
                 headers: headers2
               },
-              new CacheHandler(globalOpts, cacheKey2, {
-                // Silent handler that just updates the cache
-                onRequestStart() {
-                },
-                onRequestUpgrade() {
-                },
-                onResponseStart() {
-                },
-                onResponseData() {
-                },
-                onResponseEnd() {
-                },
-                onResponseError() {
-                }
-              })
+              new CacheHandler(
+                { ...globalOpts, onInvalidRevalidation: backgroundRefetch },
+                cacheKey2,
+                updateCacheOnly
+              )
             );
           });
           return true;
@@ -25150,7 +25373,7 @@ var require_cache2 = __commonJS({
             (success, context, statusCode, headers2) => {
               if (success) {
                 if (statusCode === 304) {
-                  if (!revalidationTargetMatchesCacheKey(cacheKey2, context) || !revalidationEtagMatchesCachedValue(result, headers2) || revalidationResponseDisallowsCachedReuse(globalOpts.type, headers2)) {
+                  if (!revalidationTargetMatchesCacheKey(cacheKey2, context?.history) || !revalidationEtagMatchesCachedValue(result, headers2) || revalidationResponseDisallowsCachedReuse(globalOpts.type, headers2)) {
                     return refetch();
                   }
                   if (revalidationResponseUpdatesCacheControl(headers2)) {
@@ -25207,7 +25430,7 @@ var require_cache2 = __commonJS({
           safeMethodsToNotCache.push(method);
         }
       }
-      return (dispatch) => {
+      const interceptor = (dispatch) => {
         return (opts2, handler) => {
           if (!opts2.origin || arrayIncludes(safeMethodsToNotCache, opts2.method)) {
             return dispatch(opts2, handler);
@@ -25237,6 +25460,12 @@ var require_cache2 = __commonJS({
           };
           const reqCacheControl = opts2.headers?.["cache-control"] ? parseCacheControlHeader(opts2.headers["cache-control"]) : hasPragmaNoCache(opts2.headers) ? { "no-cache": true } : void 0;
           if (reqCacheControl?.["no-store"]) {
+            return dispatch(opts2, handler);
+          }
+          if (!hostHeaderMatchesOrigin(opts2.headers, opts2.origin)) {
+            if (reqCacheControl?.["only-if-cached"] && arrayIncludes(util2.safeHTTPMethods, opts2.method)) {
+              return handleUncachedResponse(dispatch, globalOpts, void 0, handler, opts2, reqCacheControl);
+            }
             return dispatch(opts2, handler);
           }
           const cacheKey2 = makeCacheKey(opts2);
@@ -25291,6 +25520,8 @@ var require_cache2 = __commonJS({
           }
         };
       };
+      interceptor[kInterceptorKind] = "cache";
+      return interceptor;
     };
   }
 });
@@ -26171,6 +26402,7 @@ var require_deduplicate = __commonJS({
     var util2 = require_util2();
     var DeduplicationHandler = require_deduplication_handler();
     var { normalizeHeaders, makeCacheKey, makeDeduplicationKey } = require_cache();
+    var { kInterceptorKind } = require_symbols();
     var pendingRequestsChannel = diagnosticsChannel.channel("undici:request:pending-requests");
     module.exports = (opts = {}) => {
       const {
@@ -26202,7 +26434,7 @@ var require_deduplicate = __commonJS({
       const skipHeaderNamesSet = new Set(skipHeaderNames.map((name) => name.toLowerCase()));
       const excludeHeaderNamesSet = new Set(excludeHeaderNames.map((name) => name.toLowerCase()));
       const pendingRequests = /* @__PURE__ */ new Map();
-      return (dispatch) => {
+      const interceptor = (dispatch) => {
         return (opts2, handler) => {
           if (!opts2.origin || methods.includes(opts2.method) === false) {
             return dispatch(opts2, handler);
@@ -26244,6 +26476,8 @@ var require_deduplicate = __commonJS({
           return dispatch(opts2, deduplicationHandler);
         };
       };
+      interceptor[kInterceptorKind] = "deduplicate";
+      return interceptor;
     };
   }
 });
@@ -26253,7 +26487,7 @@ var require_sqlite_cache_store = __commonJS({
   "node_modules/undici/lib/cache/sqlite-cache-store.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
-    var { assertCacheKey, assertCacheValue } = require_cache();
+    var { assertCacheKey, assertCacheValue, createBodyChunkCoalescer } = require_cache();
     var DatabaseSync;
     var VERSION2 = 4;
     var MAX_ENTRY_SIZE = 2 * 1e3 * 1e3 * 1e3;
@@ -26495,19 +26729,21 @@ var require_sqlite_cache_store = __commonJS({
         assertCacheValue(value);
         let size = 0;
         const body = [];
+        const coalescer = createBodyChunkCoalescer(body);
         const store = this;
         return new Writable({
           decodeStrings: true,
           write(chunk3, encoding, callback) {
             size += chunk3.byteLength;
             if (size < store.#maxEntrySize) {
-              body.push(chunk3);
+              coalescer.push(chunk3);
             } else {
               this.destroy();
             }
             callback();
           },
           final(callback) {
+            coalescer.flush();
             store.set(key, { ...value, body });
             callback();
           }
@@ -33344,9 +33580,11 @@ var require_eventsource = __commonJS({
     var { parseMIMEType } = require_data_url();
     var { createFastMessageEvent } = require_events();
     var { isNetworkError } = require_response();
-    var { kEnumerableProperty } = require_util2();
+    var { isValidHeaderValue, kEnumerableProperty } = require_util2();
     var { environmentSettingsObject } = require_util3();
     var { getGlobalDispatcher } = require_global2();
+    var { isomorphicDecode } = require_infra();
+    var textEncoder = new TextEncoder();
     var experimentalWarned = false;
     var defaultReconnectionTime = 3e3;
     var CONNECTING = 0;
@@ -33519,8 +33757,12 @@ var require_eventsource = __commonJS({
         this.dispatchEvent(new Event("error"));
         setTimeout(() => {
           if (this.#readyState !== CONNECTING) return;
+          this.#request.headersList.delete("last-event-id", true);
           if (this.#state.lastEventId.length) {
-            this.#request.headersList.set("last-event-id", this.#state.lastEventId, true);
+            const lastEventId = isomorphicDecode(textEncoder.encode(this.#state.lastEventId));
+            if (isValidHeaderValue(lastEventId)) {
+              this.#request.headersList.set("last-event-id", lastEventId, true);
+            }
           }
           this.#connect();
         }, this.#state.reconnectionTime)?.unref();
@@ -196555,7 +196797,155 @@ async function loadIndex(index, path) {
 }
 
 // src/features/scholar/openalex.ts
+import { existsSync as existsSync3, readFileSync as readFileSync3 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+
+// src/lib/env-files.ts
+import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { dirname as dirname3, join as join3, posix as posix2, win32 as win322 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// src/lib/find-up.ts
+import { existsSync } from "node:fs";
+import { dirname as dirname2, join as join2 } from "node:path";
+function findUp(startDir, marker, maxLevels = 8) {
+  let dir = startDir;
+  for (let level = 0; level <= maxLevels; level += 1) {
+    if (existsSync(join2(dir, marker))) return dir;
+    const parent = dirname2(dir);
+    if (parent === dir) return void 0;
+    dir = parent;
+  }
+  return void 0;
+}
+
+// src/lib/env-files.ts
+var ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+function packageRoot(startDir = dirname3(fileURLToPath(import.meta.url))) {
+  return findUp(startDir, "package.json", 2) ?? join3(startDir, "..", "..");
+}
+function defaultPrivateEnvFile(env = process.env, platform = process.platform, home = homedir2()) {
+  const platformPath = platform === "win32" ? win322 : posix2;
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
+    return platformPath.join(localAppData, "ai4s-literature-workbench", "zotero.env");
+  }
+  if (platform === "darwin") {
+    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "zotero.env");
+  }
+  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
+  return platformPath.join(configHome, "ai4s-literature-workbench", "zotero.env");
+}
+function legacyPrivateEnvFile(home = homedir2()) {
+  const platformPath = /^[A-Za-z]:[\\/]/.test(home) || home.startsWith("\\\\") ? win322 : posix2;
+  return platformPath.join(home, ".config", "ai4s-literature-workbench", "zotero.env");
+}
+function defaultAcademicResearchConfigFile(env = process.env, platform = process.platform, home = homedir2()) {
+  const platformPath = platform === "win32" ? win322 : posix2;
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
+    return platformPath.join(localAppData, "ai4s-literature-workbench", "academic-research.json");
+  }
+  if (platform === "darwin") {
+    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "academic-research.json");
+  }
+  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
+  return platformPath.join(configHome, "ai4s-literature-workbench", "academic-research.json");
+}
+function legacyAcademicResearchConfigFiles(env = process.env, platform = process.platform, home = homedir2()) {
+  const platformPath = platform === "win32" ? win322 : posix2;
+  const paths = [platformPath.join(home, ".config", "frank-ai4s", "academic-research.json")];
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
+    paths.push(platformPath.join(localAppData, "frank-ai4s", "academic-research.json"));
+  }
+  const xdg = env.XDG_CONFIG_HOME?.trim();
+  if (xdg && platform !== "win32") paths.push(platformPath.join(xdg, "frank-ai4s", "academic-research.json"));
+  return [...new Set(paths)];
+}
+function startupEnvFiles(env = process.env) {
+  const native = defaultPrivateEnvFile(env);
+  const legacy = legacyPrivateEnvFile();
+  const files = [join3(packageRoot(), ".env"), ...legacy === native ? [] : [legacy], native];
+  const explicit = env.LITERATURE_ZOTERO_MCP_ENV_FILE?.trim();
+  if (explicit) files.push(explicit);
+  return files;
+}
+function parseEnvFile(text2, filePath) {
+  const entries = [];
+  const lines = text2.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i] ?? "";
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const assignment = line.startsWith("export ") ? line.slice(7).trimStart() : line;
+    const eq = assignment.indexOf("=");
+    if (eq <= 0) {
+      throw new Error(`Invalid env assignment in ${filePath}:${i + 1}`);
+    }
+    const key = assignment.slice(0, eq).trim();
+    if (!ENV_KEY_RE.test(key)) {
+      throw new Error(`Invalid env key in ${filePath}:${i + 1}: ${key}`);
+    }
+    let value = assignment.slice(eq + 1).trim();
+    if (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'")) {
+      value = value.slice(1, -1);
+    } else {
+      const commentIndex = value.search(/\s+#/);
+      if (commentIndex !== -1) value = value.slice(0, commentIndex).trimEnd();
+    }
+    entries.push([key, value]);
+  }
+  return entries;
+}
+var UNRESOLVED_TEMPLATE_RE = /^\$\{(?:user_config\.)?[A-Za-z_][A-Za-z0-9_.]*\}$/;
+function dropUnresolvedTemplates(env = process.env) {
+  const dropped = [];
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== void 0 && UNRESOLVED_TEMPLATE_RE.test(value.trim())) {
+      delete env[key];
+      dropped.push(key);
+    }
+  }
+  return dropped;
+}
+function loadStartupEnvFiles(env = process.env, files = startupEnvFiles(env)) {
+  dropUnresolvedTemplates(env);
+  const originalKeys = new Set(Object.keys(env));
+  const loaded = [];
+  for (const filePath of files) {
+    if (!filePath || !existsSync2(filePath)) continue;
+    const assignments = parseEnvFile(readFileSync2(filePath, "utf8"), filePath);
+    for (const [key, value] of assignments) {
+      if (originalKeys.has(key)) continue;
+      env[key] = value;
+    }
+    loaded.push(filePath);
+  }
+  return loaded;
+}
+
+// src/features/scholar/openalex.ts
 var BASE = "https://api.openalex.org";
+function resolveOpenAlexApiKey(env = process.env, platform = process.platform, home = homedir3()) {
+  const envValue = env.OPENALEX_API_KEY?.trim();
+  if (envValue) return envValue;
+  const candidates = [
+    env.AI4S_ACADEMIC_CONFIG_FILE?.trim() || defaultAcademicResearchConfigFile(env, platform, home),
+    ...legacyAcademicResearchConfigFiles(env, platform, home)
+  ];
+  for (const candidate of candidates) {
+    if (!candidate || !existsSync3(candidate)) continue;
+    try {
+      const config2 = JSON.parse(readFileSync3(candidate, "utf8"));
+      const value = String(config2.openalex_api_key ?? "").trim();
+      if (value) return value;
+    } catch {
+    }
+  }
+  return null;
+}
 function stripDoi(doi) {
   return doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
 }
@@ -197705,59 +198095,45 @@ var import_express2 = __toESM(require_express2(), 1);
 // src/transports/admin.ts
 var import_express = __toESM(require_express2(), 1);
 import { createHash, randomBytes as nodeRandomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync as existsSync5 } from "node:fs";
-import { dirname as dirname6, join as join6 } from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-
-// src/lib/find-up.ts
-import { existsSync } from "node:fs";
-import { dirname as dirname2, join as join2 } from "node:path";
-function findUp(startDir, marker, maxLevels = 8) {
-  let dir = startDir;
-  for (let level = 0; level <= maxLevels; level += 1) {
-    if (existsSync(join2(dir, marker))) return dir;
-    const parent = dirname2(dir);
-    if (parent === dir) return void 0;
-    dir = parent;
-  }
-  return void 0;
-}
+import { existsSync as existsSync7 } from "node:fs";
+import { dirname as dirname7, join as join7 } from "node:path";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // src/lib/onboarding-core.mjs
-import { existsSync as existsSync4, readFileSync as readFileSync4 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
-import { dirname as dirname5, join as join5, posix as posix2, resolve as resolve2, win32 as win322 } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync as existsSync6, readFileSync as readFileSync6 } from "node:fs";
+import { homedir as homedir5 } from "node:os";
+import { dirname as dirname6, join as join6, posix as posix3, resolve as resolve2, win32 as win323 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/lib/credential-utils.mjs
 import {
   chmodSync,
-  existsSync as existsSync2,
+  existsSync as existsSync4,
   mkdirSync,
-  readFileSync as readFileSync2,
+  readFileSync as readFileSync4,
   renameSync,
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname as dirname3, join as join3 } from "node:path";
+import { dirname as dirname4, join as join4 } from "node:path";
 function setPrivatePermissions(path) {
   if (process.platform !== "win32") chmodSync(path, 384);
 }
 function writePrivateFile(path, content) {
-  mkdirSync(dirname3(path), { recursive: true, mode: 448 });
-  const temp = join3(dirname3(path), `.${process.pid}.${path.split(/[\\/]/).at(-1)}.tmp`);
+  mkdirSync(dirname4(path), { recursive: true, mode: 448 });
+  const temp = join4(dirname4(path), `.${process.pid}.${path.split(/[\\/]/).at(-1)}.tmp`);
   try {
     writeFileSync(temp, content, { encoding: "utf8", mode: 384 });
     setPrivatePermissions(temp);
     renameSync(temp, path);
     setPrivatePermissions(path);
   } finally {
-    if (existsSync2(temp)) rmSync(temp, { force: true });
+    if (existsSync4(temp)) rmSync(temp, { force: true });
   }
 }
 function readJsonObject(path) {
-  if (!path || !existsSync2(path)) return {};
-  const value = JSON.parse(readFileSync2(path, "utf8"));
+  if (!path || !existsSync4(path)) return {};
+  const value = JSON.parse(readFileSync4(path, "utf8"));
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`Expected a JSON object in ${path}.`);
   }
@@ -197782,29 +198158,29 @@ function updateEnvKey(text2, name, value) {
 `;
 }
 function envKeyExists(path, name) {
-  return Boolean(path) && existsSync2(path) && new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=.+$`, "m").test(readFileSync2(path, "utf8"));
+  return Boolean(path) && existsSync4(path) && new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=.+$`, "m").test(readFileSync4(path, "utf8"));
 }
 
 // src/lib/zotero-addon-status.mjs
-import { existsSync as existsSync3, readFileSync as readFileSync3 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { dirname as dirname4, isAbsolute, join as join4, resolve } from "node:path";
+import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:fs";
+import { homedir as homedir4 } from "node:os";
+import { dirname as dirname5, isAbsolute, join as join5, resolve } from "node:path";
 var ADDON_ID = "literature-metrics@frank-ai4s.local";
 var RELEASE_SOURCE_MARKER = "ai4s-literature-workbench";
-function zoteroRoots(env = process.env, platform = process.platform, home = homedir2()) {
-  if (platform === "darwin") return [join4(home, "Library", "Application Support", "Zotero")];
+function zoteroRoots(env = process.env, platform = process.platform, home = homedir4()) {
+  if (platform === "darwin") return [join5(home, "Library", "Application Support", "Zotero")];
   if (platform === "win32") {
-    const appData = env.APPDATA || join4(home, "AppData", "Roaming");
-    return [join4(appData, "Zotero", "Zotero")];
+    const appData = env.APPDATA || join5(home, "AppData", "Roaming");
+    return [join5(appData, "Zotero", "Zotero")];
   }
-  return [join4(env.XDG_DATA_HOME || join4(home, ".zotero"), "zotero"), join4(home, ".zotero", "zotero")];
+  return [join5(env.XDG_DATA_HOME || join5(home, ".zotero"), "zotero"), join5(home, ".zotero", "zotero")];
 }
 function listProfiles(root) {
-  const ini = join4(root, "profiles.ini");
-  if (!existsSync3(ini)) return [];
+  const ini = join5(root, "profiles.ini");
+  if (!existsSync5(ini)) return [];
   const profiles = [];
   let current = null;
-  for (const raw of readFileSync3(ini, "utf8").split(/\r?\n/)) {
+  for (const raw of readFileSync5(ini, "utf8").split(/\r?\n/)) {
     const line = raw.trim();
     if (line.startsWith("[")) {
       if (current?.Path) profiles.push(current);
@@ -197828,13 +198204,13 @@ function sourceLooksReleased(addon) {
   );
 }
 function inspectProfile(profile) {
-  const file = join4(profile.dir, "extensions.json");
-  if (!existsSync3(file)) {
+  const file = join5(profile.dir, "extensions.json");
+  if (!existsSync5(file)) {
     return { profile: profile.name, state: "unknown", evidence: "No extensions.json in this profile." };
   }
   let data2;
   try {
-    data2 = JSON.parse(readFileSync3(file, "utf8"));
+    data2 = JSON.parse(readFileSync5(file, "utf8"));
   } catch {
     return { profile: profile.name, state: "unknown", evidence: "extensions.json could not be parsed." };
   }
@@ -197860,7 +198236,7 @@ function scanZoteroAddon({ roots = zoteroRoots() } = {}) {
 }
 
 // src/lib/onboarding-core.mjs
-var REPOSITORY_ROOT = resolve2(dirname5(fileURLToPath(import.meta.url)), "..");
+var REPOSITORY_ROOT = resolve2(dirname6(fileURLToPath2(import.meta.url)), "..");
 var LEVELS = /* @__PURE__ */ new Set(["unknown", "pending_manual", "verified"]);
 var ZOTERO_XPI_ONBOARDING = {
   status: "manual_install_required",
@@ -197920,10 +198296,15 @@ var PROVIDERS = {
     label: "EasyScholar",
     apply_url: "https://www.easyscholar.cc/",
     purpose: "optional journal rank and metric enrichment"
+  },
+  openalex: {
+    label: "OpenAlex",
+    apply_url: "https://openalex.org/settings/api",
+    purpose: "multi-database literature search beyond PubMed (free authenticated pool)"
   }
 };
-function onboardingPaths(env = process.env, platform = process.platform, home = homedir3()) {
-  const platformPath = platform === "win32" ? win322 : posix2;
+function onboardingPaths(env = process.env, platform = process.platform, home = homedir5()) {
+  const platformPath = platform === "win32" ? win323 : posix3;
   let workbenchDir;
   const extraLegacyAcademicConfigs = [];
   if (platform === "win32") {
@@ -197981,8 +198362,8 @@ function maskKey(value) {
   return "****";
 }
 function readEnvFileKey(path, name) {
-  if (!path || !existsSync4(path)) return "";
-  const match = readFileSync4(path, "utf8").match(
+  if (!path || !existsSync6(path)) return "";
+  const match = readFileSync6(path, "utf8").match(
     new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=(.*)$`, "m")
   );
   return match ? String(match[1] ?? "").trim() : "";
@@ -198001,7 +198382,7 @@ function academicKeyConfigured(path, legacyPath, configName, envName, env = proc
     };
   }
   const sourcePath2 = academicConfigCandidates(path, legacyPath).find(
-    (candidate) => existsSync4(candidate)
+    (candidate) => existsSync6(candidate)
   );
   const config2 = readJsonObject(sourcePath2);
   const configValue = String(config2[configName] ?? "").trim();
@@ -198014,7 +198395,7 @@ function academicKeyConfigured(path, legacyPath, configName, envName, env = proc
 function artifactStatus(repositoryRoot2, candidates) {
   const paths = Array.isArray(candidates) ? candidates : [candidates];
   const found = paths.find(
-    (candidate) => existsSync4(join5(repositoryRoot2, candidate))
+    (candidate) => existsSync6(join6(repositoryRoot2, candidate))
   );
   const present = found !== void 0;
   return {
@@ -198035,7 +198416,7 @@ function hostEvidence(id, name, cluePath, repositoryRoot2, observations) {
       level: "verified"
     };
   }
-  if (existsSync4(join5(repositoryRoot2, cluePath))) {
+  if (existsSync6(join6(repositoryRoot2, cluePath))) {
     return {
       id,
       name,
@@ -198084,6 +198465,13 @@ function redactedStatus(paths = onboardingPaths(), env = process.env, observatio
     "EASYSCHOLAR_SECRET_KEY",
     env
   );
+  const openalex = academicKeyConfigured(
+    paths.academicConfig,
+    academicLegacy,
+    "openalex_api_key",
+    "OPENALEX_API_KEY",
+    env
+  );
   const hosts = [
     hostEvidence(
       "claude_code",
@@ -198127,7 +198515,8 @@ function redactedStatus(paths = onboardingPaths(), env = process.env, observatio
         masked_key: maskKey(zoteroValue)
       },
       pubmed: { ...pubmed, optional: true },
-      easyscholar: { ...easyscholar, optional: true }
+      easyscholar: { ...easyscholar, optional: true },
+      openalex: { ...openalex, optional: true }
     },
     application_links: Object.fromEntries(
       Object.entries(PROVIDERS).map(([name, provider]) => [
@@ -198153,15 +198542,15 @@ function redactedStatus(paths = onboardingPaths(), env = process.env, observatio
 }
 function saveAcademicKey(path, legacyPath, name, key) {
   const sourcePath2 = academicConfigCandidates(path, legacyPath).find(
-    (candidate) => existsSync4(candidate)
+    (candidate) => existsSync6(candidate)
   );
   const config2 = readJsonObject(sourcePath2);
   config2[name] = key;
   writeJsonPrivate(path, config2);
 }
 function saveZoteroKey(path, legacyPath, key) {
-  const sourcePath2 = existsSync4(path) ? path : legacyPath;
-  const existing = existsSync4(sourcePath2) ? readFileSync4(sourcePath2, "utf8") : "";
+  const sourcePath2 = existsSync6(path) ? path : legacyPath;
+  const existing = existsSync6(sourcePath2) ? readFileSync6(sourcePath2, "utf8") : "";
   writePrivateFile(path, updateEnvKey(existing, "ZOTERO_API_KEY", key));
 }
 async function fetchJson(url2, options, provider, fetchImpl = fetch, wait2 = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWait, milliseconds))) {
@@ -198256,6 +198645,22 @@ async function verifyEasyScholarKey(key, fetchImpl = fetch) {
   }
   return { valid: true };
 }
+async function verifyOpenAlexKey(key, fetchImpl = fetch) {
+  const params = new URLSearchParams({
+    "per-page": "1",
+    api_key: key
+  });
+  const data2 = await fetchJson(
+    `https://api.openalex.org/works?${params}`,
+    { headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+    "OpenAlex",
+    fetchImpl
+  );
+  if (!data2.meta || !Array.isArray(data2.results)) {
+    throw new Error("OpenAlex returned an unexpected key-validation response.");
+  }
+  return { valid: true };
+}
 
 // src/transports/admin.ts
 var ADMIN_ONBOARDING_PREFIX = "/admin/onboarding";
@@ -198264,7 +198669,7 @@ var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "::1", "
 var SESSION_COOKIE = "ai4s_onboarding_session";
 var SESSION_CSRF_COOKIE = "ai4s_onboarding_csrf";
 var PAIR_CSRF_COOKIE = "ai4s_onboarding_pair_csrf";
-var PROVIDERS2 = /* @__PURE__ */ new Set(["zotero", "pubmed", "easyscholar"]);
+var PROVIDERS2 = /* @__PURE__ */ new Set(["zotero", "pubmed", "easyscholar", "openalex"]);
 function digest(value) {
   return createHash("sha256").update(value, "utf8").digest();
 }
@@ -198349,21 +198754,21 @@ function credentialFrom(req) {
 function resolvePublicDirectory(moduleUrl = import.meta.url) {
   for (const relative2 of ["./public/onboarding/", "../public/onboarding/"]) {
     const candidate = new URL(relative2, moduleUrl);
-    if (existsSync5(candidate)) return fileURLToPath2(candidate);
+    if (existsSync7(candidate)) return fileURLToPath3(candidate);
   }
-  return fileURLToPath2(new URL("../../src/public/onboarding/", moduleUrl));
+  return fileURLToPath3(new URL("../../src/public/onboarding/", moduleUrl));
 }
 function publicDirectory(explicit) {
   return explicit || resolvePublicDirectory();
 }
 function resolveRepositoryRoot(moduleUrl = import.meta.url) {
-  return findUp(dirname6(fileURLToPath2(moduleUrl)), "bundle-manifest.json") ?? fileURLToPath2(new URL("../../../", moduleUrl));
+  return findUp(dirname7(fileURLToPath3(moduleUrl)), "bundle-manifest.json") ?? fileURLToPath3(new URL("../../../", moduleUrl));
 }
 function repositoryRoot() {
   return resolveRepositoryRoot();
 }
 function probeBuildArtifact(root, candidates) {
-  const found = candidates.find((candidate) => existsSync5(join6(root, candidate)));
+  const found = candidates.find((candidate) => existsSync7(join7(root, candidate)));
   return {
     path: found ?? candidates[0],
     exists: found !== void 0,
@@ -198420,12 +198825,12 @@ AI4S local onboarding pairing code: ${pairingCode}
     }
     const pairCsrf = token(24, random);
     setCookie(res, PAIR_CSRF_COOKIE, pairCsrf, prefix, false, pairingTtlMs);
-    res.sendFile(join6(staticDir, "index.html"), STATIC_FILE_OPTIONS);
+    res.sendFile(join7(staticDir, "index.html"), STATIC_FILE_OPTIONS);
   };
   router.get("/", sendIndex);
   router.get("/index.html", sendIndex);
-  router.get("/app.js", (_req, res) => res.sendFile(join6(staticDir, "app.js"), STATIC_FILE_OPTIONS));
-  router.get("/styles.css", (_req, res) => res.sendFile(join6(staticDir, "styles.css"), STATIC_FILE_OPTIONS));
+  router.get("/app.js", (_req, res) => res.sendFile(join7(staticDir, "app.js"), STATIC_FILE_OPTIONS));
+  router.get("/styles.css", (_req, res) => res.sendFile(join7(staticDir, "styles.css"), STATIC_FILE_OPTIONS));
   router.use(import_express.default.json({ limit: "8mb" }));
   router.post("/api/pair", (req, res) => {
     if (!csrfMatches(req, PAIR_CSRF_COOKIE)) {
@@ -198507,10 +198912,16 @@ AI4S local onboarding pairing code: ${pairingCode}
     };
   };
   router.get("/api/dashboard", (_req, res) => res.json(dashboardStatus()));
+  const academicKeyName = (provider) => {
+    if (provider === "pubmed") return "pubmed_api_key";
+    if (provider === "easyscholar") return "easyscholar_secret_key";
+    return "openalex_api_key";
+  };
   const verify = async (provider, key) => {
     if (provider === "zotero") return verifyZoteroKey(key, fetchImpl);
     if (provider === "pubmed") return verifyPubmedKey(key, fetchImpl);
-    return verifyEasyScholarKey(key, fetchImpl);
+    if (provider === "easyscholar") return verifyEasyScholarKey(key, fetchImpl);
+    return verifyOpenAlexKey(key, fetchImpl);
   };
   router.post("/api/providers/:provider/verify", async (req, res) => {
     const provider = providerFrom(req);
@@ -198541,7 +198952,7 @@ AI4S local onboarding pairing code: ${pairingCode}
         saveAcademicKey(
           paths.academicConfig,
           [paths.legacyAcademicConfig, ...paths.extraLegacyAcademicConfigs ?? []],
-          provider === "pubmed" ? "pubmed_api_key" : "easyscholar_secret_key",
+          academicKeyName(provider),
           key
         );
       }
@@ -198637,7 +199048,7 @@ var onboarding_pairing_default = onboardingPairingTool;
 // src/features/plugin-channel/index.ts
 import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
 import { lstat, readFile as readFile3, readdir, rename as rename2, writeFile as writeFile3 } from "node:fs/promises";
-import { basename, dirname as dirname7, isAbsolute as isAbsolute2, join as join7, resolve as resolve3 } from "node:path";
+import { basename, dirname as dirname8, isAbsolute as isAbsolute2, join as join8, resolve as resolve3 } from "node:path";
 var ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 var HASH = /^[a-f0-9]{64}$/;
 var ZOTERO_KEY = /^[A-Z0-9]{8}$/;
@@ -198695,8 +199106,8 @@ function validateJob(job) {
 function validateNativeMergePayload(dataDir, payload) {
   if (!payload || Object.keys(payload).sort().join(",") !== "collection_key,plan_hash,plan_path" || typeof payload.plan_path !== "string" || !isAbsolute2(payload.plan_path) || payload.plan_path.length > 512 || !PLAN_HASH.test(payload.plan_hash) || !ZOTERO_KEY.test(payload.collection_key))
     throw new Error("Invalid native-merge job payload.");
-  const plansRoot = join7(resolve3(dataDir), "dedupe-plans");
-  if (dirname7(resolve3(payload.plan_path)) !== plansRoot || !/^[A-Za-z0-9._-]+\.json$/.test(basename(resolve3(payload.plan_path))))
+  const plansRoot = join8(resolve3(dataDir), "dedupe-plans");
+  if (dirname8(resolve3(payload.plan_path)) !== plansRoot || !/^[A-Za-z0-9._-]+\.json$/.test(basename(resolve3(payload.plan_path))))
     throw new Error(`Unsafe dedupe plan path: the plan file must live directly in ${plansRoot}.`);
   return plansRoot;
 }
@@ -198711,7 +199122,7 @@ function parsePresence(presence) {
   };
 }
 async function readAddonPresence(dataDir = defaultDataDir()) {
-  const path = join7(resolve3(dataDir), "plugin-jobs", "presence.json");
+  const path = join8(resolve3(dataDir), "plugin-jobs", "presence.json");
   try {
     const info3 = await lstat(path);
     if (!info3.isFile() || info3.size > MAX_CHANNEL_FILE_BYTES) return { active: false, addonVersion: null };
@@ -198721,7 +199132,7 @@ async function readAddonPresence(dataDir = defaultDataDir()) {
   }
 }
 function createPluginChannel(dataDir = defaultDataDir()) {
-  const root = join7(resolve3(dataDir), "plugin-jobs");
+  const root = join8(resolve3(dataDir), "plugin-jobs");
   async function directory() {
     try {
       if (!(await lstat(root)).isDirectory()) throw new Error();
@@ -198731,7 +199142,7 @@ function createPluginChannel(dataDir = defaultDataDir()) {
   }
   async function read(name) {
     await directory();
-    const path = join7(root, name);
+    const path = join8(root, name);
     try {
       const info3 = await lstat(path);
       if (!info3.isFile() || info3.size > MAX_CHANNEL_FILE_BYTES) throw new Error("Unsafe plugin channel file.");
@@ -198752,7 +199163,7 @@ function createPluginChannel(dataDir = defaultDataDir()) {
     return claim !== null && claim.schema_version === 1 && claim.job_id === job.job_id && claim.plan_hash === job.plan_hash && typeof claim.claimed_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(claim.claimed_at) && Number.isFinite(Date.parse(claim.claimed_at));
   }
   async function writeJob(job) {
-    const target2 = join7(root, `${job.job_id}.job.json`);
+    const target2 = join8(root, `${job.job_id}.job.json`);
     const temporary = `${target2}.${randomUUID2()}.tmp`;
     await writeFile3(temporary, JSON.stringify(job), { flag: "wx", mode: 384 });
     await rename2(temporary, target2);
@@ -198903,6 +199314,7 @@ var CAPABILITY_IDS = [
   "zotero_read",
   "zotero_save",
   "pubmed_key",
+  "openalex_key",
   "journal_metrics",
   "partition_columns"
 ];
@@ -199039,6 +199451,16 @@ function evaluateSetup(facts, wanted = []) {
       `Optional: get a free PubMed key (${PROVIDERS.pubmed.apply_url}) and paste it into the setup page. Search works without it.`
     ),
     action: facts.pubmedKey ? void 0 : openSetup(["pubmed"], "\u6253\u5F00\u8BBE\u7F6E\u9875", "Open the setup page")
+  });
+  items.push({
+    id: "openalex_key",
+    group: classify(facts.openalexKey, want.has("openalex_key")),
+    title: text("\u591A\u5E93\u68C0\u7D22\uFF08OpenAlex\uFF09", "Multi-database search (OpenAlex)"),
+    detail: facts.openalexKey ? text("OpenAlex \u5BC6\u94A5\u5DF2\u8BBE\u7F6E\u3002", "Your OpenAlex key is set.") : text(
+      `\u53EF\u9009\uFF1A\u514D\u8D39\u7533\u8BF7\u4E00\u4E2A OpenAlex \u5BC6\u94A5\uFF08${PROVIDERS.openalex.apply_url}\uFF09\uFF0C\u7C98\u8D34\u5230\u8BBE\u7F6E\u9875\u3002\u4E0D\u586B\u65F6\u68C0\u7D22\u53EA\u7528 PubMed\u3002`,
+      `Optional: get a free OpenAlex key (${PROVIDERS.openalex.apply_url}) and paste it into the setup page. Without it, search is PubMed-only.`
+    ),
+    action: facts.openalexKey ? void 0 : openSetup(["openalex"], "\u6253\u5F00\u8BBE\u7F6E\u9875", "Open the setup page")
   });
   items.push({
     id: "journal_metrics",
@@ -199264,6 +199686,7 @@ function buildSetupStatus(facts, options = {}) {
       zotero_key_accepted: facts.zotero.cloudOk,
       zotero_key_can_write: facts.zotero.write,
       pubmed_key_present: facts.pubmedKey,
+      openalex_key_present: facts.openalexKey,
       easyscholar_key_present: facts.easyscholarKey,
       addon: facts.addon,
       addon_version: facts.addonVersion || null
@@ -199300,6 +199723,7 @@ function gatherFacts(sources) {
       localSave: sources.localApi && Boolean(sources.localServerId)
     },
     pubmedKey: status.providers.pubmed.configured,
+    openalexKey: status.providers.openalex.configured,
     easyscholarKey: status.providers.easyscholar.configured,
     addon: addonState(status.zotero_desktop_xpi),
     // Only the add-on's heartbeat (presence) can fill this; the config file cannot.
@@ -199310,8 +199734,8 @@ function gatherFacts(sources) {
 // src/lib/search-helper.ts
 import { createHash as createHash3 } from "node:crypto";
 import { execFile } from "node:child_process";
-import { chmodSync as chmodSync2, existsSync as existsSync6, mkdirSync as mkdirSync2, readdirSync, renameSync as renameSync2, rmSync as rmSync2, statSync, writeFileSync as writeFileSync2 } from "node:fs";
-import { join as join8 } from "node:path";
+import { chmodSync as chmodSync2, existsSync as existsSync8, mkdirSync as mkdirSync2, readdirSync, renameSync as renameSync2, rmSync as rmSync2, statSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { join as join9 } from "node:path";
 var UV_VERSION = "0.13.7";
 var UV_ASSETS = {
   "darwin-arm64": { name: "uv-aarch64-apple-darwin.tar.gz", sha256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731", size: 14347867 },
@@ -199371,7 +199795,7 @@ function assetFor(platform, arch, assets = UV_ASSETS) {
   return assets[`${platform}-${arch}`];
 }
 function workbenchUvPath(toolsDir, platform) {
-  return join8(toolsDir, `uv-${UV_VERSION}`, platform === "win32" ? "uv.exe" : "uv");
+  return join9(toolsDir, `uv-${UV_VERSION}`, platform === "win32" ? "uv.exe" : "uv");
 }
 function runCommandFor(path) {
   if (!path) return { posix: "uv run", powershell: "uv run" };
@@ -199383,7 +199807,7 @@ function runCommandFor(path) {
 async function probeSearchHelper(deps = defaultDeps(), timeoutMs = 4e3) {
   const canInstall = Boolean(assetFor(deps.platform, deps.arch, deps.assets));
   const own = workbenchUvPath(deps.toolsDir, deps.platform);
-  if (existsSync6(own)) {
+  if (existsSync8(own)) {
     const result = await deps.exec(own, ["--version"], timeoutMs);
     if (result.code === 0) return { available: true, source: "workbench", path: own, run: runCommandFor(own), can_install: canInstall };
   }
@@ -199415,7 +199839,7 @@ async function download(deps, asset) {
 }
 function findBinary(dir, name, depth = 2) {
   for (const entry of readdirSync(dir)) {
-    const full = join8(dir, entry);
+    const full = join9(dir, entry);
     const stats = statSync(full);
     if (stats.isFile() && entry === name) return full;
     if (stats.isDirectory() && depth > 0) {
@@ -199439,7 +199863,7 @@ async function installSearchHelper(deps = defaultDeps(), onProgress = () => {
   if (!asset) {
     return { state: "unsupported", python_ready: false, path: null, run: null, error: `no helper build for ${deps.platform} ${deps.arch}` };
   }
-  if (!existsSync6(target2)) {
+  if (!existsSync8(target2)) {
     onProgress("downloading");
     let bytes;
     try {
@@ -199450,8 +199874,8 @@ async function installSearchHelper(deps = defaultDeps(), onProgress = () => {
     if (sha256(bytes) !== asset.sha256) return fail("the downloaded file did not match its expected checksum, so it was not used");
     mkdirSync2(deps.toolsDir, { recursive: true });
     const stamp = `${process.pid}-${Date.now()}`;
-    const archive = join8(deps.toolsDir, `${asset.name}.${stamp}.download`);
-    const staging = join8(deps.toolsDir, `uv-${UV_VERSION}.${stamp}.partial`);
+    const archive = join9(deps.toolsDir, `${asset.name}.${stamp}.download`);
+    const staging = join9(deps.toolsDir, `uv-${UV_VERSION}.${stamp}.partial`);
     try {
       writeFileSync2(archive, bytes, { mode: 384 });
       mkdirSync2(staging, { recursive: true });
@@ -199459,12 +199883,12 @@ async function installSearchHelper(deps = defaultDeps(), onProgress = () => {
       const exe = deps.platform === "win32" ? "uv.exe" : "uv";
       const found = findBinary(staging, exe);
       if (!found) return fail("the download did not contain the helper program");
-      const finalDir = join8(deps.toolsDir, `uv-${UV_VERSION}`);
-      const flat = join8(staging, ".ready");
+      const finalDir = join9(deps.toolsDir, `uv-${UV_VERSION}`);
+      const flat = join9(staging, ".ready");
       mkdirSync2(flat);
-      renameSync2(found, join8(flat, exe));
-      if (deps.platform !== "win32") chmodSync2(join8(flat, exe), 493);
-      if (!existsSync6(finalDir)) renameSync2(flat, finalDir);
+      renameSync2(found, join9(flat, exe));
+      if (deps.platform !== "win32") chmodSync2(join9(flat, exe), 493);
+      if (!existsSync8(finalDir)) renameSync2(flat, finalDir);
     } catch (error2) {
       return fail(error2.message);
     } finally {
@@ -199706,7 +200130,7 @@ var HOST2 = "127.0.0.1";
 var SETUP_PAIRING_TTL_MS = 5 * 6e4;
 var SETUP_SESSION_TTL_MS = 30 * 6e4;
 var FINISH_GRACE_MS = 1500;
-var ALL_KEYS = ["zotero", "pubmed", "easyscholar"];
+var ALL_KEYS = ["zotero", "pubmed", "easyscholar", "openalex"];
 var active2;
 function closeSetupSession() {
   active2?.close();
@@ -199803,9 +200227,9 @@ async function startSetupSession(options = {}) {
 var open_setup = {
   name: "open_setup",
   title: "Open the key-entry page",
-  description: "Open the local setup page in the user's default browser so they can paste an optional key into a masked form. The page opens already signed in, offers one key at a time with a reason and a link to get it, and can be skipped. Pass `keys` with only the keys that unlock something the user asked for (zotero, pubmed, easyscholar). Tell the user in plain words that a page has opened and what to do there. Never ask the user for a key in chat and never pass one to this tool; this tool does not accept or return keys. If `opened` is false the browser could not be launched: give the user `url` and the `fallback_code` to type into it, or point them to the double-click setup file named in INSTALL.md. Call setup_status afterwards to check the result; a Zotero key needs the app restarted before it takes effect.",
+  description: "Open the local setup page in the user's default browser so they can paste an optional key into a masked form. The page opens already signed in, offers one key at a time with a reason and a link to get it, and can be skipped. Pass `keys` with only the keys that unlock something the user asked for (zotero, pubmed, easyscholar, openalex). Tell the user in plain words that a page has opened and what to do there. Never ask the user for a key in chat and never pass one to this tool; this tool does not accept or return keys. If `opened` is false the browser could not be launched: give the user `url` and the `fallback_code` to type into it, or point them to the double-click setup file named in INSTALL.md. Call setup_status afterwards to check the result; a Zotero key needs the app restarted before it takes effect.",
   inputSchema: {
-    keys: external_exports.array(external_exports.enum(["zotero", "pubmed", "easyscholar"])).optional().describe("Which keys to offer, in order. Omit for all three."),
+    keys: external_exports.array(external_exports.enum(["zotero", "pubmed", "easyscholar", "openalex"])).optional().describe("Which keys to offer, in order. Omit for all four."),
     language: external_exports.enum(["zh", "en"]).optional().describe("Language the page opens in. Defaults to Chinese.")
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
@@ -200279,10 +200703,10 @@ function normalizeForMatchWithOffsets(text2) {
 
 // src/features/review/pdf-text.ts
 import { createHash as createHash4 } from "node:crypto";
-import { existsSync as existsSync7 } from "node:fs";
+import { existsSync as existsSync9 } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname as dirname8, join as join9 } from "node:path";
-import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { dirname as dirname9, join as join10 } from "node:path";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // src/lib/pdfjs-loader.ts
 function createPdfjsLoader(importers) {
@@ -200317,12 +200741,12 @@ function pdfContentHash(bytes) {
   return createHash4("sha256").update(bytes).digest("hex");
 }
 function pdfAssetOptions() {
-  const besideModule = fileURLToPath3(new URL(".", import.meta.url));
-  const root = existsSync7(join9(besideModule, "cmaps")) ? besideModule : dirname8(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+  const besideModule = fileURLToPath4(new URL(".", import.meta.url));
+  const root = existsSync9(join10(besideModule, "cmaps")) ? besideModule : dirname9(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
   return {
-    cMapUrl: `${join9(root, "cmaps")}/`,
+    cMapUrl: `${join10(root, "cmaps")}/`,
     cMapPacked: true,
-    standardFontDataUrl: `${join9(root, "standard_fonts")}/`
+    standardFontDataUrl: `${join10(root, "standard_fonts")}/`
   };
 }
 function collectLines(items) {
@@ -200745,7 +201169,7 @@ var fulltext_context_default = fulltextContext;
 // src/features/fulltext/apply.ts
 import { createHash as createHash7 } from "node:crypto";
 import { chmod, lstat as lstat2, mkdir as mkdir3, readFile as readFile5, rename as rename3, writeFile as writeFile5 } from "node:fs/promises";
-import { dirname as dirname9, join as join10 } from "node:path";
+import { dirname as dirname10, join as join11 } from "node:path";
 
 // src/api/attachments.ts
 import { createHash as createHash5 } from "node:crypto";
@@ -201104,7 +201528,7 @@ async function privateDirectory(path) {
   await chmod(path, DIRECTORY_MODE).catch(() => void 0);
 }
 async function writeJson(path, value) {
-  await privateDirectory(dirname9(path));
+  await privateDirectory(dirname10(path));
   const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
   await writeFile5(temporary, `${JSON.stringify(value, null, 2)}
 `, { encoding: "utf8", mode: FILE_MODE });
@@ -201112,10 +201536,10 @@ async function writeJson(path, value) {
   await chmod(path, FILE_MODE).catch(() => void 0);
 }
 function receiptPath(root, handoffId) {
-  return join10(root, "receipts", `${handoffId}.json`);
+  return join11(root, "receipts", `${handoffId}.json`);
 }
 function artifactPath(root, sha) {
-  return join10(root, "artifacts", `${sha.toLowerCase()}.pdf`);
+  return join11(root, "artifacts", `${sha.toLowerCase()}.pdf`);
 }
 async function readArtifact(root, sha) {
   if (!/^[a-f0-9]{64}$/i.test(sha)) throw new Error("Invalid artifact SHA-256.");
@@ -201181,7 +201605,7 @@ async function attachmentStillLive(ctx, library, result) {
 }
 async function executeFulltextHandoff(ctx, library, input) {
   if (!/^fth-[A-Za-z0-9-]{8,128}$/.test(input.handoffId)) throw new Error("Invalid fulltext handoff ID.");
-  const raw = JSON.parse(await readFile5(join10(ctx.config.fulltextExchangeRoot, "handoffs", `${input.handoffId}.json`), "utf8"));
+  const raw = JSON.parse(await readFile5(join11(ctx.config.fulltextExchangeRoot, "handoffs", `${input.handoffId}.json`), "utf8"));
   const handoff = validateFulltextHandoff(raw);
   if (handoff.handoff_hash !== input.handoffHash) throw new Error("Provided handoff_hash does not match the private handoff.");
   const receipt = await loadReceipt(ctx.config.fulltextExchangeRoot, handoff, library);
@@ -201392,7 +201816,7 @@ var sync_default = sync;
 
 // src/tools/attachment.ts
 import { mkdir as mkdir4 } from "node:fs/promises";
-import { dirname as dirname10, join as join11 } from "node:path";
+import { dirname as dirname11, join as join12 } from "node:path";
 function err7(text2) {
   return { content: [{ type: "text", text: text2 }], isError: true };
 }
@@ -201432,8 +201856,8 @@ var attachment = {
       return ok({ key: result.key, exists: result.exists, filename: result.filename }, msg);
     }
     if (!args.item_key) return err7("`item_key` is required for download.");
-    const savePath = args.save_path ?? join11(ctx.config.dataDir, "attachments", args.item_key);
-    await mkdir4(dirname10(savePath), { recursive: true });
+    const savePath = args.save_path ?? join12(ctx.config.dataDir, "attachments", args.item_key);
+    await mkdir4(dirname11(savePath), { recursive: true });
     const r = await downloadFile(ctx.web, lib, args.item_key, savePath);
     return ok(
       { savePath: r.savePath, bytes: r.bytes, contentType: r.contentType },
@@ -202004,7 +202428,7 @@ var tag_audit_default = tagAudit;
 
 // src/tools/find-duplicates.ts
 import { mkdir as mkdir5, writeFile as writeFile6 } from "node:fs/promises";
-import { join as join12 } from "node:path";
+import { join as join13 } from "node:path";
 import { randomUUID as randomUUID3 } from "node:crypto";
 
 // src/features/duplicates/detector.ts
@@ -202379,8 +202803,8 @@ var findDuplicates = {
     );
     const createdAt = (/* @__PURE__ */ new Date()).toISOString();
     const reportId = `duplicates-${createdAt.replace(/[:.]/g, "-")}-${randomUUID3().slice(0, 8)}`;
-    const reportDirectory = join12(ctx.config.dataDir, "duplicate-reports");
-    const reportPath = join12(reportDirectory, `${reportId}.json`);
+    const reportDirectory = join13(ctx.config.dataDir, "duplicate-reports");
+    const reportPath = join13(reportDirectory, `${reportId}.json`);
     const report = {
       report_id: reportId,
       created_at: createdAt,
@@ -202447,7 +202871,7 @@ var find_duplicates_default = findDuplicates;
 
 // src/tools/apply-dedupe-plan.ts
 import { mkdir as mkdir6, readFile as readFile8, writeFile as writeFile7 } from "node:fs/promises";
-import { join as join13, resolve as resolve4 } from "node:path";
+import { join as join14, resolve as resolve4 } from "node:path";
 import { randomUUID as randomUUID4 } from "node:crypto";
 
 // src/features/duplicates/plan.ts
@@ -202936,8 +203360,8 @@ var applyDedupePlan = {
       );
     }
     plan.plan_id = `dedupe-plan-${createdAt.replace(/[:.]/g, "-")}-${randomUUID4().slice(0, 8)}`;
-    const planDirectory = join13(ctx.config.dataDir, "dedupe-plans");
-    const planPath = join13(planDirectory, `${plan.plan_id}.json`);
+    const planDirectory = join14(ctx.config.dataDir, "dedupe-plans");
+    const planPath = join14(planDirectory, `${plan.plan_id}.json`);
     try {
       await mkdir6(planDirectory, { recursive: true });
       await writeFile7(planPath, `${JSON.stringify(plan, null, 2)}
@@ -203156,7 +203580,7 @@ function validateImportReceipt(value) {
 
 // src/features/import-plan/apply.ts
 import { mkdir as mkdir7, readFile as readFile10, rename as rename4, writeFile as writeFile8 } from "node:fs/promises";
-import { dirname as dirname11 } from "node:path";
+import { dirname as dirname12 } from "node:path";
 
 // src/features/evidence-metrics.ts
 var PREFIX = "AI4S-Metrics:";
@@ -203481,7 +203905,7 @@ async function readReceiptIfPresent(path) {
 }
 async function persistReceipt(path, receipt) {
   summarizeReceipt(receipt);
-  await mkdir7(dirname11(path), { recursive: true });
+  await mkdir7(dirname12(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}-${Date.now()}`;
   await writeFile8(temporary, `${JSON.stringify(receipt, null, 2)}
 `, "utf8");
@@ -203881,7 +204305,7 @@ var apply_import_plan_default = applyImportPlanTool;
 // src/features/metrics-plan.ts
 import { createHash as createHash10 } from "node:crypto";
 import { mkdir as mkdir8, readFile as readFile11, rename as rename5, writeFile as writeFile9 } from "node:fs/promises";
-import { dirname as dirname12 } from "node:path";
+import { dirname as dirname13 } from "node:path";
 var PREFIX2 = "AI4S-Metrics:";
 var YEAR2 = /^(?:19|20)\d{2}$/;
 var SHA256 = /^[0-9a-f]{64}$/;
@@ -204056,7 +204480,7 @@ function summarize2(receipt) {
 }
 async function save(path, receipt) {
   summarize2(receipt);
-  await mkdir8(dirname12(path), { recursive: true });
+  await mkdir8(dirname13(path), { recursive: true });
   const tmp = `${path}.tmp-${process.pid}`;
   await writeFile9(tmp, `${JSON.stringify(receipt, null, 2)}
 `);
@@ -204210,133 +204634,21 @@ var apply_metrics_plan_default = applyMetricsPlan;
 
 // src/features/metrics-backfill.ts
 import { createHash as createHash11 } from "node:crypto";
-import { existsSync as existsSync10 } from "node:fs";
+import { existsSync as existsSync11 } from "node:fs";
 import { mkdir as mkdir9, rename as rename6, writeFile as writeFile10 } from "node:fs/promises";
 import { dirname as dirname15 } from "node:path";
 
 // src/features/scholar/easyscholar.ts
-import { existsSync as existsSync9, readFileSync as readFileSync6, writeFileSync as writeFileSync3, mkdirSync as mkdirSync3, renameSync as renameSync3 } from "node:fs";
-import { homedir as homedir5 } from "node:os";
+import { existsSync as existsSync10, readFileSync as readFileSync7, writeFileSync as writeFileSync3, mkdirSync as mkdirSync3, renameSync as renameSync3 } from "node:fs";
+import { homedir as homedir6 } from "node:os";
 import { dirname as dirname14, posix as posix4, win32 as win324 } from "node:path";
-
-// src/lib/env-files.ts
-import { existsSync as existsSync8, readFileSync as readFileSync5 } from "node:fs";
-import { homedir as homedir4 } from "node:os";
-import { dirname as dirname13, join as join14, posix as posix3, win32 as win323 } from "node:path";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
-var ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-function packageRoot(startDir = dirname13(fileURLToPath4(import.meta.url))) {
-  return findUp(startDir, "package.json", 2) ?? join14(startDir, "..", "..");
-}
-function defaultPrivateEnvFile(env = process.env, platform = process.platform, home = homedir4()) {
-  const platformPath = platform === "win32" ? win323 : posix3;
-  if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
-    return platformPath.join(localAppData, "ai4s-literature-workbench", "zotero.env");
-  }
-  if (platform === "darwin") {
-    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "zotero.env");
-  }
-  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
-  return platformPath.join(configHome, "ai4s-literature-workbench", "zotero.env");
-}
-function legacyPrivateEnvFile(home = homedir4()) {
-  const platformPath = /^[A-Za-z]:[\\/]/.test(home) || home.startsWith("\\\\") ? win323 : posix3;
-  return platformPath.join(home, ".config", "ai4s-literature-workbench", "zotero.env");
-}
-function defaultAcademicResearchConfigFile(env = process.env, platform = process.platform, home = homedir4()) {
-  const platformPath = platform === "win32" ? win323 : posix3;
-  if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
-    return platformPath.join(localAppData, "ai4s-literature-workbench", "academic-research.json");
-  }
-  if (platform === "darwin") {
-    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "academic-research.json");
-  }
-  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
-  return platformPath.join(configHome, "ai4s-literature-workbench", "academic-research.json");
-}
-function legacyAcademicResearchConfigFiles(env = process.env, platform = process.platform, home = homedir4()) {
-  const platformPath = platform === "win32" ? win323 : posix3;
-  const paths = [platformPath.join(home, ".config", "frank-ai4s", "academic-research.json")];
-  if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
-    paths.push(platformPath.join(localAppData, "frank-ai4s", "academic-research.json"));
-  }
-  const xdg = env.XDG_CONFIG_HOME?.trim();
-  if (xdg && platform !== "win32") paths.push(platformPath.join(xdg, "frank-ai4s", "academic-research.json"));
-  return [...new Set(paths)];
-}
-function startupEnvFiles(env = process.env) {
-  const native = defaultPrivateEnvFile(env);
-  const legacy = legacyPrivateEnvFile();
-  const files = [join14(packageRoot(), ".env"), ...legacy === native ? [] : [legacy], native];
-  const explicit = env.LITERATURE_ZOTERO_MCP_ENV_FILE?.trim();
-  if (explicit) files.push(explicit);
-  return files;
-}
-function parseEnvFile(text2, filePath) {
-  const entries = [];
-  const lines = text2.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i += 1) {
-    const raw = lines[i] ?? "";
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const assignment = line.startsWith("export ") ? line.slice(7).trimStart() : line;
-    const eq = assignment.indexOf("=");
-    if (eq <= 0) {
-      throw new Error(`Invalid env assignment in ${filePath}:${i + 1}`);
-    }
-    const key = assignment.slice(0, eq).trim();
-    if (!ENV_KEY_RE.test(key)) {
-      throw new Error(`Invalid env key in ${filePath}:${i + 1}: ${key}`);
-    }
-    let value = assignment.slice(eq + 1).trim();
-    if (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'")) {
-      value = value.slice(1, -1);
-    } else {
-      const commentIndex = value.search(/\s+#/);
-      if (commentIndex !== -1) value = value.slice(0, commentIndex).trimEnd();
-    }
-    entries.push([key, value]);
-  }
-  return entries;
-}
-var UNRESOLVED_TEMPLATE_RE = /^\$\{(?:user_config\.)?[A-Za-z_][A-Za-z0-9_.]*\}$/;
-function dropUnresolvedTemplates(env = process.env) {
-  const dropped = [];
-  for (const [key, value] of Object.entries(env)) {
-    if (value !== void 0 && UNRESOLVED_TEMPLATE_RE.test(value.trim())) {
-      delete env[key];
-      dropped.push(key);
-    }
-  }
-  return dropped;
-}
-function loadStartupEnvFiles(env = process.env, files = startupEnvFiles(env)) {
-  dropUnresolvedTemplates(env);
-  const originalKeys = new Set(Object.keys(env));
-  const loaded = [];
-  for (const filePath of files) {
-    if (!filePath || !existsSync8(filePath)) continue;
-    const assignments = parseEnvFile(readFileSync5(filePath, "utf8"), filePath);
-    for (const [key, value] of assignments) {
-      if (originalKeys.has(key)) continue;
-      env[key] = value;
-    }
-    loaded.push(filePath);
-  }
-  return loaded;
-}
-
-// src/features/scholar/easyscholar.ts
 var EASYSCHOLAR_BASE = "https://www.easyscholar.cc/open/getPublicationRank";
 var RANK_TEXT_FIELDS = ["oneRankText", "twoRankText", "threeRankText", "fourRankText", "fiveRankText"];
 var USER_AGENT = "AI4S-Literature-Workbench/zotero-backfill-metrics";
 function normalizeJournalKey(value) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
-function defaultEasyScholarCacheFile(env = process.env, platform = process.platform, home = homedir5()) {
+function defaultEasyScholarCacheFile(env = process.env, platform = process.platform, home = homedir6()) {
   const platformPath = platform === "win32" ? win324 : posix4;
   if (platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
@@ -204348,7 +204660,7 @@ function defaultEasyScholarCacheFile(env = process.env, platform = process.platf
   const cacheHome = env.XDG_CACHE_HOME?.trim() || platformPath.join(home, ".cache");
   return platformPath.join(cacheHome, "ai4s-literature-workbench", "easyscholar_journal_ranks.json");
 }
-function legacyEasyScholarCacheFiles(env = process.env, platform = process.platform, home = homedir5()) {
+function legacyEasyScholarCacheFiles(env = process.env, platform = process.platform, home = homedir6()) {
   const platformPath = platform === "win32" ? win324 : posix4;
   const paths = [platformPath.join(home, ".cache", "frank-ai4s", "easyscholar_journal_ranks.json")];
   if (platform === "win32") {
@@ -204359,7 +204671,7 @@ function legacyEasyScholarCacheFiles(env = process.env, platform = process.platf
   if (xdg && platform !== "win32") paths.push(platformPath.join(xdg, "frank-ai4s", "easyscholar_journal_ranks.json"));
   return [...new Set(paths)];
 }
-function resolveEasyScholarKey(env = process.env, platform = process.platform, home = homedir5()) {
+function resolveEasyScholarKey(env = process.env, platform = process.platform, home = homedir6()) {
   const envValue = env.EASYSCHOLAR_SECRET_KEY?.trim();
   if (envValue) return envValue;
   const candidates = [
@@ -204367,9 +204679,9 @@ function resolveEasyScholarKey(env = process.env, platform = process.platform, h
     ...legacyAcademicResearchConfigFiles(env, platform, home)
   ];
   for (const candidate of candidates) {
-    if (!candidate || !existsSync9(candidate)) continue;
+    if (!candidate || !existsSync10(candidate)) continue;
     try {
-      const config2 = JSON.parse(readFileSync6(candidate, "utf8"));
+      const config2 = JSON.parse(readFileSync7(candidate, "utf8"));
       const value = String(config2.easyscholar_secret_key ?? "").trim();
       if (value) return value;
     } catch {
@@ -204381,9 +204693,9 @@ function emptyCache(now3) {
   return { version: 1, created_at: now3().toISOString().slice(0, 10), entries: {} };
 }
 function loadEasyScholarCache(path, now3 = () => /* @__PURE__ */ new Date()) {
-  if (!existsSync9(path)) return emptyCache(now3);
+  if (!existsSync10(path)) return emptyCache(now3);
   try {
-    const data2 = JSON.parse(readFileSync6(path, "utf8"));
+    const data2 = JSON.parse(readFileSync7(path, "utf8"));
     if (data2 && typeof data2 === "object" && data2.entries && typeof data2.entries === "object") {
       return { ...data2, entries: data2.entries };
     }
@@ -204670,7 +204982,7 @@ async function backfillMetrics(ctx, lib, input, deps = {}) {
     drafts.push(draft);
   }
   const secretKey = deps.secretKey !== void 0 ? deps.secretKey : resolveEasyScholarKey();
-  const cachePath = input.easyscholar_cache_path?.trim() || [defaultEasyScholarCacheFile(), ...legacyEasyScholarCacheFiles()].find((candidate) => existsSync10(candidate)) || defaultEasyScholarCacheFile();
+  const cachePath = input.easyscholar_cache_path?.trim() || [defaultEasyScholarCacheFile(), ...legacyEasyScholarCacheFiles()].find((candidate) => existsSync11(candidate)) || defaultEasyScholarCacheFile();
   const cache2 = loadEasyScholarCache(cachePath, now3);
   const fetched = /* @__PURE__ */ new Map();
   let cacheHits = 0;
@@ -207421,6 +207733,12 @@ function compactEvidenceRisks(values) {
 async function notesInCollection(ctx, lib, collectionKey) {
   return (await ctx.web.listItems(lib, { collectionKey, itemType: "note", top: true, limit: 100 })).data;
 }
+function normalizeNoteHtml(html) {
+  return html.replace(/\r\n/g, "\n").replace(/&nbsp;/gi, "\xA0").replace(/&#160;/g, "\xA0").replace(/[ \t\f\v]+/g, " ").replace(/\n+/g, "\n").replace(/>\s+</g, "><").trim();
+}
+function noteContentHash(html) {
+  return sha2562(normalizeNoteHtml(html));
+}
 async function syncLiteratureProject(ctx, lib, input) {
   const [reportBytes, evidenceBytes] = await Promise.all([readFile17(input.reportPath), readFile17(input.evidencePath)]);
   if (reportBytes.byteLength > 2e6) throw new Error("report.md exceeds the 2 MB project-sync limit");
@@ -207467,13 +207785,13 @@ async function syncLiteratureProject(ctx, lib, input) {
   };
   let priorityMetadata;
   const priorityLevels = /* @__PURE__ */ new Map();
+  for (const id of selectedIds) priorityLevels.set(id, { level: 1, reasons: [] });
   if (input.priorityRecommendationsPath) {
     const bytes = await readFile17(input.priorityRecommendationsPath);
     const value = JSON.parse(bytes.toString("utf8"));
     if (value?.schema_version !== "1.0" || value?.artifact_type !== "literature-priority-recommendations") throw new Error("Unsupported priority recommendations artifact");
     if (value.scope !== input.projectSlug || value.default_for_selected !== 1) throw new Error("Priority recommendations do not match the project scope/default");
     if (!["metadata", "abstract", "mixed", "full-text"].includes(value.review_depth)) throw new Error("Invalid priority review_depth");
-    for (const id of selectedIds) priorityLevels.set(id, { level: 1, reasons: [] });
     const aliases = /* @__PURE__ */ new Map();
     for (const [id, record2] of byId) for (const alias of evidenceAliases(id, record2)) {
       if (!aliases.has(alias)) aliases.set(alias, /* @__PURE__ */ new Set());
@@ -207492,6 +207810,10 @@ async function syncLiteratureProject(ctx, lib, input) {
     }
     priorityMetadata = { source_sha256: sha2562(bytes), scope: input.projectSlug, review_depth: value.review_depth, default_for_selected: 1 };
   }
+  const priority = {
+    priority_applied: Boolean(priorityMetadata),
+    priority_skipped_reason: priorityMetadata ? null : "no-priority-recommendations-path"
+  };
   const statePath = projectStatePath(ctx.config.dataDir, lib, input.projectSlug);
   const state = await readProjectState(statePath);
   const requestedCollectionName = input.collectionName?.trim();
@@ -207510,6 +207832,7 @@ async function syncLiteratureProject(ctx, lib, input) {
   } else if (nameMatches.length > 1) risks.push("multiple-exact-collection-matches");
   else if (nameMatches.length === 1) collectionKey = keyOf4(nameMatches[0]);
   const projectTag = `project:${input.projectSlug}`;
+  let reportNoteManuallyModified = false;
   if (collectionKey) {
     const notes = (await notesInCollection(ctx, lib, collectionKey)).filter((item) => ownedNote(item, projectTag));
     if (notes.length > 1) risks.push("multiple-owned-report-notes");
@@ -207521,10 +207844,17 @@ async function syncLiteratureProject(ctx, lib, input) {
         risks.push("bound-report-note-missing");
       }
       if (note2 && (notes.length !== 1 || keyOf4(note2) !== keyOf4(notes[0]))) risks.push("bound-report-note-mismatch");
-      if (note2 && sha2562(String(dataOf9(note2).note ?? "")) !== state.report_note_sha256) risks.push("report-note-manually-modified");
-    } else if (notes.length === 1 && sha2562(String(dataOf9(notes[0]).note ?? "")) !== reportHash) risks.push("unbound-existing-report-note");
+      if (note2) {
+        const html = String(dataOf9(note2).note ?? "");
+        if (noteContentHash(html) !== state.report_note_sha256 && sha2562(html) !== state.report_note_sha256) {
+          reportNoteManuallyModified = true;
+        }
+      }
+    } else if (notes.length === 1 && noteContentHash(String(dataOf9(notes[0]).note ?? "")) !== reportHash) {
+      risks.push("unbound-existing-report-note");
+    }
   }
-  if (risks.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks, metrics };
+  if (risks.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks, metrics, ...priority };
   const tags = [projectTag];
   const selected = selectedIds.map((id) => ({ id, record: byId.get(id) }));
   const classified = await actionsFor(ctx, lib, selected, tags, collectionKey, state?.synced_items);
@@ -207536,11 +207866,11 @@ async function syncLiteratureProject(ctx, lib, input) {
       action.item.extra = extra;
       action.item.tags = synchronizeCurrentMetricTags(action.item.tags ?? [], extra);
     }
-    const priority = priorityLevels.get(action.evidence_id);
-    if (!priority) continue;
+    const priority2 = priorityLevels.get(action.evidence_id);
+    if (!priority2) continue;
     const itemTags = action.item?.tags ?? [];
-    if (!itemTags.some((entry) => entry?.tag === `AI4S:Priority:${priority.level}`)) itemTags.push({ tag: `AI4S:Priority:${priority.level}` });
-    action.priority_recommendation = { level: priority.level, reason_codes: priority.reasons, tag_decision: "add" };
+    if (!itemTags.some((entry) => entry?.tag === `AI4S:Priority:${priority2.level}`)) itemTags.push({ tag: `AI4S:Priority:${priority2.level}` });
+    action.priority_recommendation = { level: priority2.level, reason_codes: priority2.reasons, tag_decision: "add" };
   }
   const createIds = classified.actions.filter((action) => action.decision === "create").map((action) => action.evidence_id);
   const createCount = createIds.length;
@@ -207554,10 +207884,10 @@ async function syncLiteratureProject(ctx, lib, input) {
     previously_synced: previousCreateIds.length,
     evidence_ids: previousCreateIds
   };
-  if (previousCreateIds.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: ["previously-synced-would-create", ...compactEvidenceRisks(classified.risks)], createReview, metrics };
-  if (classified.risks.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: compactEvidenceRisks(classified.risks), metrics };
+  if (previousCreateIds.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: ["previously-synced-would-create", ...compactEvidenceRisks(classified.risks)], createReview, metrics, ...priority };
+  if (classified.risks.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: compactEvidenceRisks(classified.risks), metrics, ...priority };
   const reviewId = sha2562(JSON.stringify({ project: input.projectSlug, library: lib, collection: collectionName, collectionKey, createIds, reportHash, evidenceHash: evidenceHash2, priorityHash: priorityMetadata?.source_sha256 ?? null, selectedIds }));
-  if (createCount > LARGE_CREATE_THRESHOLD && input.confirmReviewId !== reviewId) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: [`large-create-batch:${createCount}`], createReview, reviewId, metrics };
+  if (createCount > LARGE_CREATE_THRESHOLD && input.confirmReviewId !== reviewId) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: [`large-create-batch:${createCount}`], createReview, reviewId, metrics, ...priority };
   const plan = {
     schema_version: "1.0",
     plan_type: "zotero-import",
@@ -207572,10 +207902,10 @@ async function syncLiteratureProject(ctx, lib, input) {
   };
   plan.plan_hash = canonicalPlanHash(plan);
   const dryRun = await dryRunImportPlan(ctx, plan, lib);
-  if (dryRun.status !== "ready" || dryRun.blockingIssues.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: compactEvidenceRisks(dryRun.blockingIssues), metrics };
+  if (dryRun.status !== "ready" || dryRun.blockingIssues.length) return { status: "needs_review", collectionName, collectionKey, created: 0, reused: 0, report: "pending", risks: compactEvidenceRisks(dryRun.blockingIssues), metrics, ...priority };
   const applied = await applyImportPlan(ctx, plan, lib, projectReceiptPath(ctx.config.dataDir, lib, input.projectSlug, plan.plan_hash));
   collectionKey = applied.collectionKey ?? collectionKey;
-  if (!collectionKey || applied.status !== "complete") return { status: "blocked", collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, report: "pending", risks: applied.blockingIssues, metrics };
+  if (!collectionKey || applied.status !== "complete") return { status: "blocked", collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, report: "pending", risks: applied.blockingIssues, metrics, ...priority };
   let note = null;
   if (state) note = await ctx.web.getItem(lib, state.report_note_key);
   else {
@@ -207585,13 +207915,16 @@ async function syncLiteratureProject(ctx, lib, input) {
   let report = "unchanged";
   let noteKey = keyOf4(note);
   let noteVersion = versionOf10(note);
+  const skipNoteUpdate = reportNoteManuallyModified && !input.confirmReportOverwrite;
+  const warnings = [];
+  if (reportNoteManuallyModified) warnings.push("report-note-manually-modified");
   if (!note) {
     const written = await ctx.web.writeItems(lib, [{ itemType: "note", note: reportHtml, tags: [{ tag: REPORT_TAG }, { tag: projectTag }], collections: [collectionKey] }]);
     if (written.failed.length || !written.successful[0]?.key) throw new Error(`Report Note creation failed: ${JSON.stringify(written.failed)}`);
     noteKey = written.successful[0].key;
     noteVersion = written.successful[0].version ?? null;
     report = "created";
-  } else if (!state || state.report_sha256 !== reportHash) {
+  } else if (!skipNoteUpdate && (!state || state.report_sha256 !== reportHash || input.confirmReportOverwrite)) {
     if (noteVersion === null) throw new Error("Report Note has no Zotero version");
     noteVersion = await ctx.web.patchItem(lib, noteKey, { note: reportHtml }, noteVersion);
     report = "updated";
@@ -207609,6 +207942,7 @@ async function syncLiteratureProject(ctx, lib, input) {
     const level = canManage && action.priority_recommendation ? action.priority_recommendation.level : previous ? Number(previous.slice(-1)) : void 0;
     syncedItems[result.evidence_id] = { item_key: result.zotero_key, version: result.zotero_version, ...level ? { managed_priority: level } : {} };
   }
+  const noteHtml2 = String(dataOf9(savedNote).note ?? "");
   const nextState = {
     schema_version: "1.1",
     project_slug: input.projectSlug,
@@ -207617,15 +207951,28 @@ async function syncLiteratureProject(ctx, lib, input) {
     collection_key: collectionKey,
     report_note_key: noteKey,
     report_note_version: noteVersion,
+    // report_sha256 tracks the local rendered markdown; report_note_sha256 tracks
+    // the re-fetched Zotero note HTML (normalized) so the two are never confused.
     report_sha256: reportHash,
-    report_note_sha256: sha2562(String(dataOf9(savedNote).note ?? "")),
+    report_note_sha256: skipNoteUpdate ? state?.report_note_sha256 ?? noteContentHash(noteHtml2) : noteContentHash(noteHtml2),
     evidence_sha256: evidenceHash2,
     synced_evidence_ids: [.../* @__PURE__ */ new Set([...state?.synced_evidence_ids ?? [], ...Object.keys(syncedItems), ...selectedIds])].sort(),
     synced_items: syncedItems,
     updated_at: (/* @__PURE__ */ new Date()).toISOString()
   };
   await writeProjectState(statePath, nextState);
-  return { status: "complete", collectionName, collectionKey, created: applied.summary.created ?? 0, reused: applied.summary.reused ?? 0, unchanged: applied.summary.unchanged ?? 0, report, risks: [], metrics };
+  return {
+    status: "complete",
+    collectionName,
+    collectionKey,
+    created: applied.summary.created ?? 0,
+    reused: applied.summary.reused ?? 0,
+    unchanged: applied.summary.unchanged ?? 0,
+    report,
+    risks: warnings,
+    metrics,
+    ...priority
+  };
 }
 
 // src/tools/sync-literature-project.ts
@@ -207642,6 +207989,7 @@ var syncLiteratureProjectTool = {
     selection_path: external_exports.string().min(1).optional().describe("Optional compact selection JSON; otherwise all ranked records are selected."),
     priority_recommendations_path: external_exports.string().min(1).optional().describe("Optional report-stage priority_recommendations.json sidecar."),
     confirm_review_id: external_exports.string().regex(/^[0-9a-f]{64}$/).optional().describe("Only used after explicit approval of a reported large-create review."),
+    confirm_report_overwrite: external_exports.boolean().optional().describe("Overwrite the managed report note even when its Zotero HTML no longer matches the last synced hash."),
     library_type: external_exports.enum(["user", "group"]).optional(),
     library_id: external_exports.number().int().optional()
   },
@@ -207655,7 +208003,8 @@ var syncLiteratureProjectTool = {
       evidencePath: args.evidence_path,
       selectionPath: args.selection_path,
       priorityRecommendationsPath: args.priority_recommendations_path,
-      confirmReviewId: args.confirm_review_id
+      confirmReviewId: args.confirm_review_id,
+      confirmReportOverwrite: args.confirm_report_overwrite
     });
     const compact = {
       status: result.status,
@@ -207672,6 +208021,8 @@ var syncLiteratureProjectTool = {
       metrics_status: result.metrics.status,
       metrics_applied: result.metrics.applied,
       metrics_skipped_reason: result.metrics.skipped_reason,
+      priority_applied: result.priority_applied,
+      priority_skipped_reason: result.priority_skipped_reason,
       ...result.reviewId ? { review_id: result.reviewId } : {},
       ...result.createReview ? { create_review: result.createReview } : {}
     };
@@ -210261,7 +210612,9 @@ var submissionSchema = external_exports.object({
   question: nonBlank2.optional(),
   lang: reviewLanguageSchema.optional(),
   units: external_exports.array(draftUnitSchema).max(200).optional(),
-  sections: sectionsSchema.partial().optional()
+  sections: sectionsSchema.partial().optional(),
+  /** replace drops prior AI units for this item; append (default) keeps them. */
+  mode: external_exports.enum(["append", "replace"]).optional()
 });
 async function readJson(path, schema) {
   const raw = await readReviewFile(path);
@@ -210298,6 +210651,16 @@ async function prepareReading(directory, ctx, library, itemKey4, options) {
     const prepared = await acquireSources(directory, ctx, library, itemKey4, revision2, options, previous);
     mergePreparedSnapshot(prepared, reading, previous);
     await writeReviewFile(join30(directory, "prepared.json"), JSON.stringify(preparedSchema.parse(prepared)) + "\n");
+    if (reading?.units?.some((unit) => unit.source !== "user_annotation" && !unit.annotation_key)) {
+      const kept = reading.units.filter((unit) => unit.source === "user_annotation" || Boolean(unit.annotation_key));
+      const keptIds = new Set(kept.map((unit) => unit.unit_id));
+      reading.units = kept;
+      for (const section2 of sectionNames) {
+        reading.sections[section2] = reading.sections[section2].filter((id) => keptIds.has(id));
+      }
+      reading.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      await saveReading(directory, reading);
+    }
     const { abstract, annotations_snapshot, ...summary } = prepared;
     return {
       ...summary,
@@ -210445,9 +210808,11 @@ function updateSupport(unit, byId, status) {
     text_source: status === "abstract_only" ? "abstract" : void 0
   };
 }
-async function assembleReading(directory, prepared, previous) {
+async function assembleReading(directory, prepared, previous, options = {}) {
   const verify = verifier(directory, prepared);
-  const oldUnits = previous?.units ?? [];
+  const oldUnits = (previous?.units ?? []).filter(
+    (unit) => options.replaceAiUnits ? unit.source === "user_annotation" || Boolean(unit.annotation_key) : true
+  );
   let sequence = previous?.unit_sequence ?? 0;
   const newId = () => {
     if (++sequence > 9999) throw new Error("Close-reading unit ID limit reached.");
@@ -210517,13 +210882,17 @@ async function submitReading(directory, revision2, draft) {
     const prepared = await requirePreparation(directory, revision2);
     const previous = await loadReading(directory);
     if (previous && previous.revision >= revision2) {
-      throw new Error("Close-reading revision conflict. Prepare a new revision before submitting.");
+      throw new Error(
+        "Close-reading revision conflict. Prepare a new revision and resubmit all units."
+      );
     }
     const submitted = draft.units ?? [];
     if (submitted.length && (prepared.text_status === "no_text" || prepared.text_status === "annotations_only")) {
       throw new Error("No PDF text or abstract is available for AI excerpts or synthesis.");
     }
-    const { reading, newId, verify, finalize } = await assembleReading(directory, prepared, previous);
+    const { reading, newId, verify, finalize } = await assembleReading(directory, prepared, previous, {
+      replaceAiUnits: draft.mode === "replace"
+    });
     const refs = /* @__PURE__ */ new Map();
     for (const unit of reading.units) {
       refs.set(unit.unit_id, unit.unit_id);
@@ -211262,14 +211631,24 @@ var CLAIM_WORDS = /\b(?:more|less|fewer|greater|higher|lower|better|worse|strong
 var VALUE = String.raw`[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
 var NUMBER = new RegExp(String.raw`(?<![\p{Script=Latin}\d.])${VALUE}(?:\s?%)?(?![\d]|\.\d)`, "giu");
 var MEASURE = new RegExp(String.raw`(?<![\p{Script=Latin}])(?<label>hazard ratios?|odds ratios?|confidence intervals?|[pP][ -]?values?|HR|OR|CI|[pP]|风险比|危险比|优势比|比值比|置信区间|可信区间|[pP]值)(?![\p{Script=Latin}])\s*(?<operator><=|>=|[<>=≤≥~≈]|:|was\b|of\b|为)?\s*[([]?\s*(?<first>${VALUE})(?:\s*(?:-|to\b|至|,|~)\s*(?<last>${VALUE}))?`, "giu");
+var CITATION_MARKERS = /\[@[^\]]*\]|［@[^\]]*］/gu;
+var INLINE_PMID_DOI = /\b(?:PMID|pmid)\s*[:：]?\s*\d+\b|\b(?:doi|DOI)\s*[:：]?\s*10\.\S+/gu;
+var RESIDUE_OR_PROTEIN = /\b(?:Cys|Ser|Thr|Tyr|Lys|Arg|His|Asp|Glu|Asn|Gln|Gly|Ala|Val|Leu|Ile|Met|Phe|Trp|Pro|p|GPX|NLRP|Trx|IL|TNF|NF)\s*-?\d+\b/giu;
+var SECTION_OR_FIGURE = /第\s*[\d.]+\s*节|\b(?:Figure|Fig\.?|Table|Section|Chapter)\s*[\d.]+/giu;
 function canonicalNumber(raw) {
   const value = raw.replace(/[\s,%]/gu, "");
   const number4 = Number(value);
   const normalized = Number.isFinite(number4) && (number4 !== 0 || !/[1-9]/u.test(value.split(/e/iu)[0])) ? String(number4) : value.toLowerCase();
   return raw.endsWith("%") ? normalized + "%" : normalized;
 }
+function prepareQuantityText(text2) {
+  const withoutSuperscripts = text2.replace(/\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, " ").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/gu, "");
+  return withoutSuperscripts.replace(CITATION_MARKERS, " ").replace(INLINE_PMID_DOI, " ").replace(RESIDUE_OR_PROTEIN, " ").replace(SECTION_OR_FIGURE, " ");
+}
 function quantities(text2) {
-  const normalized = normalizeForMatch(text2.replaceAll("&lt;", "<").replaceAll("&gt;", ">"));
+  const normalized = normalizeForMatch(
+    prepareQuantityText(text2.replaceAll("&lt;", "<").replaceAll("&gt;", ">"))
+  );
   const result = /* @__PURE__ */ new Map();
   for (const [raw] of normalized.matchAll(NUMBER)) result.set(canonicalNumber(raw), raw);
   for (const match of normalized.matchAll(MEASURE)) {
@@ -212549,7 +212928,7 @@ var closeReadingTools = [
   {
     name: "close_reading_submit",
     title: "Submit a structured close reading with verified quotes",
-    description: "Save a prepared revision and its classified Zotero annotations. New AI units have a caller-chosen ref. Sections and supports can reference these refs, saved unit IDs, or annotation refs. PDF excerpts require an attachment key. Synthesis requires verified quote references.",
+    description: 'Save a prepared revision and its classified Zotero annotations. New AI units have a caller-chosen ref. Sections and supports can reference these refs, saved unit IDs, or annotation refs. PDF excerpts require an attachment key. Synthesis requires verified quote references. Pass mode "replace" to drop prior AI units instead of appending; after a revision conflict, prepare a new revision and resubmit all units.',
     inputSchema: { ...target, revision, ...submissionSchema.shape },
     annotations: { readOnlyHint: false, destructiveHint: false },
     handler: async (args, ctx) => {
@@ -212796,7 +213175,11 @@ async function buildContext(config2, overrides = {}) {
     overrides.zoteroUserId !== void 0 ? `search-index-${overrides.zoteroUserId}.json` : "search-index.json"
   );
   await loadIndex(search, searchIndexPath).catch(() => false);
-  const scholar2 = new ScholarGraph({ fetcher, mailto: config2.contactEmail, apiKey: config2.openalexApiKey });
+  const scholar2 = new ScholarGraph({
+    fetcher,
+    mailto: config2.contactEmail,
+    apiKey: config2.openalexApiKey ?? resolveOpenAlexApiKey()
+  });
   const ctx = {
     config: config2,
     capabilities,
@@ -218035,7 +218418,7 @@ function installShutdownHandlers(tasks) {
 // src/lib/setup-cli.ts
 var REQUIRED_NODE = [22, 13];
 var PAIRING_TTL_MS2 = 15 * 6e4;
-var VALID_KEYS = /* @__PURE__ */ new Set(["zotero", "pubmed", "easyscholar"]);
+var VALID_KEYS = /* @__PURE__ */ new Set(["zotero", "pubmed", "easyscholar", "openalex"]);
 function nodeIsSupported(version3 = process.versions.node) {
   const [major = 0, minor = 0] = version3.split(".").map(Number);
   return major > REQUIRED_NODE[0] || major === REQUIRED_NODE[0] && minor >= REQUIRED_NODE[1];
