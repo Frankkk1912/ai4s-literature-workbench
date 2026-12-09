@@ -1,0 +1,90 @@
+site_name: AI4S Literature Workbench
+site_description: Evidence-traced literature search, Zotero sync and review drafting for your AI agent.
+site_url: https://frankkk1912.github.io/ai4s-literature-workbench/
+repo_url: https://github.com/Frankkk1912/ai4s-literature-workbench
+repo_name: Frankkk1912/ai4s-literature-workbench
+edit_uri: ""
+docs_dir: website
+exclude_docs: build.py
+copyright: MIT licensed · Made by <a href="https://frankkk1912.github.io">Yuxing Dai (Frank)</a>
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue grey
+      accent: teal
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue grey
+      accent: teal
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  icon:
+    logo: material/book-open-page-variant
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: zh
+          name: 简体中文
+          build: true
+          site_description: 基于 Zotero 和 Agent 的可溯源文献检索、入库与综述写作工作台。
+          nav_translations:
+            Home: 首页
+            Install: 安装
+            Getting started: 入门
+            Features: 核心功能
+            Example prompts: 使用示例
+            Guides: 指南
+            Zotero add-on: Zotero 插件
+            Traceable reviews: 可溯源综述
+            Releases: 发布页
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Frankkk1912/ai4s-literature-workbench
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Getting started: getting-started.md
+  - Features: features.md
+  - Example prompts: examples.md
+  - Guides:
+      - Zotero add-on: zotero-addon.md
+      - Traceable reviews: traceable-reviews.md
+  - Releases: https://github.com/Frankkk1912/ai4s-literature-workbench/releases
