@@ -8,7 +8,9 @@ Selecting an item also shows a read-only **Evidence** section in the item pane
 support is full text or abstract only, and which review project each card belongs
 to. The cards come from the workbench data directory; Zotero notes are used only
 when that directory has nothing for the item. Refresh updates the section. The
-section does not edit items or evidence files. Zotero 7 and later are required
+section does not edit items or evidence files. Click a full-text card to open
+its PDF on that page; approximate or missing pages open the PDF without jumping,
+and abstract-only cards stay put. Zotero 7 and later are required
 for the section; older builds keep the columns and hide it.
 
 ## Install (beginners)
