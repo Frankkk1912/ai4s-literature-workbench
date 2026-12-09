@@ -2,9 +2,11 @@
 hide: [navigation, toc]
 ---
 
-# AI4S Literature Workbench { .xs-hero-title }
+# XPOLAR { .xs-hero-title }
 
-<p class="xs-tagline">写综述时，每一条引文都能追溯到真实的论文。</p>
+<p class="xs-tagline">在文献里找准方向。</p>
+
+<p class="xs-sub"><b>eXplainable Platform Of Literature Analysis &amp; Review</b>（可解释的文献分析与综述平台），原名 AI4S Literature Workbench。写综述时，每一条引文都能追溯到真实的论文。</p>
 
 <p class="xs-sub">免费开源，直接接入你正在用的 AI Agent。用自然语言说出研究问题，它会在 PubMed 和 OpenAlex 联合检索并记录每条检索式，把文献连同期刊指标同步进 Zotero，再写出每句论述都附带证据标记的初稿。</p>
 
@@ -40,7 +42,7 @@ hide: [navigation, toc]
 
 ## 为什么不直接问聊天机器人？
 
-| | AI4S Literature Workbench | 手动流程 | 通用聊天机器人 |
+| | XPOLAR | 手动流程 | 通用聊天机器人 |
 | --- | --- | --- | --- |
 | 文献来源 | 实时检索 PubMed 和 OpenAlex | 手动翻数据库网站 | 模型记忆，容易编造引文 |
 | 检索记录 | `report.md`，含检索式和命中数 | 零散笔记 | 无 |
