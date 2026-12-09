@@ -14,7 +14,7 @@ const reviewCorpusBuild: ToolDefinition = {
     ...reviewProjectArgs,
     force: z.boolean().optional(),
     max_items: z.number().int().positive().optional().describe('Abort before processing if the scope exceeds this size.'),
-    zotero_data_dir: directoryPath.optional().describe('Enable local personal-library PDF and text cache reads when the desktop API is available.'),
+    zotero_data_dir: directoryPath.optional().describe('Zotero data directory for local PDF bytes. When omitted, the workbench detects it from ZOTERO_DATA_DIR, the running local API, Zotero prefs, or ~/Zotero.'),
     linked_attachment_base_dir: directoryPath.optional().describe('Base directory for ZotFile attachments: paths.'),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },

@@ -3,15 +3,23 @@ import type { FetchLike } from './http.js';
 import { WebApiClient } from './web-client.js';
 import type { WebApiClientOptions } from './web-client.js';
 import { ZoteroApiError } from './errors.js';
+import {
+  clearStoredLocalWriteKey,
+  defaultAuthorizeTimeoutMs,
+  defaultLocalWriteKeyFile,
+  readStoredLocalWriteKey,
+  withAuthorizeLock,
+  writeStoredLocalWriteKey,
+} from './local-write-key.js';
 
 /**
  * Saving through Zotero 10 and later, with no Web API key.
  *
  * Zotero 10 accepts writes on the desktop connection. It asks the user once, in a dialog inside
  * Zotero, and then hands out a write key. This file adds that key (and the server id that
- * Zotero requires on every write) to requests, so the same client code that saves through the
- * Web API saves through the desktop. Nothing here is written to disk or logged: the write key
- * lives in this process only.
+ * Zotero requires on every write) to requests. When the user chooses Always Allow, the key is
+ * saved in a mode-600 file under the workbench config directory and later processes reuse it.
+ * The key is never logged.
  *
  * Written from Zotero's local API page (zotero.org/support/dev/web_api/v3/local_api). Zotero
  * 9 and earlier answer without a server id, and then saving needs a Zotero key.
@@ -20,7 +28,9 @@ import { ZoteroApiError } from './errors.js';
 export const LOCAL_WRITE_UNSUPPORTED =
   'This version of Zotero cannot save through the desktop connection (that needs Zotero 10 or later). Add a Zotero key (call setup_status), or update Zotero.';
 export const LOCAL_WRITE_DENIED =
-  'You declined the request in Zotero, so nothing was saved. Ask again and choose "Allow" or "Always Allow" in the Zotero window.';
+  'You declined the request in Zotero, so nothing was saved. Ask again and choose "Allow" or "Always Allow" in the Zotero window. Always Allow is saved on this computer, so later sessions do not ask.';
+export const LOCAL_WRITE_TIMEOUT =
+  'Nobody answered the permission question in the Zotero window, so nothing was saved. Open Zotero and choose "Always Allow". That choice is saved on this computer (mode 600, next to the private Zotero settings) and later sessions will not ask. If a permission dialog is already open, answer that one instead of starting another save. To wait longer than 5 minutes, set ZOTEUS_LOCAL_AUTHORIZE_TIMEOUT_MS (milliseconds, from 5000 to 1800000).';
 const ZOTERO_CLOSED =
   'Zotero is not open. Open Zotero on this computer (and tick "Allow other applications on this computer to communicate with Zotero" in Settings > Advanced), then try again.';
 
@@ -30,10 +40,17 @@ export interface LocalWriteOptions {
   appName?: string;
   /** Plain fetch, replaceable in tests. */
   fetchImpl?: FetchLike;
-  /** How long to wait for the user to answer the dialog. */
+  /** How long to wait for the user to answer the dialog. Defaults to 5 minutes, or ZOTEUS_LOCAL_AUTHORIZE_TIMEOUT_MS. */
   authorizeTimeoutMs?: number;
   /** Time budget for the request itself, after any dialog. */
   requestTimeoutMs?: number;
+  /**
+   * Where a remembered write key is stored. Omit it to use the private config
+   * file. Pass false to keep the key in memory only (tests).
+   */
+  keyFile?: string | false;
+  /** Env used for the default timeout and key path. */
+  env?: NodeJS.ProcessEnv;
 }
 
 const isRead = (method?: string) => !method || method === 'GET' || method === 'HEAD';
@@ -43,12 +60,22 @@ export function createLocalWriteFetch(opts: LocalWriteOptions = {}): FetchLike {
   const base = `${root}/api`;
   const raw: FetchLike = opts.fetchImpl ?? (globalThis.fetch as FetchLike);
   const appName = opts.appName ?? 'AI4S Literature Workbench';
-  const authorizeTimeoutMs = opts.authorizeTimeoutMs ?? 120_000;
+  const authorizeTimeoutMs = opts.authorizeTimeoutMs ?? defaultAuthorizeTimeoutMs(opts.env);
   const requestTimeoutMs = opts.requestTimeoutMs ?? 25_000;
+  const keyFile = opts.keyFile === false
+    ? undefined
+    : opts.keyFile ?? (opts.fetchImpl ? undefined : defaultLocalWriteKeyFile(opts.env));
+  const lockFile = keyFile ? `${keyFile}.lock` : undefined;
 
   let serverId: string | undefined;
   let key: { value: string; remember: boolean } | undefined;
   let authorizing: Promise<void> | undefined;
+
+  const rememberKey = async (server: string) => {
+    if (!keyFile) return;
+    const stored = await readStoredLocalWriteKey(keyFile);
+    if (stored && stored.serverId === server) key = { value: stored.key, remember: true };
+  };
 
   const reach = async (url: string, init: RequestInit, slowMessage = 'Zotero did not answer in time.'): Promise<Response> => {
     try {
@@ -83,7 +110,7 @@ export function createLocalWriteFetch(opts: LocalWriteOptions = {}): FetchLike {
       body: JSON.stringify({ appName }),
       // The user has to find the dialog and answer it, so this waits much longer than a request.
       signal: AbortSignal.timeout(authorizeTimeoutMs),
-    }, 'Nobody answered the question in the Zotero window, so nothing was saved. Try again and choose "Allow" or "Always Allow".');
+    }, LOCAL_WRITE_TIMEOUT);
     if (res.status === 403) throw new ZoteroApiError({ status: 403, message: LOCAL_WRITE_DENIED });
     if (res.status === 429) {
       const wait = res.headers.get('retry-after');
@@ -104,12 +131,39 @@ export function createLocalWriteFetch(opts: LocalWriteOptions = {}): FetchLike {
       throw new ZoteroApiError({ status: 502, message: 'Zotero answered the permission request without a key.' });
     }
     key = { value: body.key, remember: body.remember === true };
+    if (key.remember && keyFile) {
+      await writeStoredLocalWriteKey(keyFile, { serverId: id, key: key.value, appName });
+    }
   };
 
   const ensureKey = async () => {
     if (key) return;
-    // One dialog at a time, however many writes are waiting.
-    authorizing ??= authorize().finally(() => {
+    // One dialog in this process, and one dialog on the computer: other
+    // processes wait for the saved key instead of stacking dialogs.
+    authorizing ??= (async () => {
+      const id = serverId ?? (await learnServerId());
+      await rememberKey(id);
+      if (key) return;
+      const openDialog = async () => {
+        await rememberKey(id);
+        if (!key) await authorize();
+      };
+      if (!lockFile) {
+        await openDialog();
+        return;
+      }
+      try {
+        await withAuthorizeLock(lockFile, authorizeTimeoutMs, openDialog, async () => {
+          await rememberKey(id);
+          return Boolean(key);
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'authorize-lock-timeout') {
+          throw new ZoteroApiError({ status: 408, message: LOCAL_WRITE_TIMEOUT });
+        }
+        throw error;
+      }
+    })().finally(() => {
       authorizing = undefined;
     });
     await authorizing;
@@ -125,8 +179,11 @@ export function createLocalWriteFetch(opts: LocalWriteOptions = {}): FetchLike {
       const sentKey = key;
       const res = await reach(url, { ...init, headers, signal: AbortSignal.timeout(requestTimeoutMs) });
       if (res.status === 401 && attempt === 0) {
-        // Used up (a single-use key) or revoked: ask again once.
-        if (key === sentKey) key = undefined;
+        // Used up (a single-use key) or revoked: forget the saved key and ask again once.
+        if (key === sentKey) {
+          key = undefined;
+          if (keyFile) await clearStoredLocalWriteKey(keyFile);
+        }
         continue;
       }
       if ((res.status === 412 || res.status === 428) && attempt === 0 && res.headers.get('zotero-server-id') !== id) {

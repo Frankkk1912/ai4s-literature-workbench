@@ -59,7 +59,6 @@ its own paths to Zotero's built-in server on the same port (Better BibTeX does t
 
 ## Not verified
 
-- Saving against a real Zotero 10 (the tests use a stand-in server written from the documentation).
-- That "Always Allow" keeps the key valid across restarts of the workbench. The write key is
-  held in memory only, so after a restart Zotero is asked again; whether it then skips the dialog
-  for an app it already trusts is unknown.
+- Saving against a real Zotero 10 window (the tests use a stand-in server written from the
+  documentation). The client now stores an Always Allow key in a mode-600 file and reuses it
+  across processes; Zotero still has to accept that key.
