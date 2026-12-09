@@ -5,6 +5,7 @@ import type { LibraryRef } from '../../api/web-client.js';
 import { resumeUploadFile } from '../../api/attachments.js';
 import type { ToolContext } from '../../registry/registry.js';
 import { attachmentReceiptSchema, validateFulltextHandoff, type AttachmentReceipt, type FulltextHandoff } from './handoff-contract.js';
+import { isStoredFilePdf } from './stored-pdf.js';
 
 type ReceiptResult = AttachmentReceipt['results'][number];
 const FILE_MODE = 0o600;
@@ -22,12 +23,7 @@ function regularBibliographicItem(item: any): boolean {
   return !['attachment', 'note', 'annotation'].includes(String(dataOf(item).itemType ?? ''));
 }
 function filePdfChildren(children: any[]): any[] {
-  return children.filter((child) => {
-    const data = dataOf(child);
-    return data.itemType === 'attachment'
-      && String(data.contentType ?? '').toLowerCase().split(';')[0] === 'application/pdf'
-      && ['imported_file', 'linked_file'].includes(String(data.linkMode ?? ''));
-  });
+  return children.filter((child) => isStoredFilePdf(dataOf(child)));
 }
 
 async function privateDirectory(path: string): Promise<void> {

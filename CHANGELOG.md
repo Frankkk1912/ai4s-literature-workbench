@@ -17,6 +17,8 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 - `report.md` selected-papers table includes IF, JCR, and CAS when journal metrics or EasyScholar provide them. Blank cells stay blank.
 - `review --scope` / `--project-slug` writes that slug into `priority_recommendations.json`. A sidecar whose scope does not match `zotero_sync_literature_project` still imports the papers at Priority 1 and reports how to regenerate the sidecar, instead of failing the sync.
 - Selection ids `pmid:` and `doi:` (and a bare DOI, PMID, or record id) resolve for PubMed records whose stable id is the DOI.
+- Fulltext PDF checks keep a DOI together when pdf.js splits it into adjacent runs (`10.3724` `/` `abbs.2026078`) or when those runs were joined with spaces. Title matching accepts the same spacing. A different DOI or title still fails.
+- `zotero_fulltext_context` and fulltext attach treat a Zotero-downloaded PDF (`linkMode: imported_url`, `application/pdf`) as a stored file. An HTML snapshot with the same link mode stays a non-PDF attachment.
 
 ## [0.10.0] - 2026-12-07
 

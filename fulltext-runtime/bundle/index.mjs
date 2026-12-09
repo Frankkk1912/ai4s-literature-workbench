@@ -139682,7 +139682,56 @@ var loadPdfjs = createPdfjsLoader({
 
 // src/verification.ts
 var DOI_PATTERN = /10\.\d{4,9}\/[\w.()/:;-]+/gi;
+var SPACED_DOI = /10\.\s*\d{4,9}(?:\s*[/.:]\s*[\w():;-]+)+/gi;
 var ARXIV_ID = /^(?:[a-z-]+\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?$/i;
+function finite(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+}
+function textFromPdfItems(items) {
+  let out = "";
+  let prev = null;
+  for (const item of items) {
+    const str = String(item?.str ?? "");
+    if (!str) continue;
+    if (prev) {
+      const prevTransform = prev.transform;
+      const transform2 = item.transform;
+      if (!prevTransform || !transform2) {
+        out += " ";
+      } else {
+        const x = finite(transform2[4]);
+        const prevX = finite(prevTransform[4]);
+        const y = finite(transform2[5]);
+        const prevY = finite(prevTransform[5]);
+        const height = finite(item.height) || finite(prev.height) || 10;
+        if (x === void 0 || prevX === void 0 || y === void 0 || prevY === void 0) {
+          out += " ";
+        } else {
+          const gap = x - (prevX + (finite(prev.width) || 0));
+          const lineBreak = prev.hasEOL || Math.abs(y - prevY) > height * 0.5;
+          if (lineBreak) out += "\n";
+          else if (gap > Math.max(0.8, height * 0.15)) out += " ";
+        }
+      }
+    }
+    out += str;
+    prev = item;
+  }
+  return out;
+}
+function doisInExtractedText(text) {
+  const found = /* @__PURE__ */ new Set();
+  const add = (raw) => {
+    const compact = raw.replace(/\s+/g, "");
+    const match = compact.match(/10\.\d{4,9}\/[\w.()/:;-]+/i);
+    if (!match) return;
+    const doi = normalizeDoi(match[0]);
+    if (/^10\.\d{4,9}\/\S+$/.test(doi)) found.add(doi);
+  };
+  for (const match of text.matchAll(DOI_PATTERN)) add(match[0]);
+  for (const match of text.matchAll(SPACED_DOI)) add(match[0]);
+  return [...found];
+}
 function normalizeArxivId(value) {
   if (!value) return null;
   const id = value.trim().replace(/^arxiv:\s*/i, "");
@@ -139705,13 +139754,20 @@ function arxivAppearsInText(text, arxivId) {
 function tokens(value) {
   return new Set(value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").split(/\s+/u).filter((token) => token.length >= 3));
 }
+function lettersAndDigits(value) {
+  return value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
+}
 function titleMatches(expected, observed) {
   const wanted = tokens(expected);
   const actual = tokens(observed);
-  if (!wanted.size || !actual.size) return false;
-  let overlap = 0;
-  for (const token of wanted) if (actual.has(token)) overlap += 1;
-  return overlap / wanted.size >= 0.7 || observed.toLowerCase().includes(expected.toLowerCase().slice(0, 40));
+  if (wanted.size && actual.size) {
+    let overlap = 0;
+    for (const token of wanted) if (actual.has(token)) overlap += 1;
+    if (overlap / wanted.size >= 0.7) return true;
+  }
+  if (observed.toLowerCase().includes(expected.toLowerCase().slice(0, 40))) return true;
+  const want = lettersAndDigits(expected);
+  return want.length >= 16 && lettersAndDigits(observed).includes(want);
 }
 async function verifyPdf(bytes, target) {
   if (bytes.byteLength < 256 || new TextDecoder("latin1").decode(bytes.subarray(0, 8)) !== "%PDF-1.4" && !new TextDecoder("latin1").decode(bytes.subarray(0, 8)).startsWith("%PDF-")) {
@@ -139752,14 +139808,14 @@ async function verifyPdf(bytes, target) {
     for (let pageNo = 1; pageNo <= doc.numPages && chunks.join(" ").length < 1e6; pageNo += 1) {
       const page = await doc.getPage(pageNo);
       const content = await page.getTextContent();
-      chunks.push(content.items.map((entry) => String(entry.str ?? "")).join(" "));
+      chunks.push(textFromPdfItems(content.items));
     }
   } catch {
     throw new FulltextError("PDF_INVALID", "PDF text and metadata could not be read for identity validation.");
   }
-  const text = chunks.join(" ");
+  const text = chunks.join("\n");
   const expectedDoi = normalizeDoi(target.doi);
-  const foundDois = new Set((text.match(DOI_PATTERN) ?? []).map(normalizeDoi));
+  const foundDois = new Set(doisInExtractedText(text));
   const doiMatch = Boolean(expectedDoi) && foundDois.has(expectedDoi);
   const expectedArxiv = normalizeArxivId(target.arxivId) ?? arxivIdFromDoi(target.doi);
   const arxivMatch = Boolean(expectedArxiv && arxivAppearsInText(text, expectedArxiv));
