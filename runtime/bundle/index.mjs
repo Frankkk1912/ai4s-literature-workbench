@@ -207386,7 +207386,36 @@ function recommendationKey(value) {
 }
 function evidenceAliases(id, record2) {
   const found = identity2(record2);
-  return [.../* @__PURE__ */ new Set([id, ...found.doi ? [`doi:${found.doi}`] : [], ...found.pmid ? [`pmid:${found.pmid}`] : []])];
+  const aliases = [id];
+  if (found.doi) aliases.push(`doi:${found.doi}`, found.doi);
+  if (found.pmid) aliases.push(`pmid:${found.pmid}`, found.pmid);
+  const sourceId = String(record2.id ?? record2.source_id ?? "").trim();
+  if (sourceId) aliases.push(sourceId);
+  return [...new Set(aliases)];
+}
+function aliasIndex(byId) {
+  const aliases = /* @__PURE__ */ new Map();
+  for (const [id, record2] of byId) {
+    const pmid = identity2(record2).pmid;
+    for (const alias of evidenceAliases(id, record2)) {
+      const keys = [alias];
+      if (!/^\d+$/.test(alias) || alias === pmid) keys.push(recommendationKey(alias));
+      for (const key of new Set(keys)) {
+        if (!aliases.has(key)) aliases.set(key, /* @__PURE__ */ new Set());
+        aliases.get(key).add(id);
+      }
+    }
+  }
+  return aliases;
+}
+function resolveAlias(value, byId, aliases, kind = "Selection value") {
+  if (byId.has(value)) return value;
+  const normalized = recommendationKey(value);
+  if (byId.has(normalized)) return normalized;
+  const matches = aliases.get(value) ?? aliases.get(normalized);
+  if (!matches?.size) return void 0;
+  if (matches.size !== 1) throw new Error(`${kind} matches more than one record; use the stable evidence ID: ${value}`);
+  return [...matches][0];
 }
 function normalizedTitle2(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -207619,15 +207648,24 @@ async function syncLiteratureProject(ctx, lib, input) {
   const evidenceDocument = JSON.parse(evidenceBytes.toString("utf8"));
   const evidence = evidenceRecords(evidenceDocument);
   const byId = new Map(evidence.map((record2) => [stableEvidenceId(record2), record2]));
+  const aliases = aliasIndex(byId);
   let selectedIds = [...byId.keys()];
   if (input.selectionPath) {
     const selection = JSON.parse(await readFile17(input.selectionPath, "utf8"));
     if (selection?.schema_version !== "1.0" || !Array.isArray(selection.evidence_ids) || !selection.evidence_ids.length) throw new Error("Selection JSON must contain schema_version 1.0 and evidence_ids");
-    selectedIds = selection.evidence_ids.map(String);
+    const requested = selection.evidence_ids.map(String);
+    if (new Set(requested).size !== requested.length) throw new Error("Selection contains duplicate evidence IDs");
+    const unknown2 = [];
+    selectedIds = requested.map((value) => {
+      const resolved = resolveAlias(value, byId, aliases);
+      if (!resolved) unknown2.push(value);
+      return resolved ?? value;
+    });
+    if (unknown2.length) {
+      throw new Error(`Selection contains unknown evidence IDs: ${unknown2.join(", ")}. Use a stable evidence ID (doi:..., pmid:...), a bare DOI, a PMID, or the record id.`);
+    }
   }
   if (new Set(selectedIds).size !== selectedIds.length) throw new Error("Selection contains duplicate evidence IDs");
-  const missing = selectedIds.filter((id) => !byId.has(id));
-  if (missing.length) throw new Error(`Selection contains unknown evidence IDs: ${missing.join(", ")}`);
   const metricYear = displayMetricYear(input.searchDate);
   const metricsById = /* @__PURE__ */ new Map();
   let metricsMissing = 0;
@@ -207655,35 +207693,33 @@ async function syncLiteratureProject(ctx, lib, input) {
     skipped_reason: metricsApplied || enrichmentStatus ? null : "no-enrichment-input"
   };
   let priorityMetadata;
+  let prioritySkipped;
   const priorityLevels = /* @__PURE__ */ new Map();
   for (const id of selectedIds) priorityLevels.set(id, { level: 1, reasons: [] });
   if (input.priorityRecommendationsPath) {
     const bytes = await readFile17(input.priorityRecommendationsPath);
     const value = JSON.parse(bytes.toString("utf8"));
     if (value?.schema_version !== "1.0" || value?.artifact_type !== "literature-priority-recommendations") throw new Error("Unsupported priority recommendations artifact");
-    if (value.scope !== input.projectSlug || value.default_for_selected !== 1) throw new Error("Priority recommendations do not match the project scope/default");
-    if (!["metadata", "abstract", "mixed", "full-text"].includes(value.review_depth)) throw new Error("Invalid priority review_depth");
-    const aliases = /* @__PURE__ */ new Map();
-    for (const [id, record2] of byId) for (const alias of evidenceAliases(id, record2)) {
-      if (!aliases.has(alias)) aliases.set(alias, /* @__PURE__ */ new Set());
-      aliases.get(alias).add(id);
+    if (value.scope !== input.projectSlug) {
+      prioritySkipped = `scope-mismatch: sidecar scope "${String(value.scope ?? "")}" does not match project "${input.projectSlug}". Selected papers were imported at Priority 1. To apply Priority 2/3, re-run recommend-priority --ranked-json <ranked_all.json> --scope ${input.projectSlug} (or review --scope ${input.projectSlug}) and sync again.`;
+    } else if (value.default_for_selected !== 1) throw new Error("Priority recommendations do not match the project default");
+    else {
+      if (!["metadata", "abstract", "mixed", "full-text"].includes(value.review_depth)) throw new Error("Invalid priority review_depth");
+      const recommended = /* @__PURE__ */ new Map();
+      for (const [key, recommendation] of Object.entries(value.recommendations ?? {})) {
+        const id = resolveAlias(String(key), byId, aliases, "Priority recommendation");
+        if (!id) throw new Error(`Priority recommendations contain unknown evidence ID: ${key}`);
+        if (![2, 3].includes(recommendation?.priority) || !Array.isArray(recommendation?.reason_codes) || !recommendation.reason_codes.length) throw new Error(`Invalid priority recommendation for ${key}`);
+        if (recommended.has(id) && recommended.get(id) !== recommendation.priority) throw new Error(`Conflicting priority aliases for ${id}`);
+        recommended.set(id, recommendation.priority);
+        if (selectedIds.includes(id)) priorityLevels.set(id, { level: recommendation.priority, reasons: recommendation.reason_codes.map(String) });
+      }
+      priorityMetadata = { source_sha256: sha2562(bytes), scope: input.projectSlug, review_depth: value.review_depth, default_for_selected: 1 };
     }
-    const recommended = /* @__PURE__ */ new Map();
-    for (const [key, recommendation] of Object.entries(value.recommendations ?? {})) {
-      const ids = aliases.get(recommendationKey(key));
-      if (!ids?.size) throw new Error(`Priority recommendations contain unknown evidence ID: ${key}`);
-      if (ids.size !== 1) throw new Error(`Ambiguous priority recommendation: ${key}`);
-      const id = [...ids][0];
-      if (![2, 3].includes(recommendation?.priority) || !Array.isArray(recommendation?.reason_codes) || !recommendation.reason_codes.length) throw new Error(`Invalid priority recommendation for ${key}`);
-      if (recommended.has(id) && recommended.get(id) !== recommendation.priority) throw new Error(`Conflicting priority aliases for ${id}`);
-      recommended.set(id, recommendation.priority);
-      if (selectedIds.includes(id)) priorityLevels.set(id, { level: recommendation.priority, reasons: recommendation.reason_codes.map(String) });
-    }
-    priorityMetadata = { source_sha256: sha2562(bytes), scope: input.projectSlug, review_depth: value.review_depth, default_for_selected: 1 };
   }
   const priority = {
     priority_applied: Boolean(priorityMetadata),
-    priority_skipped_reason: priorityMetadata ? null : "no-priority-recommendations-path"
+    priority_skipped_reason: priorityMetadata ? null : prioritySkipped ?? "no-priority-recommendations-path"
   };
   const statePath = projectStatePath(ctx.config.dataDir, lib, input.projectSlug);
   const state = await readProjectState(statePath);
@@ -207857,7 +207893,7 @@ var syncLiteratureProjectTool = {
     search_date: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     report_path: external_exports.string().min(1).describe("Absolute path to the search-record report.md."),
     evidence_path: external_exports.string().min(1).describe("Absolute path to ranked_all.json."),
-    selection_path: external_exports.string().min(1).optional().describe("Optional compact selection JSON; otherwise all ranked records are selected."),
+    selection_path: external_exports.string().min(1).optional().describe("Optional compact selection JSON. Each evidence id may be the stable id, doi: or pmid: (also a bare DOI, a PMID, or the record id). Otherwise all ranked records are selected."),
     priority_recommendations_path: external_exports.string().min(1).optional().describe("Optional report-stage priority_recommendations.json sidecar."),
     confirm_review_id: external_exports.string().regex(/^[0-9a-f]{64}$/).optional().describe("Only used after explicit approval of a reported large-create review."),
     confirm_report_overwrite: external_exports.boolean().optional().describe("Overwrite the managed report note even when its Zotero HTML no longer matches the last synced hash."),
@@ -207898,7 +207934,8 @@ var syncLiteratureProjectTool = {
       ...result.createReview ? { create_review: result.createReview } : {}
     };
     const reviewSummary = result.createReview ? ` Would create ${result.createReview.new_items} items in ${result.createReview.collection_exists ? "existing" : "new"} collection "${result.collectionName}" (key=${result.createReview.collection_key ?? "not-created"}); ${result.createReview.previously_synced} were previously synced. Evidence IDs: ${result.createReview.evidence_ids.join(", ") || "none"}. Ask the user before retrying; do not automatically supply confirm_review_id.` : "";
-    const summary = result.status === "complete" ? `Synced "${result.collectionName}": created=${result.created}, reused=${result.reused}, report=${result.report}, metrics=${result.metrics.updated}, missing=${result.metrics.missing}, preprints=${result.metrics.preprintsSkipped}, display_year=${result.metrics.displayYear}.` : `Sync needs review: ${result.risks.join(", ")}. Metrics available=${result.metrics.updated}, missing=${result.metrics.missing}, preprints=${result.metrics.preprintsSkipped}.`;
+    const priorityNote = result.priority_skipped_reason?.startsWith("scope-mismatch:") ? ` ${result.priority_skipped_reason}` : "";
+    const summary = result.status === "complete" ? `Synced "${result.collectionName}": created=${result.created}, reused=${result.reused}, report=${result.report}, metrics=${result.metrics.updated}, missing=${result.metrics.missing}, preprints=${result.metrics.preprintsSkipped}, display_year=${result.metrics.displayYear}.${priorityNote}` : `Sync needs review: ${result.risks.join(", ")}. Metrics available=${result.metrics.updated}, missing=${result.metrics.missing}, preprints=${result.metrics.preprintsSkipped}.${priorityNote}`;
     return ok(compact, summary + reviewSummary);
   }
 };

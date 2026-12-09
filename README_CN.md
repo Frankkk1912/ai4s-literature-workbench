@@ -66,7 +66,7 @@
 
 默认 `review` 只检索 PubMed。配置免费的 `OPENALEX_API_KEY`（在 https://openalex.org 申请）后才会并行检索 OpenAlex；密钥不会写入检索方案。
 
-去重优先按 DOI 合并，缺失 DOI 时按 PMID 合并。脚本会自动生成 `report.md` 作为检索日志，完整记录研究问题、日期、数据库、原始检索式、返回上限、命中/去重后篇数及入选文献列表；详细打分依据保存在 `ranked_all.json`。检索阶段只负责产出证据，正文撰写统一交由 `literature-writing` 完成。
+去重优先按 DOI 合并，缺失 DOI 时按 PMID 合并。脚本会自动生成 `report.md` 作为检索日志，完整记录研究问题、日期、数据库、原始检索式、返回上限、命中/去重后篇数及入选文献列表。入选文献表在有匹配时包含影响因子、JCR 分区和中科院分区。详细打分依据保存在 `ranked_all.json`。检索阶段只负责产出证据，正文撰写统一交由 `literature-writing` 完成。
 
 <p align="center"><img src="docs/assets/search-results.png" width="480" alt="示例检索记录：研究问题、PubMed 检索式、命中数量和入选文献"></p>
 

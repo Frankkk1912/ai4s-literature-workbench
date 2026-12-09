@@ -18,6 +18,13 @@ show internal plan paths, hashes, receipts, or per-paper JSON unless diagnosing
 a failure. `report.md` remains the auditable search record; the Zotero Note is
 its synced reading copy. Keep human annotations in a separate Note.
 
+Selection ids may be the stable evidence id, `doi:` / `pmid:` (also a bare DOI,
+a PMID, or the record `id`). A DOI-first PubMed record can be selected as
+`pmid:`. Pass `review --scope <project-slug>` so `priority_recommendations.json`
+matches `project_slug`. If the scopes differ, sync still imports the papers at
+Priority 1 and sets `priority_skipped_reason` to a `scope-mismatch` message
+that names the `recommend-priority --scope` command.
+
 ## Low-Risk Automatic Path
 
 - Reuse one unique DOI or PMID match.

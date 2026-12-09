@@ -246,9 +246,14 @@ API calls after N seconds and writes a partial result; cache hits are kept.
    queries, save them to files, and wait for proceed / adjust / stop. Clarify
    any ambiguity that changes the biological target or inclusion criteria
    before searching.
-2. Only after Pause 1, run `review` with explicit `--limit`, `--top-n`, and
-   output directory. PubMed always runs. OpenAlex runs only when
-   `OPENALEX_API_KEY` is configured and the user did not pass `--no-openalex`.
+2. Only after Pause 1, run `review` with explicit `--limit`, `--top-n`,
+   output directory, and `--scope <project-slug>` (also `--project-slug`).
+   The scope is the slug you will pass to `zotero_sync_literature_project`.
+   If you omit it, the draft sidecar uses the output directory name, and a
+   different project slug still imports the papers at Priority 1 and reports
+   `scope-mismatch` instead of failing. PubMed always runs. OpenAlex runs
+   only when `OPENALEX_API_KEY` is configured and the user did not pass
+   `--no-openalex`. When OpenAlex is skipped, `report.md` names the reason.
 3. Keep the four script-produced canonical artifacts, plus `incremental_delta.json` / `ranked_changed.json` when this is a repeated run. Journal metrics are matched by default
    from the bundled reviewed table; use `--journal-metrics` only for an audited
    override, or `--no-journal-metrics` to opt out.

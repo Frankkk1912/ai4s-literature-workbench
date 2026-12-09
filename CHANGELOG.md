@@ -14,6 +14,10 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Fixed
 
+- `report.md` selected-papers table includes IF, JCR, and CAS when journal metrics or EasyScholar provide them. Blank cells stay blank.
+- `review --scope` / `--project-slug` writes that slug into `priority_recommendations.json`. A sidecar whose scope does not match `zotero_sync_literature_project` still imports the papers at Priority 1 and reports how to regenerate the sidecar, instead of failing the sync.
+- Selection ids `pmid:` and `doi:` (and a bare DOI, PMID, or record id) resolve for PubMed records whose stable id is the DOI.
+
 ## [0.10.0] - 2026-12-07
 
 Minor release after the v0.9.1 real-world plugin fixes and marketplace cold-start work. The Zotero add-on (literature-metrics) moves to 0.10.0 with Find Available PDF so found attachments can report their Zotero storage path. Workbench profile tool counts are now 46 tools, 30 in read-only (was 43 / 28 in 0.9.0 docs).

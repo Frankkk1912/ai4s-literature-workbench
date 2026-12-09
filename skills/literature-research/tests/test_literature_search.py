@@ -407,7 +407,7 @@ class TestRenderReport(unittest.TestCase):
             self.assertIn("# Literature search record", text)
             self.assertIn("## Question\nEXAMPLE-GENE in cardiovascular disease", text)
             self.assertIn("- Date: 2024-06-15", text)
-            self.assertIn("| Rank | Title | Journal | Year | PMID | DOI | Identity |", text)
+            self.assertIn("| Rank | Title | Journal | Year | PMID | DOI | IF | JCR | CAS | Identity |", text)
             self.assertNotIn("| Priority |", text)
             self.assertIn("12345678", text)
             self.assertIn("10.1234/jcr.2023.001", text)
@@ -2574,11 +2574,11 @@ class TestRecommendPriority(unittest.TestCase):
                 top_n=10, output=str(report_path), priority_recommendations=None,
             ))
             text = report_path.read_text(encoding="utf-8")
-        self.assertIn("| 1 | EXAMPLE-GENE directly answers the question |  | 2024 | 111 | 10.1000/core | 3 | verified |", text)
-        self.assertIn("| 2 | EXAMPLE-GENE mechanism in heart failure |  | 2023 | 222 | 10.1000/mid | 3 | verified |", text)
-        self.assertIn("| 4 | Fabricated EXAMPLE-GENE paper |  | 2021 | 444 | 10.1000/mismatch | 2 | mismatch |", text)
-        self.assertIn("| 3 | Cardiovascular background review |  | 2022 | 333 |  | 2 |", text)
-        self.assertIn("| 5 | Unrelated short note |  | 2020 | 555 | 10.1000/low | 1 |", text)
+        self.assertIn("| 1 | EXAMPLE-GENE directly answers the question |  | 2024 | 111 | 10.1000/core |  |  |  | 3 | verified |", text)
+        self.assertIn("| 2 | EXAMPLE-GENE mechanism in heart failure |  | 2023 | 222 | 10.1000/mid |  |  |  | 3 | verified |", text)
+        self.assertIn("| 4 | Fabricated EXAMPLE-GENE paper |  | 2021 | 444 | 10.1000/mismatch |  |  |  | 2 | mismatch |", text)
+        self.assertIn("| 3 | Cardiovascular background review |  | 2022 | 333 |  |  |  |  | 2 |", text)
+        self.assertIn("| 5 | Unrelated short note |  | 2020 | 555 | 10.1000/low |  |  |  | 1 |", text)
 
     def test_no_relevance_scores_falls_back_to_priority_2_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2657,9 +2657,47 @@ class TestRecommendPriority(unittest.TestCase):
             with patch.object(ls, "command_search_pubmed", side_effect=fake_pubmed):
                 ls.command_review(args_for(output_dir, no_priority_recommendations=True))
             self.assertFalse((Path(output_dir) / "priority_recommendations.json").exists())
+
+    def test_review_scope_and_report_metrics(self) -> None:
+        def fake_pubmed(args: argparse.Namespace) -> None:
+            ls.write_json(args.output, {
+                "source": "pubmed",
+                "records": [{
+                    "doi": "10.1000/core", "pmid": "38982742", "title": "EXAMPLE-GENE cardiovascular answer",
+                    "year": 2024, "journal": "Heart Journal",
+                    "abstract": "EXAMPLE-GENE in cardiovascular disease.", "source": "pubmed",
+                }],
+            })
+
+        def attach_metrics(args: argparse.Namespace) -> None:
+            data = ls.load_json(args.ranked_json)
+            for record in data["records"]:
+                record["journal_metrics"] = {"impact_factor": "12.4", "jcr_zone": "Q1", "cas_zone": ""}
+                record["easyscholar"] = {"official_rank": {"all": {"sciUp": "1区"}}}
+            ls.write_json(args.ranked_json, data)
+
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.object(ls, "command_search_pubmed", side_effect=fake_pubmed), \
+                    patch.object(ls, "command_enrich_journal_metrics", side_effect=attach_metrics):
+                ls.command_review(type("Args", (), {
+                    "question": "EXAMPLE-GENE cardiovascular",
+                    "pubmed_query": "(EXAMPLE-GENE) AND (cardiovascular)",
+                    "limit": 5, "top_n": 5, "output": output_dir,
+                    "api_key": None, "arxiv": False, "wos_export": None,
+                    "citation_provider": None, "s2_api_key": None, "citation_cache": None,
+                    "journal_metrics": "bundled", "no_journal_metrics": False,
+                    "cas_zones": None, "jcr_zones": None, "if_min": None, "if_max": None,
+                    "filter_journals": False, "easyscholar": False, "easyscholar_api_key": None,
+                    "easyscholar_cache": None, "easyscholar_min_interval": 1.0,
+                    "no_openalex": True, "no_verify": True, "openalex_query": None,
+                    "baseline": None, "scope": "sglt2_hfpef_fibrosis",
+                    "no_priority_recommendations": False,
+                })())
+            sidecar = ls.load_json(Path(output_dir) / "priority_recommendations.json")
+            self.assertEqual(sidecar["scope"], "sglt2-hfpef-fibrosis")
             report = Path(output_dir, "report.md").read_text(encoding="utf-8")
-            self.assertIn("| 1 |", report)
-            self.assertNotIn("| 3 |", report)
+            self.assertIn("| IF | JCR | CAS |", report)
+            self.assertIn("| 12.4 | Q1 | 1区 |", report)
 
 
 

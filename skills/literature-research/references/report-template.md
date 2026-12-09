@@ -31,9 +31,9 @@ answer. `literature-manager` imports this file as the Zotero Note.
 - Selected: 30
 
 ## Selected papers
-| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Title | Journal | 2024 | 12345678 | 10.1000/example | 3 |  |
+| Rank | Title | Journal | Year | PMID | DOI | IF | JCR | CAS | Priority | Identity |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Title | Journal | 2024 | 12345678 | 10.1000/example | 12.5 | Q1 | 1区 | 3 |  |
 
 ## Limitations
 Capped at 50 records per database; 30 selected after ranking
@@ -44,7 +44,9 @@ The Problem decomposition section appears for runs with a saved decomposition.
 Databases list providers that actually ran, and name skipped ones with a
 reason (for example `PubMed (OpenAlex skipped: no API key)`). Limitations
 come from the real run (caps, skips, filters) or `待补` when none apply.
-The Priority column appears only when `priority_recommendations.json`
+IF, JCR, and CAS come from the matched journal metrics (the bundled table, a
+custom metrics file, or EasyScholar). A cell is left blank when that value
+was not matched. The Priority column appears only when `priority_recommendations.json`
 promotes at least one paper to 2 or 3; otherwise it is omitted so a column
 of all-1 defaults is never mistaken for a reviewed judgment. After writing
 that sidecar, re-run `render-report` before project sync so the Note matches
