@@ -13,10 +13,14 @@ on:
     branches:
       - main
       - 'feat/**'
+      # Stacked add-on branches (cursor/<name>) are pull-request bases for the
+      # next PR in the stack. Without this, CI would not run on those PRs.
+      - 'cursor/**'
   pull_request:
     branches:
       - main
       - 'feat/**'
+      - 'cursor/**'
 
 permissions:
   contents: read
@@ -63,9 +67,9 @@ jobs:
         working-directory: fulltext-runtime
         run: npm ci --no-audit --no-fund && npm run typecheck && npm test
 
-      - name: Literature metrics install, check, and package
+      - name: Literature metrics install, test, check, and package
         working-directory: literature-metrics
-        run: npm ci --no-audit --no-fund && npm run check && npm run package
+        run: npm ci --no-audit --no-fund && npm test && npm run check && npm run package
 
       # Marketplace hosts launch the committed self-contained bundles. Fail before
       # overwriting them if a fresh esbuild output would differ from what is in git.

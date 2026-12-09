@@ -11,6 +11,7 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 ### Added
 
 - English-first documentation site (MkDocs Material, #84), with Simplified Chinese on the language switch. The landing page is written for the site. Install, Features, and Example prompts are generated from the READMEs, and the guides are copied from `docs/`. GitHub Actions builds the site and deploys it to GitHub Pages.
+- The Zotero add-on can read one item's evidence cards from the workbench data directory (`reviews/<library>/<slug>/evidence.jsonl`, plus close-reading `reading.json`). Soft-deleted cards are skipped. Zotero evidence child notes are used only when that directory is missing or has no card for the item, and those cards are marked as coming from the note. Nothing is written.
 
 ### Changed
 
