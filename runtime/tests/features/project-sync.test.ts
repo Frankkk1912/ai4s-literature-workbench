@@ -214,6 +214,49 @@ describe('project sync', () => {
     expect(result.status).toBe('complete');
     expect(dataOf(web.items[0]).tags).toContainEqual({ tag: 'AI4S:Priority:3' });
   });
+  it('selects a DOI-first PubMed record by pmid: and by its record id', async () => {
+    const files = await fixture([record, { ...record, id: '999', doi: '10.1000/test.2', pmid: '87654321', title: 'Other study' }]);
+    const web = new FakeWeb();
+    const selectionPath = join(files.dir, 'selection.json');
+    await writeFile(selectionPath, JSON.stringify({ schema_version: '1.0', evidence_ids: ['pmid:12345678'] }));
+    const byPmid = await syncLiteratureProject(context(files.dir, web), { type: 'user', id: 1 }, {
+      ...files, projectSlug: 'pmid-select', collectionName: 'PMID Select', searchDate: '2026-07-17', selectionPath,
+    });
+    expect(byPmid).toMatchObject({ status: 'complete', created: 1 });
+    expect(dataOf(web.items.find((item) => dataOf(item).itemType === 'journalArticle')).title).toBe('A stable-ID study');
+    const again = new FakeWeb();
+    await writeFile(selectionPath, JSON.stringify({ schema_version: '1.0', evidence_ids: ['123'] }));
+    await syncLiteratureProject(context(files.dir, again), { type: 'user', id: 1 }, {
+      ...files, projectSlug: 'id-select', collectionName: 'ID Select', searchDate: '2026-07-17', selectionPath,
+    });
+    expect(dataOf(again.items.find((item) => dataOf(item).itemType === 'journalArticle')).title).toBe('A stable-ID study');
+    await writeFile(selectionPath, JSON.stringify({ schema_version: '1.0', evidence_ids: ['pmid:000'] }));
+    await expect(syncLiteratureProject(context(files.dir, new FakeWeb()), { type: 'user', id: 1 }, {
+      ...files, projectSlug: 'missing-pmid', collectionName: 'Missing', searchDate: '2026-07-17', selectionPath,
+    })).rejects.toThrow(/unknown evidence IDs: pmid:000/);
+  });
+
+  it('imports at Priority 1 when the sidecar scope is the output directory, and says how to fix it', async () => {
+    const files = await fixture([record]);
+    const priorityPath = join(files.dir, 'priority_recommendations.json');
+    await writeFile(priorityPath, JSON.stringify({
+      schema_version: '1.0', artifact_type: 'literature-priority-recommendations',
+      scope: 'literature-run', review_depth: 'abstract', default_for_selected: 1,
+      recommendations: { 'pmid:12345678': { priority: 3, reason_codes: ['direct-question-match'] } },
+    }));
+    const web = new FakeWeb();
+    const result = await syncLiteratureProject(context(files.dir, web), { type: 'user', id: 1 }, {
+      ...files, projectSlug: 'sglt2-hfpef-fibrosis', collectionName: 'SGLT2', searchDate: '2026-07-17',
+      priorityRecommendationsPath: priorityPath,
+    });
+    expect(result).toMatchObject({ status: 'complete', created: 1, priority_applied: false });
+    expect(result.priority_skipped_reason).toMatch(/scope-mismatch: sidecar scope "literature-run"/);
+    expect(result.priority_skipped_reason).toMatch(/--scope sglt2-hfpef-fibrosis/);
+    const tags = dataOf(web.items.find((item) => dataOf(item).itemType === 'journalArticle')).tags;
+    expect(tags).toContainEqual({ tag: 'AI4S:Priority:1' });
+    expect(tags).not.toContainEqual({ tag: 'AI4S:Priority:3' });
+  });
+
   it('rejects unknown priority keys before any writes', async () => {
     const files = await fixture([record]); const web = new FakeWeb(); const priorityPath = join(files.dir, 'priority.json');
     await writeFile(priorityPath, JSON.stringify({ schema_version: '1.0', artifact_type: 'literature-priority-recommendations', scope: 'unknown', review_depth: 'abstract', default_for_selected: 1, recommendations: { '10.1000/unknown': { priority: 3, reason_codes: ['direct-question-match'] } } }));

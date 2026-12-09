@@ -66,7 +66,7 @@ Three specialized skills handle the pipeline: `literature-research` runs retriev
 
 Default `review` searches PubMed only. OpenAlex is added when a free `OPENALEX_API_KEY` is configured (get one at https://openalex.org). The key is not written into the search plan.
 
-Deduplication merges records by DOI first, falling back to PMID. A script generates `report.md` as an immutable search log containing the research question, date, databases, exact query strings, caps, hit/dedup/selected counts, and the selected paper table. Detailed scoring breakdowns are stored in `ranked_all.json`. This stage strictly gathers and logs evidence—synthesis and prose drafting are deferred to `literature-writing`.
+Deduplication merges records by DOI first, falling back to PMID. A script generates `report.md` as an immutable search log containing the research question, date, databases, exact query strings, caps, hit/dedup/selected counts, and the selected paper table. That table includes Impact Factor, JCR quartile, and CAS tier when a match is available. Detailed scoring breakdowns are stored in `ranked_all.json`. This stage strictly gathers and logs evidence—synthesis and prose drafting are deferred to `literature-writing`.
 
 <p align="center"><img src="docs/assets/search-results.png" width="480" alt="Example literature search record with the question, PubMed query, hit counts, and selected papers"></p>
 

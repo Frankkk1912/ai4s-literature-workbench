@@ -3278,6 +3278,33 @@ def format_limitations_line(plan: dict[str, Any] | None) -> str:
     return "; ".join(bits) if bits else LIMITATIONS_PENDING
 
 
+def report_metric_cells(record: dict[str, Any]) -> tuple[str, str, str]:
+    """IF, JCR, and CAS for the selected-papers table. Empty when unknown."""
+    metrics = record.get("journal_metrics") if isinstance(record.get("journal_metrics"), dict) else {}
+    impact = str(metrics.get("impact_factor") or "").strip()
+    jcr = str(metrics.get("jcr_zone") or "").strip()
+    cas = str(metrics.get("cas_zone") or "").strip()
+    official = record.get("easyscholar") if isinstance(record.get("easyscholar"), dict) else {}
+    rank = official.get("official_rank") if isinstance(official.get("official_rank"), dict) else {}
+    buckets = [rank[name] for name in ("all", "select") if isinstance(rank.get(name), dict)]
+
+    def first(keys: tuple[str, ...]) -> str:
+        for bucket in buckets:
+            for key in keys:
+                value = bucket.get(key)
+                if value is not None and str(value).strip():
+                    return str(value).strip()
+        return ""
+
+    if not impact:
+        impact = first(("sciif", "if", "impact_factor"))
+    if not jcr:
+        jcr = first(("sci", "ssci", "scie", "esci"))
+    if not cas:
+        cas = first(("sciUp", "sciBase"))
+    return escape_md(impact), escape_md(jcr), escape_md(cas)
+
+
 def command_render_report(args: argparse.Namespace) -> None:
     """Write the deterministic search record. No synthesis prose."""
     data = load_json(args.ranked_json)
@@ -3318,14 +3345,14 @@ def command_render_report(args: argparse.Namespace) -> None:
     # rather than implying a reviewed priority judgment.
     show_priority = bool(levels)
     header = (
-        "| Rank | Title | Journal | Year | PMID | DOI | Priority | Identity |"
+        "| Rank | Title | Journal | Year | PMID | DOI | IF | JCR | CAS | Priority | Identity |"
         if show_priority
-        else "| Rank | Title | Journal | Year | PMID | DOI | Identity |"
+        else "| Rank | Title | Journal | Year | PMID | DOI | IF | JCR | CAS | Identity |"
     )
     divider = (
-        "| --- | --- | --- | --- | --- | --- | --- | --- |"
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
         if show_priority
-        else "| --- | --- | --- | --- | --- | --- | --- |"
+        else "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
     )
     databases_line = format_databases_line(plan, sources if isinstance(sources, list) else [])
     openalex_failed = any(
@@ -3419,6 +3446,7 @@ def command_render_report(args: argparse.Namespace) -> None:
             str(record.get("year") or ""),
             record_pmid(record),
             escape_md(canonical_doi(record.get("doi") or "")),
+            *report_metric_cells(record),
         ]
         if show_priority:
             row.append(str(priority_level(record, levels)))
@@ -3828,7 +3856,13 @@ def command_review(args: argparse.Namespace) -> None:
             "Delete it or run recommend-priority to regenerate the draft."
         )
     else:
-        scope = project_scope_slug(output_dir.name) or "literature-run"
+        explicit_scope = str(getattr(args, "scope", "") or "").strip()
+        if explicit_scope:
+            scope = project_scope_slug(explicit_scope)
+            if not scope:
+                raise ValueError("--scope must contain at least one letter or number")
+        else:
+            scope = project_scope_slug(output_dir.name) or "literature-run"
         payload = write_priority_recommendations(
             ranked_path,
             priority_sidecar,
@@ -4737,6 +4771,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-priority-recommendations",
         action="store_true",
         help="do not write the draft priority_recommendations.json sidecar during review",
+    )
+    review.add_argument(
+        "--scope",
+        "--project-slug",
+        dest="scope",
+        help=(
+            "project slug written into priority_recommendations.json; use the same slug as "
+            "zotero_sync_literature_project. Defaults to the slugified output directory name, "
+            "which then imports at Priority 1 if the project slug is different."
+        ),
     )
     review.set_defaults(func=command_review)
 

@@ -33,7 +33,42 @@ function recommendationKey(value: string): string {
 }
 function evidenceAliases(id: string, record: Record<string, unknown>): string[] {
   const found = identity(record);
-  return [...new Set([id, ...(found.doi ? [`doi:${found.doi}`] : []), ...(found.pmid ? [`pmid:${found.pmid}`] : [])])];
+  const aliases = [id];
+  if (found.doi) aliases.push(`doi:${found.doi}`, found.doi);
+  if (found.pmid) aliases.push(`pmid:${found.pmid}`, found.pmid);
+  const sourceId = String(record.id ?? record.source_id ?? '').trim();
+  if (sourceId) aliases.push(sourceId);
+  return [...new Set(aliases)];
+}
+function aliasIndex(byId: Map<string, Record<string, unknown>>): Map<string, Set<string>> {
+  const aliases = new Map<string, Set<string>>();
+  for (const [id, record] of byId) {
+    const pmid = identity(record).pmid;
+    for (const alias of evidenceAliases(id, record)) {
+      const keys = [alias];
+      // A numeric source id is not a PMID unless it is this record's PMID.
+      if (!/^\d+$/.test(alias) || alias === pmid) keys.push(recommendationKey(alias));
+      for (const key of new Set(keys)) {
+        if (!aliases.has(key)) aliases.set(key, new Set());
+        aliases.get(key)!.add(id);
+      }
+    }
+  }
+  return aliases;
+}
+function resolveAlias(
+  value: string,
+  byId: Map<string, Record<string, unknown>>,
+  aliases: Map<string, Set<string>>,
+  kind = 'Selection value',
+): string | undefined {
+  if (byId.has(value)) return value;
+  const normalized = recommendationKey(value);
+  if (byId.has(normalized)) return normalized;
+  const matches = aliases.get(value) ?? aliases.get(normalized);
+  if (!matches?.size) return undefined;
+  if (matches.size !== 1) throw new Error(`${kind} matches more than one record; use the stable evidence ID: ${value}`);
+  return [...matches][0];
 }
 function normalizedTitle(value: unknown): string {
   return String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -284,15 +319,24 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
   const evidenceDocument = JSON.parse(evidenceBytes.toString('utf8'));
   const evidence = evidenceRecords(evidenceDocument);
   const byId = new Map(evidence.map((record) => [stableEvidenceId(record), record]));
+  const aliases = aliasIndex(byId);
   let selectedIds = [...byId.keys()];
   if (input.selectionPath) {
     const selection = JSON.parse(await readFile(input.selectionPath, 'utf8'));
     if (selection?.schema_version !== '1.0' || !Array.isArray(selection.evidence_ids) || !selection.evidence_ids.length) throw new Error('Selection JSON must contain schema_version 1.0 and evidence_ids');
-    selectedIds = selection.evidence_ids.map(String);
+    const requested = selection.evidence_ids.map(String);
+    if (new Set(requested).size !== requested.length) throw new Error('Selection contains duplicate evidence IDs');
+    const unknown: string[] = [];
+    selectedIds = requested.map((value: string) => {
+      const resolved = resolveAlias(value, byId, aliases);
+      if (!resolved) unknown.push(value);
+      return resolved ?? value;
+    });
+    if (unknown.length) {
+      throw new Error(`Selection contains unknown evidence IDs: ${unknown.join(', ')}. Use a stable evidence ID (doi:..., pmid:...), a bare DOI, a PMID, or the record id.`);
+    }
   }
   if (new Set(selectedIds).size !== selectedIds.length) throw new Error('Selection contains duplicate evidence IDs');
-  const missing = selectedIds.filter((id) => !byId.has(id));
-  if (missing.length) throw new Error(`Selection contains unknown evidence IDs: ${missing.join(', ')}`);
   const metricYear = displayMetricYear(input.searchDate);
   const metricsById = new Map<string, EvidenceMetric>();
   let metricsMissing = 0;
@@ -322,6 +366,7 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
   };
 
   let priorityMetadata: ImportPlan['priority'] | undefined;
+  let prioritySkipped: string | undefined;
   const priorityLevels = new Map<string, { level: 1 | 2 | 3; reasons: string[] }>();
   // Default Priority 1 for every selected item even when no sidecar is supplied,
   // so sync never silently leaves AI4S:Priority:* tags blank (#7).
@@ -330,29 +375,26 @@ export async function syncLiteratureProject(ctx: ToolContext, lib: LibraryRef, i
     const bytes = await readFile(input.priorityRecommendationsPath);
     const value = JSON.parse(bytes.toString('utf8'));
     if (value?.schema_version !== '1.0' || value?.artifact_type !== 'literature-priority-recommendations') throw new Error('Unsupported priority recommendations artifact');
-    if (value.scope !== input.projectSlug || value.default_for_selected !== 1) throw new Error('Priority recommendations do not match the project scope/default');
+    if (value.scope !== input.projectSlug) {
+      prioritySkipped = `scope-mismatch: sidecar scope "${String(value.scope ?? '')}" does not match project "${input.projectSlug}". Selected papers were imported at Priority 1. To apply Priority 2/3, re-run recommend-priority --ranked-json <ranked_all.json> --scope ${input.projectSlug} (or review --scope ${input.projectSlug}) and sync again.`;
+    } else if (value.default_for_selected !== 1) throw new Error('Priority recommendations do not match the project default');
+    else {
     if (!['metadata', 'abstract', 'mixed', 'full-text'].includes(value.review_depth)) throw new Error('Invalid priority review_depth');
-    const aliases = new Map<string, Set<string>>();
-    for (const [id, record] of byId) for (const alias of evidenceAliases(id, record)) {
-      if (!aliases.has(alias)) aliases.set(alias, new Set());
-      aliases.get(alias)!.add(id);
-    }
     const recommended = new Map<string, number>();
     for (const [key, recommendation] of Object.entries<any>(value.recommendations ?? {})) {
-      const ids = aliases.get(recommendationKey(key));
-      if (!ids?.size) throw new Error(`Priority recommendations contain unknown evidence ID: ${key}`);
-      if (ids.size !== 1) throw new Error(`Ambiguous priority recommendation: ${key}`);
-      const id = [...ids][0]!;
+      const id = resolveAlias(String(key), byId, aliases, 'Priority recommendation');
+      if (!id) throw new Error(`Priority recommendations contain unknown evidence ID: ${key}`);
       if (![2, 3].includes(recommendation?.priority) || !Array.isArray(recommendation?.reason_codes) || !recommendation.reason_codes.length) throw new Error(`Invalid priority recommendation for ${key}`);
       if (recommended.has(id) && recommended.get(id) !== recommendation.priority) throw new Error(`Conflicting priority aliases for ${id}`);
       recommended.set(id, recommendation.priority);
       if (selectedIds.includes(id)) priorityLevels.set(id, { level: recommendation.priority, reasons: recommendation.reason_codes.map(String) });
     }
     priorityMetadata = { source_sha256: sha256(bytes), scope: input.projectSlug, review_depth: value.review_depth, default_for_selected: 1 };
+    }
   }
   const priority = {
     priority_applied: Boolean(priorityMetadata),
-    priority_skipped_reason: priorityMetadata ? null : 'no-priority-recommendations-path',
+    priority_skipped_reason: priorityMetadata ? null : (prioritySkipped ?? 'no-priority-recommendations-path'),
   };
 
   const statePath = projectStatePath(ctx.config.dataDir, lib, input.projectSlug);
