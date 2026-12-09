@@ -2,9 +2,11 @@
 hide: [navigation, toc]
 ---
 
-# AI4S Literature Workbench { .xs-hero-title }
+# XPOLAR { .xs-hero-title }
 
-<p class="xs-tagline">Literature reviews where every citation traces back to a real paper.</p>
+<p class="xs-tagline">Find your bearing in the literature.</p>
+
+<p class="xs-sub"><b>eXplainable Platform Of Literature Analysis &amp; Review</b>, formerly AI4S Literature Workbench. Reviews where every citation traces back to a real paper.</p>
 
 <p class="xs-sub">A free, open-source workbench for the AI agent you already use. Ask a research question in plain language: it searches PubMed and OpenAlex, logs every query, syncs the papers into Zotero with journal metrics, and drafts text in which each claim links to saved evidence.</p>
 
@@ -40,7 +42,7 @@ hide: [navigation, toc]
 
 ## Why not just ask a chatbot?
 
-| | AI4S Literature Workbench | Manual workflow | General chatbots |
+| | XPOLAR | Manual workflow | General chatbots |
 | --- | --- | --- | --- |
 | Where papers come from | Live PubMed and OpenAlex queries | Browsing database sites by hand | Model memory, prone to invented citations |
 | Search record | `report.md` with exact queries and counts | Personal notes, if any | None |

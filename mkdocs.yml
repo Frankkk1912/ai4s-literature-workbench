@@ -1,6 +1,6 @@
-site_name: AI4S Literature Workbench
-site_description: Evidence-traced literature search, Zotero sync and review drafting for your AI agent.
-site_url: https://ai4s.figvela.com/
+site_name: XPOLAR
+site_description: "Find your bearing in the literature. XPOLAR (formerly AI4S Literature Workbench): evidence-traced literature search, Zotero sync and review drafting for your AI agent."
+site_url: https://xpolar.figvela.com/
 repo_url: https://github.com/Frankkk1912/ai4s-literature-workbench
 repo_name: Frankkk1912/ai4s-literature-workbench
 edit_uri: ""
@@ -23,7 +23,7 @@ theme:
       accent: teal
       toggle: {icon: material/weather-sunny, name: Light mode}
   icon:
-    logo: material/book-open-page-variant
+    logo: material/star-four-points
     repo: fontawesome/brands/github
   features:
     - navigation.tabs
