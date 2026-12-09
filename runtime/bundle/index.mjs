@@ -2250,8 +2250,8 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id = "", normalize3) {
-      if (normalize3 !== false)
+    function getFullPath(resolver, id = "", normalize4) {
+      if (normalize4 !== false)
         id = normalizeId(id);
       const p = resolver.parse(id);
       return _getFullPath(resolver, p);
@@ -2999,7 +2999,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve7.call(this, root, ref);
+      let _sch = resolve8.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -3026,7 +3026,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve7(root, ref) {
+    function resolve8(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3846,7 +3846,7 @@ var require_fast_uri = __commonJS({
       }
       return decodedScheme;
     }
-    function normalize3(uri, options) {
+    function normalize4(uri, options) {
       if (typeof uri === "string") {
         uri = /** @type {T} */
         normalizeString(uri, options);
@@ -3856,7 +3856,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve7(baseURI, relativeURI, options) {
+    function resolve8(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -4224,8 +4224,8 @@ var require_fast_uri = __commonJS({
     }
     var fastUri = {
       SCHEMES,
-      normalize: normalize3,
-      resolve: resolve7,
+      normalize: normalize4,
+      resolve: resolve8,
       resolveComponent,
       equal,
       serialize,
@@ -9960,9 +9960,9 @@ var require_dispatcher_base = __commonJS({
       }
       close(callback) {
         if (callback === void 0) {
-          return new Promise((resolve7, reject) => {
+          return new Promise((resolve8, reject) => {
             this.close((err14, data2) => {
-              return err14 ? reject(err14) : resolve7(data2);
+              return err14 ? reject(err14) : resolve8(data2);
             });
           });
         }
@@ -10000,9 +10000,9 @@ var require_dispatcher_base = __commonJS({
           err14 = null;
         }
         if (callback === void 0) {
-          return new Promise((resolve7, reject) => {
+          return new Promise((resolve8, reject) => {
             this.destroy(err14, (err15, data2) => {
-              return err15 ? reject(err15) : resolve7(data2);
+              return err15 ? reject(err15) : resolve8(data2);
             });
           });
         }
@@ -13508,8 +13508,8 @@ var require_promise = __commonJS({
     function createDeferredPromise() {
       let res;
       let rej;
-      const promise = new Promise((resolve7, reject) => {
-        res = resolve7;
+      const promise = new Promise((resolve8, reject) => {
+        res = resolve8;
         rej = reject;
       });
       return { promise, resolve: res, reject: rej };
@@ -14935,12 +14935,12 @@ upgrade: ${upgrade}\r
           cb();
         }
       }
-      const waitForDrain = () => new Promise((resolve7, reject) => {
+      const waitForDrain = () => new Promise((resolve8, reject) => {
         assert2(callback === null);
         if (socket[kError]) {
           reject(socket[kError]);
         } else {
-          callback = resolve7;
+          callback = resolve8;
         }
       });
       socket.on("close", onDrain).on("drain", onDrain);
@@ -15824,12 +15824,12 @@ var require_client_h2 = __commonJS({
           cb();
         }
       }
-      const waitForDrain = () => new Promise((resolve7, reject) => {
+      const waitForDrain = () => new Promise((resolve8, reject) => {
         assert2(callback === null);
         if (socket[kError]) {
           reject(socket[kError]);
         } else {
-          callback = resolve7;
+          callback = resolve8;
         }
       });
       h2stream.on("close", onDrain).on("drain", onDrain);
@@ -16146,16 +16146,16 @@ var require_client = __commonJS({
         return this[kNeedDrain] < 2;
       }
       [kClose]() {
-        return new Promise((resolve7) => {
+        return new Promise((resolve8) => {
           if (this[kSize]) {
-            this[kClosedResolve] = resolve7;
+            this[kClosedResolve] = resolve8;
           } else {
-            resolve7(null);
+            resolve8(null);
           }
         });
       }
       [kDestroy](err14) {
-        return new Promise((resolve7) => {
+        return new Promise((resolve8) => {
           const requests = this[kQueue].splice(this[kPendingIdx]);
           for (let i = 0; i < requests.length; i++) {
             const request = requests[i];
@@ -16168,7 +16168,7 @@ var require_client = __commonJS({
               this[kClosedResolve]();
               this[kClosedResolve] = null;
             }
-            resolve7(null);
+            resolve8(null);
           };
           if (this[kHTTPContext]) {
             this[kHTTPContext].destroy(err14, callback);
@@ -16575,8 +16575,8 @@ var require_pool_base = __commonJS({
           }
           return Promise.all(closeAll);
         } else {
-          return new Promise((resolve7) => {
-            this[kClosedResolve] = resolve7;
+          return new Promise((resolve8) => {
+            this[kClosedResolve] = resolve8;
           });
         }
       }
@@ -17698,7 +17698,7 @@ var require_socks5_proxy_agent = __commonJS({
         const proxyHost = this[kProxyUrl].hostname;
         const proxyPort = parseInt(this[kProxyUrl].port) || 1080;
         debug("creating SOCKS5 connection to", proxyHost, proxyPort);
-        const socket = await new Promise((resolve7, reject) => {
+        const socket = await new Promise((resolve8, reject) => {
           this[kConnector]({
             hostname: proxyHost,
             host: proxyHost,
@@ -17708,7 +17708,7 @@ var require_socks5_proxy_agent = __commonJS({
             if (err14) {
               reject(err14);
             } else {
-              resolve7(socket2);
+              resolve8(socket2);
             }
           });
         });
@@ -17718,14 +17718,14 @@ var require_socks5_proxy_agent = __commonJS({
           socket.destroy();
         });
         await socks5Client.handshake();
-        await new Promise((resolve7, reject) => {
+        await new Promise((resolve8, reject) => {
           const timeout = setTimeout(() => {
             reject(new Error("SOCKS5 authentication timeout"));
           }, 5e3);
           const onAuthenticated = () => {
             clearTimeout(timeout);
             socks5Client.removeListener("error", onError);
-            resolve7();
+            resolve8();
           };
           const onError = (err14) => {
             clearTimeout(timeout);
@@ -17734,14 +17734,14 @@ var require_socks5_proxy_agent = __commonJS({
           };
           if (socks5Client.state === STATES.AUTHENTICATED) {
             clearTimeout(timeout);
-            resolve7();
+            resolve8();
           } else {
             socks5Client.once("authenticated", onAuthenticated);
             socks5Client.once("error", onError);
           }
         });
         await socks5Client.connect(targetHost, targetPort);
-        await new Promise((resolve7, reject) => {
+        await new Promise((resolve8, reject) => {
           const timeout = setTimeout(() => {
             reject(new Error("SOCKS5 connection timeout"));
           }, 5e3);
@@ -17749,7 +17749,7 @@ var require_socks5_proxy_agent = __commonJS({
             debug("SOCKS5 tunnel established to", targetHost, targetPort, "via", info3);
             clearTimeout(timeout);
             socks5Client.removeListener("error", onError);
-            resolve7();
+            resolve8();
           };
           const onError = (err14) => {
             clearTimeout(timeout);
@@ -17792,8 +17792,8 @@ var require_socks5_proxy_agent = __commonJS({
                       socket,
                       servername: this[kRequestTls]?.servername || targetHost
                     });
-                    await new Promise((resolve7, reject) => {
-                      finalSocket.once("secureConnect", resolve7);
+                    await new Promise((resolve8, reject) => {
+                      finalSocket.once("secureConnect", resolve8);
                       finalSocket.once("error", reject);
                     });
                   }
@@ -18926,7 +18926,7 @@ var require_readable = __commonJS({
         if (this._readableState.closeEmitted) {
           return Promise.resolve(null);
         }
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           if (this[kContentLength] && this[kContentLength] > limit || this[kBytesRead] > limit) {
             this.destroy(new AbortError());
           }
@@ -18940,11 +18940,11 @@ var require_readable = __commonJS({
               if (signal.aborted) {
                 reject(signal.reason ?? new AbortError());
               } else {
-                resolve7(null);
+                resolve8(null);
               }
             });
           } else {
-            this.on("close", resolve7);
+            this.on("close", resolve8);
           }
           this.on("error", noop).on("data", () => {
             if (this[kBytesRead] > limit) {
@@ -18972,7 +18972,7 @@ var require_readable = __commonJS({
     }
     function consume(stream, type) {
       assert2(!stream[kConsume]);
-      return new Promise((resolve7, reject) => {
+      return new Promise((resolve8, reject) => {
         if (isUnusable(stream)) {
           const rState = stream._readableState;
           if (rState.destroyed && rState.closeEmitted === false) {
@@ -18987,7 +18987,7 @@ var require_readable = __commonJS({
             stream[kConsume] = {
               type,
               stream,
-              resolve: resolve7,
+              resolve: resolve8,
               reject,
               length: 0,
               body: []
@@ -19061,18 +19061,18 @@ var require_readable = __commonJS({
       return buffer;
     }
     function consumeEnd(consume2, encoding) {
-      const { type, body, resolve: resolve7, stream, length } = consume2;
+      const { type, body, resolve: resolve8, stream, length } = consume2;
       try {
         if (type === "text") {
-          resolve7(chunksDecode(body, length, encoding));
+          resolve8(chunksDecode(body, length, encoding));
         } else if (type === "json") {
-          resolve7(JSON.parse(chunksDecode(body, length, encoding)));
+          resolve8(JSON.parse(chunksDecode(body, length, encoding)));
         } else if (type === "arrayBuffer") {
-          resolve7(chunksConcat(body, length).buffer);
+          resolve8(chunksConcat(body, length).buffer);
         } else if (type === "blob") {
-          resolve7(new Blob(body, { type: stream[kContentType] }));
+          resolve8(new Blob(body, { type: stream[kContentType] }));
         } else if (type === "bytes") {
-          resolve7(chunksConcat(body, length));
+          resolve8(chunksConcat(body, length));
         }
         consumeFinish(consume2);
       } catch (err14) {
@@ -19262,9 +19262,9 @@ var require_api_request = __commonJS({
     };
     function request(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           request.call(this, opts, (err14, data2) => {
-            return err14 ? reject(err14) : resolve7(data2);
+            return err14 ? reject(err14) : resolve8(data2);
           });
         });
       }
@@ -19476,9 +19476,9 @@ var require_api_stream = __commonJS({
     };
     function stream(opts, factory, callback) {
       if (callback === void 0) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           stream.call(this, opts, factory, (err14, data2) => {
-            return err14 ? reject(err14) : resolve7(data2);
+            return err14 ? reject(err14) : resolve8(data2);
           });
         });
       }
@@ -19766,9 +19766,9 @@ var require_api_upgrade = __commonJS({
     };
     function upgrade(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           upgrade.call(this, opts, (err14, data2) => {
-            return err14 ? reject(err14) : resolve7(data2);
+            return err14 ? reject(err14) : resolve8(data2);
           });
         });
       }
@@ -19861,9 +19861,9 @@ var require_api_connect = __commonJS({
     };
     function connect(opts, callback) {
       if (callback === void 0) {
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           connect.call(this, opts, (err14, data2) => {
-            return err14 ? reject(err14) : resolve7(data2);
+            return err14 ? reject(err14) : resolve8(data2);
           });
         });
       }
@@ -21136,8 +21136,8 @@ var require_snapshot_utils = __commonJS({
 var require_snapshot_recorder = __commonJS({
   "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
-    var { writeFile: writeFile24, readFile: readFile22, mkdir: mkdir22 } = __require("node:fs/promises");
-    var { dirname: dirname27, resolve: resolve7 } = __require("node:path");
+    var { writeFile: writeFile25, readFile: readFile23, mkdir: mkdir23 } = __require("node:fs/promises");
+    var { dirname: dirname28, resolve: resolve8 } = __require("node:path");
     var { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = __require("node:timers");
     var { InvalidArgumentError, UndiciError } = require_errors2();
     var { hashId: hashId2, isUrlExcludedFactory, normalizeHeaders, createHeaderFilters } = require_snapshot_utils();
@@ -21338,7 +21338,7 @@ var require_snapshot_recorder = __commonJS({
           throw new InvalidArgumentError("Snapshot path is required");
         }
         try {
-          const data2 = await readFile22(resolve7(path), "utf8");
+          const data2 = await readFile23(resolve8(path), "utf8");
           const parsed = JSON.parse(data2);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
@@ -21367,13 +21367,13 @@ var require_snapshot_recorder = __commonJS({
         if (!path) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
-        const resolvedPath = resolve7(path);
-        await mkdir22(dirname27(resolvedPath), { recursive: true });
+        const resolvedPath = resolve8(path);
+        await mkdir23(dirname28(resolvedPath), { recursive: true });
         const data2 = Array.from(this.#snapshots.entries()).map(([hash3, snapshot]) => ({
           hash: hash3,
           snapshot
         }));
-        await writeFile24(resolvedPath, JSON.stringify(data2, null, 2), { flush: true });
+        await writeFile25(resolvedPath, JSON.stringify(data2, null, 2), { flush: true });
       }
       /**
        * Clears all recorded snapshots
@@ -29347,7 +29347,7 @@ var require_fetch = __commonJS({
         const agent = fetchParams.controller.dispatcher;
         const path = url2.pathname + url2.search;
         const hasTrailingQuestionMark = url2.search.length === 0 && url2.href[url2.href.length - url2.hash.length - 1] === "?";
-        return new Promise((resolve7, reject) => agent.dispatch(
+        return new Promise((resolve8, reject) => agent.dispatch(
           {
             path: hasTrailingQuestionMark ? `${path}?` : path,
             origin: url2.origin,
@@ -29435,7 +29435,7 @@ var require_fetch = __commonJS({
               }
               this.body = new Readable2({ read: resume });
               const onError = this.onError.bind(this);
-              resolve7({
+              resolve8({
                 status,
                 statusText,
                 headersList,
@@ -29488,7 +29488,7 @@ var require_fetch = __commonJS({
                   headersList.append(headerName, String(value), true);
                 }
               }
-              resolve7({
+              resolve8({
                 status,
                 statusText: STATUS_CODES2[status],
                 headersList,
@@ -29512,7 +29512,7 @@ var require_fetch = __commonJS({
                   headersList.append(nameStr, value.toString("latin1"), true);
                 }
               }
-              resolve7({
+              resolve8({
                 status,
                 statusText: STATUS_CODES2[status],
                 headersList,
@@ -29899,8 +29899,8 @@ var require_cache3 = __commonJS({
        * @returns {requestResponseList}
        */
       #batchCacheOperations(operations) {
-        const cache2 = this.#relevantRequestResponseList;
-        const backupCache = [...cache2];
+        const cache3 = this.#relevantRequestResponseList;
+        const backupCache = [...cache3];
         const addedItems = [];
         const resultList = [];
         try {
@@ -29927,9 +29927,9 @@ var require_cache3 = __commonJS({
                 return [];
               }
               for (const requestResponse of requestResponses) {
-                const idx = cache2.indexOf(requestResponse);
+                const idx = cache3.indexOf(requestResponse);
                 assert2(idx !== -1);
-                cache2.splice(idx, 1);
+                cache3.splice(idx, 1);
               }
             } else if (operation2.type === "put") {
               if (operation2.response == null) {
@@ -29959,11 +29959,11 @@ var require_cache3 = __commonJS({
               }
               requestResponses = this.#queryCache(operation2.request);
               for (const requestResponse of requestResponses) {
-                const idx = cache2.indexOf(requestResponse);
+                const idx = cache3.indexOf(requestResponse);
                 assert2(idx !== -1);
-                cache2.splice(idx, 1);
+                cache3.splice(idx, 1);
               }
-              cache2.push([operation2.request, operation2.response]);
+              cache3.push([operation2.request, operation2.response]);
               addedItems.push([operation2.request, operation2.response]);
             }
             resultList.push([operation2.request, operation2.response]);
@@ -30140,13 +30140,13 @@ var require_cachestorage = __commonJS({
         if (options.cacheName != null) {
           if (this.#caches.has(options.cacheName)) {
             const cacheList = this.#caches.get(options.cacheName);
-            const cache2 = new Cache2(kConstruct, cacheList);
-            return await cache2.match(request, options);
+            const cache3 = new Cache2(kConstruct, cacheList);
+            return await cache3.match(request, options);
           }
         } else {
           for (const cacheList of this.#caches.values()) {
-            const cache2 = new Cache2(kConstruct, cacheList);
-            const response = await cache2.match(request, options);
+            const cache3 = new Cache2(kConstruct, cacheList);
+            const response = await cache3.match(request, options);
             if (response !== void 0) {
               return response;
             }
@@ -30176,12 +30176,12 @@ var require_cachestorage = __commonJS({
         webidl.argumentLengthCheck(arguments, 1, prefix);
         cacheName = webidl.converters.DOMString(cacheName, prefix, "cacheName");
         if (this.#caches.has(cacheName)) {
-          const cache3 = this.#caches.get(cacheName);
-          return new Cache2(kConstruct, cache3);
+          const cache4 = this.#caches.get(cacheName);
+          return new Cache2(kConstruct, cache4);
         }
-        const cache2 = [];
-        this.#caches.set(cacheName, cache2);
-        return new Cache2(kConstruct, cache2);
+        const cache3 = [];
+        this.#caches.set(cacheName, cache3);
+        return new Cache2(kConstruct, cache3);
       }
       /**
        * @see https://w3c.github.io/ServiceWorker/#cache-storage-delete
@@ -39262,10 +39262,10 @@ var require_raw_body = __commonJS({
       if (done) {
         return readStream(stream, encoding, length, limit, wrap(done));
       }
-      return new Promise(function executor(resolve7, reject) {
+      return new Promise(function executor(resolve8, reject) {
         readStream(stream, encoding, length, limit, function onRead(err14, buf) {
           if (err14) return reject(err14);
-          resolve7(buf);
+          resolve8(buf);
         });
       });
     }
@@ -49275,7 +49275,7 @@ var require_type_is = __commonJS({
     module.exports = typeofrequest;
     module.exports.is = typeis;
     module.exports.hasBody = hasbody;
-    module.exports.normalize = normalize3;
+    module.exports.normalize = normalize4;
     module.exports.match = mimeMatch;
     function typeis(value, types_) {
       if (value && typeof value === "object") {
@@ -49298,7 +49298,7 @@ var require_type_is = __commonJS({
       }
       var type;
       for (i = 0; i < types2.length; i++) {
-        if (mimeMatch(normalize3(type = types2[i]), val)) {
+        if (mimeMatch(normalize4(type = types2[i]), val)) {
           return type[0] === "+" || type.indexOf("*") !== -1 ? val : type;
         }
       }
@@ -49313,7 +49313,7 @@ var require_type_is = __commonJS({
       var value = req.headers["content-type"];
       return typeis(value, types2);
     }
-    function normalize3(type) {
+    function normalize4(type) {
       if (typeof type !== "string") {
         return false;
       }
@@ -52305,11 +52305,11 @@ var require_parse2 = __commonJS({
         segments[segments.length] = parent;
       }
       var n = key.length;
-      var open4 = first;
+      var open5 = first;
       var collected = 0;
-      while (open4 >= 0 && collected < options.depth) {
+      while (open5 >= 0 && collected < options.depth) {
         var level = 1;
-        var i = open4 + 1;
+        var i = open5 + 1;
         var close = -1;
         while (i < n && close < 0) {
           var cu = key.charCodeAt(i);
@@ -52324,23 +52324,23 @@ var require_parse2 = __commonJS({
           i += 1;
         }
         if (close < 0) {
-          segments[segments.length] = "[" + key.slice(open4) + "]";
+          segments[segments.length] = "[" + key.slice(open5) + "]";
           return segments;
         }
-        var seg = key.slice(open4, close + 1);
+        var seg = key.slice(open5, close + 1);
         var content = seg.slice(1, -1);
         if (!options.plainObjects && has.call(Object.prototype, content) && !options.allowPrototypes) {
           return;
         }
         segments[segments.length] = seg;
         collected += 1;
-        open4 = key.indexOf("[", close + 1);
+        open5 = key.indexOf("[", close + 1);
       }
-      if (open4 >= 0) {
+      if (open5 >= 0) {
         if (options.strictDepth === true) {
           throw new RangeError("Input depth exceeded depth option of " + options.depth + " and strictDepth is true");
         }
-        segments[segments.length] = "[" + key.slice(open4) + "]";
+        segments[segments.length] = "[" + key.slice(open5) + "]";
       }
       return segments;
     };
@@ -52845,11 +52845,11 @@ var require_view = __commonJS({
     var debug = require_src()("express:view");
     var path = __require("node:path");
     var fs = __require("node:fs");
-    var dirname27 = path.dirname;
+    var dirname28 = path.dirname;
     var basename7 = path.basename;
     var extname3 = path.extname;
-    var join39 = path.join;
-    var resolve7 = path.resolve;
+    var join41 = path.join;
+    var resolve8 = path.resolve;
     module.exports = View;
     function View(name, options) {
       var opts = options || {};
@@ -52883,8 +52883,8 @@ var require_view = __commonJS({
       debug('lookup "%s"', name);
       for (var i = 0; i < roots.length && !path2; i++) {
         var root = roots[i];
-        var loc = resolve7(root, name);
-        var dir = dirname27(loc);
+        var loc = resolve8(root, name);
+        var dir = dirname28(loc);
         var file = basename7(loc);
         path2 = this.resolve(dir, file);
       }
@@ -52908,16 +52908,16 @@ var require_view = __commonJS({
       });
       sync2 = false;
     };
-    View.prototype.resolve = function resolve8(dir, file) {
+    View.prototype.resolve = function resolve9(dir, file) {
       var ext = this.ext;
-      var path2 = join39(dir, file);
-      var stat2 = tryStat(path2);
-      if (stat2 && stat2.isFile()) {
+      var path2 = join41(dir, file);
+      var stat3 = tryStat(path2);
+      if (stat3 && stat3.isFile()) {
         return path2;
       }
-      path2 = join39(dir, basename7(file, ext), "index" + ext);
-      stat2 = tryStat(path2);
-      if (stat2 && stat2.isFile()) {
+      path2 = join41(dir, basename7(file, ext), "index" + ext);
+      stat3 = tryStat(path2);
+      if (stat3 && stat3.isFile()) {
         return path2;
       }
     };
@@ -53070,9 +53070,9 @@ var require_etag = __commonJS({
       }
       return obj2 && typeof obj2 === "object" && "ctime" in obj2 && toString.call(obj2.ctime) === "[object Date]" && "mtime" in obj2 && toString.call(obj2.mtime) === "[object Date]" && "ino" in obj2 && typeof obj2.ino === "number" && "size" in obj2 && typeof obj2.size === "number";
     }
-    function stattag(stat2) {
-      var mtime = stat2.mtime.getTime().toString(16);
-      var size = stat2.size.toString(16);
+    function stattag(stat3) {
+      var mtime = stat3.mtime.getTime().toString(16);
+      var size = stat3.size.toString(16);
       return '"' + size + "-" + mtime + '"';
     }
   }
@@ -55183,7 +55183,7 @@ var require_application = __commonJS({
     var compileETag = require_utils5().compileETag;
     var compileQueryParser = require_utils5().compileQueryParser;
     var compileTrust = require_utils5().compileTrust;
-    var resolve7 = __require("node:path").resolve;
+    var resolve8 = __require("node:path").resolve;
     var once = require_once();
     var Router = require_router();
     var slice = Array.prototype.slice;
@@ -55237,7 +55237,7 @@ var require_application = __commonJS({
       this.mountpath = "/";
       this.locals.settings = this.settings;
       this.set("view", View);
-      this.set("views", resolve7("views"));
+      this.set("views", resolve8("views"));
       this.set("jsonp callback name", "callback");
       if (env === "production") {
         this.enable("view cache");
@@ -55375,7 +55375,7 @@ var require_application = __commonJS({
       return this;
     };
     app.render = function render(name, options, callback) {
-      var cache2 = this.cache;
+      var cache3 = this.cache;
       var done = callback;
       var engines = this.engines;
       var opts = options;
@@ -55389,7 +55389,7 @@ var require_application = __commonJS({
         renderOptions.cache = this.enabled("view cache");
       }
       if (renderOptions.cache) {
-        view = cache2[name];
+        view = cache3[name];
       }
       if (!view) {
         var View2 = this.get("view");
@@ -55405,7 +55405,7 @@ var require_application = __commonJS({
           return done(err14);
         }
         if (renderOptions.cache) {
-          cache2[name] = view;
+          cache3[name] = view;
         }
       }
       tryRender(view, renderOptions, done);
@@ -56740,9 +56740,9 @@ var require_send = __commonJS({
     var Stream2 = __require("stream");
     var util2 = __require("util");
     var extname3 = path.extname;
-    var join39 = path.join;
-    var normalize3 = path.normalize;
-    var resolve7 = path.resolve;
+    var join41 = path.join;
+    var normalize4 = path.normalize;
+    var resolve8 = path.resolve;
     var sep = path.sep;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
@@ -56771,7 +56771,7 @@ var require_send = __commonJS({
       this._maxage = opts.maxAge || opts.maxage;
       this._maxage = typeof this._maxage === "string" ? ms(this._maxage) : Number(this._maxage);
       this._maxage = !isNaN(this._maxage) ? Math.min(Math.max(0, this._maxage), MAX_MAXAGE) : 0;
-      this._root = opts.root ? resolve7(opts.root) : null;
+      this._root = opts.root ? resolve8(opts.root) : null;
     }
     util2.inherits(SendStream, Stream2);
     SendStream.prototype.error = function error2(status, err14) {
@@ -56904,7 +56904,7 @@ var require_send = __commonJS({
       var parts;
       if (root !== null) {
         if (path2) {
-          path2 = normalize3("." + sep + path2);
+          path2 = normalize4("." + sep + path2);
         }
         if (UP_PATH_REGEXP.test(path2)) {
           debug('malicious path "%s"', path2);
@@ -56912,15 +56912,15 @@ var require_send = __commonJS({
           return res;
         }
         parts = path2.split(sep);
-        path2 = normalize3(join39(root, path2));
+        path2 = normalize4(join41(root, path2));
       } else {
         if (UP_PATH_REGEXP.test(path2)) {
           debug('malicious path "%s"', path2);
           this.error(403);
           return res;
         }
-        parts = normalize3(path2).split(sep);
-        path2 = resolve7(path2);
+        parts = normalize4(path2).split(sep);
+        path2 = resolve8(path2);
       }
       if (containsDotFile(parts)) {
         debug('%s dotfile "%s"', this._dotfiles, path2);
@@ -56943,8 +56943,8 @@ var require_send = __commonJS({
       this.sendFile(path2);
       return res;
     };
-    SendStream.prototype.send = function send2(path2, stat2) {
-      var len = stat2.size;
+    SendStream.prototype.send = function send2(path2, stat3) {
+      var len = stat3.size;
       var options = this.options;
       var opts = {};
       var res = this.res;
@@ -56956,7 +56956,7 @@ var require_send = __commonJS({
         return;
       }
       debug('pipe "%s"', path2);
-      this.setHeader(path2, stat2);
+      this.setHeader(path2, stat3);
       this.type(path2);
       if (this.isConditionalGET()) {
         if (this.isPreconditionFailure()) {
@@ -57012,16 +57012,16 @@ var require_send = __commonJS({
       var i = 0;
       var self2 = this;
       debug('stat "%s"', path2);
-      fs.stat(path2, function onstat(err14, stat2) {
+      fs.stat(path2, function onstat(err14, stat3) {
         var pathEndsWithSep = path2[path2.length - 1] === sep;
         if (err14 && err14.code === "ENOENT" && !extname3(path2) && !pathEndsWithSep) {
           return next(err14);
         }
         if (err14) return self2.onStatError(err14);
-        if (stat2.isDirectory()) return self2.redirect(path2);
+        if (stat3.isDirectory()) return self2.redirect(path2);
         if (pathEndsWithSep) return self2.error(404);
-        self2.emit("file", path2, stat2);
-        self2.send(path2, stat2);
+        self2.emit("file", path2, stat3);
+        self2.send(path2, stat3);
       });
       function next(err14) {
         if (self2._extensions.length <= i) {
@@ -57029,11 +57029,11 @@ var require_send = __commonJS({
         }
         var p = path2 + "." + self2._extensions[i++];
         debug('stat "%s"', p);
-        fs.stat(p, function(err15, stat2) {
+        fs.stat(p, function(err15, stat3) {
           if (err15) return next(err15);
-          if (stat2.isDirectory()) return next();
-          self2.emit("file", p, stat2);
-          self2.send(p, stat2);
+          if (stat3.isDirectory()) return next();
+          self2.emit("file", p, stat3);
+          self2.send(p, stat3);
         });
       }
     };
@@ -57045,13 +57045,13 @@ var require_send = __commonJS({
           if (err14) return self2.onStatError(err14);
           return self2.error(404);
         }
-        var p = join39(path2, self2._index[i]);
+        var p = join41(path2, self2._index[i]);
         debug('stat "%s"', p);
-        fs.stat(p, function(err15, stat2) {
+        fs.stat(p, function(err15, stat3) {
           if (err15) return next(err15);
-          if (stat2.isDirectory()) return next();
-          self2.emit("file", p, stat2);
-          self2.send(p, stat2);
+          if (stat3.isDirectory()) return next();
+          self2.emit("file", p, stat3);
+          self2.send(p, stat3);
         });
       }
       next();
@@ -57082,9 +57082,9 @@ var require_send = __commonJS({
       debug("content-type %s", type2);
       res.setHeader("Content-Type", type2);
     };
-    SendStream.prototype.setHeader = function setHeader(path2, stat2) {
+    SendStream.prototype.setHeader = function setHeader(path2, stat3) {
       var res = this.res;
-      this.emit("headers", res, path2, stat2);
+      this.emit("headers", res, path2, stat3);
       if (this._acceptRanges && !res.getHeader("Accept-Ranges")) {
         debug("accept ranges");
         res.setHeader("Accept-Ranges", "bytes");
@@ -57098,12 +57098,12 @@ var require_send = __commonJS({
         res.setHeader("Cache-Control", cacheControl);
       }
       if (this._lastModified && !res.getHeader("Last-Modified")) {
-        var modified = stat2.mtime.toUTCString();
+        var modified = stat3.mtime.toUTCString();
         debug("modified %s", modified);
         res.setHeader("Last-Modified", modified);
       }
       if (this._etag && !res.getHeader("ETag")) {
-        var val = etag(stat2);
+        var val = etag(stat3);
         debug("etag %s", val);
         res.setHeader("ETag", val);
       }
@@ -57298,7 +57298,7 @@ var require_response2 = __commonJS({
     var cookie = require_cookie();
     var send = require_send();
     var extname3 = path.extname;
-    var resolve7 = path.resolve;
+    var resolve8 = path.resolve;
     var vary = require_vary();
     var { Buffer: Buffer3 } = __require("node:buffer");
     var res = Object.create(http.ServerResponse.prototype);
@@ -57504,7 +57504,7 @@ var require_response2 = __commonJS({
       }
       opts = Object.create(opts);
       opts.headers = headers;
-      var fullPath = !opts.root ? resolve7(path2) : path2;
+      var fullPath = !opts.root ? resolve8(path2) : path2;
       return this.sendFile(fullPath, opts, done);
     };
     res.contentType = res.type = function contentType3(type) {
@@ -57753,7 +57753,7 @@ var require_serve_static = __commonJS({
     var encodeUrl = require_encodeurl();
     var escapeHtml2 = require_escape_html();
     var parseUrl = require_parseurl();
-    var resolve7 = __require("path").resolve;
+    var resolve8 = __require("path").resolve;
     var send = require_send();
     var url2 = __require("url");
     module.exports = serveStatic;
@@ -57772,7 +57772,7 @@ var require_serve_static = __commonJS({
         throw new TypeError("option setHeaders must be function");
       }
       opts.maxage = opts.maxage || opts.maxAge || 0;
-      opts.root = resolve7(root);
+      opts.root = resolve8(root);
       var onDirectory = redirect2 ? createRedirectDirectoryListener() : createNotFoundDirectoryListener();
       return function serveStatic2(req, res, next) {
         if (req.method !== "GET" && req.method !== "HEAD") {
@@ -58175,7 +58175,7 @@ async function fetchData(url2, type = "text") {
     }
     return response.text();
   }
-  return new Promise((resolve7, reject) => {
+  return new Promise((resolve8, reject) => {
     const request = new XMLHttpRequest();
     request.open("GET", url2, true);
     request.responseType = type === "bytes" ? "arraybuffer" : type;
@@ -58186,14 +58186,14 @@ async function fetchData(url2, type = "text") {
       if (request.status === 200 || request.status === 0) {
         switch (type) {
           case "bytes":
-            resolve7(new Uint8Array(request.response));
+            resolve8(new Uint8Array(request.response));
             return;
           case "blob":
           case "json":
-            resolve7(request.response);
+            resolve8(request.response);
             return;
         }
-        resolve7(request.responseText);
+        resolve8(request.responseText);
         return;
       }
       reject(new Error(request.statusText));
@@ -60868,10 +60868,10 @@ var init_pdf = __esm({
       var isCallable = is_callable_namespaceFn();
       var replacement2 = /#|\.prototype\./;
       var isForced = function(feature, detection) {
-        var value = data2[normalize3(feature)];
+        var value = data2[normalize4(feature)];
         return value === POLYFILL ? true : value === NATIVE ? false : isCallable(detection) ? fails(detection) : !!detection;
       };
-      var normalize3 = isForced.normalize = function(string4) {
+      var normalize4 = isForced.normalize = function(string4) {
         return String(string4).replace(replacement2, ".").toLowerCase();
       };
       var data2 = isForced.data = {};
@@ -61213,7 +61213,7 @@ var init_pdf = __esm({
       var defineProperty = Object.defineProperty;
       var stringSlice = uncurryThis("".slice);
       var replace = uncurryThis("".replace);
-      var join39 = uncurryThis([].join);
+      var join41 = uncurryThis([].join);
       var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
         return defineProperty(function() {
         }, "length", { value: 8 }).length !== 8;
@@ -61240,7 +61240,7 @@ var init_pdf = __esm({
         }
         var state = enforceInternalState(value);
         if (!hasOwn(state, "source")) {
-          state.source = join39(TEMPLATE, typeof name == "string" ? name : "");
+          state.source = join41(TEMPLATE, typeof name == "string" ? name : "");
         }
         return value;
       };
@@ -61273,13 +61273,13 @@ var init_pdf = __esm({
       var aCallable = a_callable_namespaceFn();
       var $TypeError = TypeError;
       var PromiseCapability = function(C) {
-        var resolve7, reject;
+        var resolve8, reject;
         this.promise = new C(function($$resolve, $$reject) {
-          if (resolve7 !== void 0 || reject !== void 0) throw new $TypeError("Bad Promise constructor");
-          resolve7 = $$resolve;
+          if (resolve8 !== void 0 || reject !== void 0) throw new $TypeError("Bad Promise constructor");
+          resolve8 = $$resolve;
           reject = $$reject;
         });
-        this.resolve = aCallable(resolve7);
+        this.resolve = aCallable(resolve8);
         this.reject = aCallable(reject);
       };
       module.exports.f = function(C) {
@@ -61618,8 +61618,8 @@ var init_pdf = __esm({
         anObject(C);
         if (isObject8(x) && x.constructor === C) return x;
         var promiseCapability = newPromiseCapability.f(C);
-        var resolve7 = promiseCapability.resolve;
-        resolve7(x);
+        var resolve8 = promiseCapability.resolve;
+        resolve8(x);
         return promiseCapability.promise;
       };
     });
@@ -63597,7 +63597,7 @@ var init_pdf = __esm({
       var charAt = uncurryThis("".charAt);
       var Uint8Array2 = globalThis2.Uint8Array;
       var $Array = globalThis2.Array;
-      var join39 = uncurryThis([].join);
+      var join41 = uncurryThis([].join);
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toBase64 || !(function() {
         try {
           var target2 = new Uint8Array2();
@@ -63643,7 +63643,7 @@ var init_pdf = __esm({
               result[written++] = "=";
             }
           }
-          return join39(result, "");
+          return join41(result, "");
         }
       });
     });
@@ -63654,7 +63654,7 @@ var init_pdf = __esm({
       var anUint8Array = an_uint8_array_namespaceFn();
       var notDetached = array_buffer_not_detached_namespaceFn();
       var numberToString = uncurryThis(1.1.toString);
-      var join39 = uncurryThis([].join);
+      var join41 = uncurryThis([].join);
       var $Array = Array;
       var Uint8Array2 = globalThis2.Uint8Array;
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toHex || !(function() {
@@ -63674,7 +63674,7 @@ var init_pdf = __esm({
             var hex = numberToString(this[i], 16);
             result[i] = hex.length === 1 ? "0" + hex : hex;
           }
-          return join39(result, "");
+          return join41(result, "");
         }
       });
     });
@@ -65308,11 +65308,11 @@ var init_pdf = __esm({
             const mustRemoveAspectRatioPromise = _ImageManager._isSVGFittingCanvas;
             const fileReader = new FileReader();
             const imageElement = new Image();
-            const imagePromise = new Promise((resolve7, reject) => {
+            const imagePromise = new Promise((resolve8, reject) => {
               imageElement.onload = () => {
                 data2.bitmap = imageElement;
                 data2.isSvg = true;
-                resolve7();
+                resolve8();
               };
               fileReader.onload = async () => {
                 const url2 = data2.svgUrl = fileReader.result;
@@ -65989,13 +65989,13 @@ var init_pdf = __esm({
           return;
         }
         const {
-          resolve: resolve7,
+          resolve: resolve8,
           promise
         } = Promise.withResolvers();
         const onEditorsRendered = (evt) => {
           if (evt.pageNumber === pageNumber) {
             this._eventBus.off("editorsrendered", onEditorsRendered);
-            resolve7();
+            resolve8();
           }
         };
         this._eventBus.on("editorsrendered", onEditorsRendered, internalOpt);
@@ -71048,11 +71048,11 @@ var init_pdf = __esm({
         } = this;
         const {
           promise,
-          resolve: resolve7
+          resolve: resolve8
         } = Promise.withResolvers();
         const request = {
           done: false,
-          resolve: resolve7
+          resolve: resolve8
         };
         loadingRequests.push(request);
         this._loadTestFont ??= atob("T1RUTwALAIAAAwAwQ0ZGIDHtZg4AAAOYAAAAgUZGVE1lkzZwAAAEHAAAABxHREVGABQAFQAABDgAAAAeT1MvMlYNYwkAAAEgAAAAYGNtYXABDQLUAAACNAAAAUJoZWFk/xVFDQAAALwAAAA2aGhlYQdkA+oAAAD0AAAAJGhtdHgD6AAAAAAEWAAAAAZtYXhwAAJQAAAAARgAAAAGbmFtZVjmdH4AAAGAAAAAsXBvc3T/hgAzAAADeAAAACAAAQAAAAEAALZRFsRfDzz1AAsD6AAAAADOBOTLAAAAAM4KHDwAAAAAA+gDIQAAAAgAAgAAAAAAAAABAAADIQAAAFoD6AAAAAAD6AABAAAAAAAAAAAAAAAAAAAAAQAAUAAAAgAAAAQD6AH0AAUAAAKKArwAAACMAooCvAAAAeAAMQECAAACAAYJAAAAAAAAAAAAAQAAAAAAAAAAAAAAAFBmRWQAwAAuAC4DIP84AFoDIQAAAAAAAQAAAAAAAAAAACAAIAABAAAADgCuAAEAAAAAAAAAAQAAAAEAAAAAAAEAAQAAAAEAAAAAAAIAAQAAAAEAAAAAAAMAAQAAAAEAAAAAAAQAAQAAAAEAAAAAAAUAAQAAAAEAAAAAAAYAAQAAAAMAAQQJAAAAAgABAAMAAQQJAAEAAgABAAMAAQQJAAIAAgABAAMAAQQJAAMAAgABAAMAAQQJAAQAAgABAAMAAQQJAAUAAgABAAMAAQQJAAYAAgABWABYAAAAAAAAAwAAAAMAAAAcAAEAAAAAADwAAwABAAAAHAAEACAAAAAEAAQAAQAAAC7//wAAAC7////TAAEAAAAAAAABBgAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAD/gwAyAAAAAQAAAAAAAAAAAAAAAAAAAAABAAQEAAEBAQJYAAEBASH4DwD4GwHEAvgcA/gXBIwMAYuL+nz5tQXkD5j3CBLnEQACAQEBIVhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYAAABAQAADwACAQEEE/t3Dov6fAH6fAT+fPp8+nwHDosMCvm1Cvm1DAz6fBQAAAAAAAABAAAAAMmJbzEAAAAAzgTjFQAAAADOBOQpAAEAAAAAAAAADAAUAAQAAAABAAAAAgABAAAAAAAAAAAD6AAAAAAAAA==");
@@ -73502,13 +73502,13 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         this.#knockoutElementDepth = 0;
         this.#knockoutGroupLevel = 0;
         this.cachedPatterns.clear();
-        for (const cache2 of this._cachedBitmapsMap.values()) {
-          for (const canvas of cache2.values()) {
+        for (const cache3 of this._cachedBitmapsMap.values()) {
+          for (const canvas of cache3.values()) {
             if (typeof HTMLCanvasElement !== "undefined" && canvas instanceof HTMLCanvasElement) {
               canvas.width = canvas.height = 0;
             }
           }
-          cache2.clear();
+          cache3.clear();
         }
         this._cachedBitmapsMap.clear();
         this.#drawFilter();
@@ -73602,12 +73602,12 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         const isPatternFill = this.current.patternFill;
         const fillColor = isPatternFill ? this.current.fillColor : ctx.fillStyle;
         const currentTransform = getCurrentTransform(ctx);
-        let cache2, cacheKey2, scaled, maskCanvas;
+        let cache3, cacheKey2, scaled, maskCanvas;
         if ((img.bitmap || img.data) && img.count > 1) {
           const mainKey = img.bitmap || img.data.buffer;
           cacheKey2 = JSON.stringify(isPatternFill ? currentTransform : [currentTransform.slice(0, 4), fillColor]);
-          cache2 = this._cachedBitmapsMap.getOrInsertComputed(mainKey, makeMap);
-          const cachedImage = cache2.get(cacheKey2);
+          cache3 = this._cachedBitmapsMap.getOrInsertComputed(mainKey, makeMap);
+          const cachedImage = cache3.get(cacheKey2);
           if (cachedImage && !isPatternFill) {
             const offsetX2 = Math.round(Math.min(currentTransform[0], currentTransform[2]) + currentTransform[4]);
             const offsetY2 = Math.round(Math.min(currentTransform[1], currentTransform[3]) + currentTransform[5]);
@@ -73646,8 +73646,8 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
             this.canvasFactory.destroy(maskCanvas);
             maskCanvas = null;
           }
-          if (cache2 && isPatternFill) {
-            cache2.set(cacheKey2, scaled);
+          if (cache3 && isPatternFill) {
+            cache3.set(cacheKey2, scaled);
             scaledEntry = null;
             maskCanvas = null;
           }
@@ -73664,13 +73664,13 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         const inverse = Util.transform(getCurrentTransformInverse(fillCtx), [1, 0, 0, 1, -offsetX, -offsetY]);
         fillCtx.fillStyle = isPatternFill ? fillColor.getPattern(ctx, this, inverse, PathType.FILL, opIdx) : fillColor;
         fillCtx.fillRect(0, 0, width, height);
-        if (cache2 && !isPatternFill) {
-          cache2.set(cacheKey2, fillCanvas.canvas);
+        if (cache3 && !isPatternFill) {
+          cache3.set(cacheKey2, fillCanvas.canvas);
         }
         this.dependencyTracker?.recordDependencies(opIdx, Dependencies.transformAndFill);
         return {
           canvas: fillCanvas.canvas,
-          canvasEntry: cache2 && !isPatternFill ? null : fillCanvas,
+          canvasEntry: cache3 && !isPatternFill ? null : fillCanvas,
           offsetX: Math.round(offsetX),
           offsetY: Math.round(offsetY)
         };
@@ -76421,12 +76421,12 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         } = stream._source;
         this._isStreamingSupported = !disableStream;
         const fs = process.getBuiltinModule("fs/promises");
-        fs.lstat(url2).then((stat2) => {
+        fs.lstat(url2).then((stat3) => {
           const readableStream = getReadableStream(url2);
           this._reader = readableStream.getReader();
           const {
             size
-          } = stat2;
+          } = stat3;
           this._contentLength = size;
           this._isRangeSupported = !disableRange && size > 2 * rangeChunkSize;
           if (!this._isStreamingSupported && this._isRangeSupported) {
@@ -81582,7 +81582,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         parent,
         rect,
         parentRect,
-        open: open4,
+        open: open5,
         commentManager = null
       }) {
         this.#container = container;
@@ -81601,7 +81601,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         if (!commentManager) {
           this.#addEventListeners();
           this.#container.hidden = true;
-          if (open4) {
+          if (open5) {
             this.#toggle();
           }
         }
@@ -88035,7 +88035,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         input.type = "file";
         input.accept = SupportedImageMimeTypes.keys().join(",");
         const signal = this._uiManager._signal;
-        this.#bitmapPromise = new Promise((resolve7) => {
+        this.#bitmapPromise = new Promise((resolve8) => {
           input.addEventListener("change", async () => {
             if (!input.files || input.files.length === 0) {
               this.remove();
@@ -88050,13 +88050,13 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
               });
               this.#getBitmapFetched(data2);
             }
-            resolve7();
+            resolve8();
           }, {
             signal
           });
           input.addEventListener("cancel", () => {
             this.remove();
-            resolve7();
+            resolve8();
           }, {
             signal
           });
@@ -91856,8 +91856,8 @@ async function JBig2(moduleArg = {}) {
     }
     var info3 = getWasmImports();
     var instantiateWasm = Module["instantiateWasm"];
-    return new Promise((resolve7) => {
-      instantiateWasm(info3, (inst) => resolve7(receiveInstance(inst)));
+    return new Promise((resolve8) => {
+      instantiateWasm(info3, (inst) => resolve8(receiveInstance(inst)));
     });
   }
   class ExitStatus {
@@ -92030,7 +92030,7 @@ async function JBig2(moduleArg = {}) {
     var setStatus = Module["setStatus"];
     if (setStatus) {
       setStatus("Running...");
-      await new Promise((resolve7) => setTimeout(resolve7, 1));
+      await new Promise((resolve8) => setTimeout(resolve8, 1));
       setTimeout(setStatus, 1, "");
     }
     if (ABORT) return;
@@ -92137,8 +92137,8 @@ async function OpenJPEG(moduleArg = {}) {
     }
     var info3 = getWasmImports();
     var instantiateWasm = Module["instantiateWasm"];
-    return new Promise((resolve7) => {
-      instantiateWasm(info3, (inst) => resolve7(receiveInstance(inst)));
+    return new Promise((resolve8) => {
+      instantiateWasm(info3, (inst) => resolve8(receiveInstance(inst)));
     });
   }
   class ExitStatus {
@@ -92554,7 +92554,7 @@ async function OpenJPEG(moduleArg = {}) {
     var setStatus = Module["setStatus"];
     if (setStatus) {
       setStatus("Running...");
-      await new Promise((resolve7) => setTimeout(resolve7, 1));
+      await new Promise((resolve8) => setTimeout(resolve8, 1));
       setTimeout(setStatus, 1, "");
     }
     if (ABORT) return;
@@ -99452,10 +99452,10 @@ var init_pdf_worker = __esm({
       var isCallable = is_callable_namespaceFn2();
       var replacement2 = /#|\.prototype\./;
       var isForced = function(feature, detection) {
-        var value = data2[normalize3(feature)];
+        var value = data2[normalize4(feature)];
         return value === POLYFILL ? true : value === NATIVE ? false : isCallable(detection) ? fails(detection) : !!detection;
       };
-      var normalize3 = isForced.normalize = function(string4) {
+      var normalize4 = isForced.normalize = function(string4) {
         return String(string4).replace(replacement2, ".").toLowerCase();
       };
       var data2 = isForced.data = {};
@@ -99797,7 +99797,7 @@ var init_pdf_worker = __esm({
       var defineProperty = Object.defineProperty;
       var stringSlice = uncurryThis("".slice);
       var replace = uncurryThis("".replace);
-      var join39 = uncurryThis([].join);
+      var join41 = uncurryThis([].join);
       var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
         return defineProperty(function() {
         }, "length", { value: 8 }).length !== 8;
@@ -99824,7 +99824,7 @@ var init_pdf_worker = __esm({
         }
         var state = enforceInternalState(value);
         if (!hasOwn(state, "source")) {
-          state.source = join39(TEMPLATE, typeof name == "string" ? name : "");
+          state.source = join41(TEMPLATE, typeof name == "string" ? name : "");
         }
         return value;
       };
@@ -99857,13 +99857,13 @@ var init_pdf_worker = __esm({
       var aCallable = a_callable_namespaceFn2();
       var $TypeError = TypeError;
       var PromiseCapability = function(C) {
-        var resolve7, reject;
+        var resolve8, reject;
         this.promise = new C(function($$resolve, $$reject) {
-          if (resolve7 !== void 0 || reject !== void 0) throw new $TypeError("Bad Promise constructor");
-          resolve7 = $$resolve;
+          if (resolve8 !== void 0 || reject !== void 0) throw new $TypeError("Bad Promise constructor");
+          resolve8 = $$resolve;
           reject = $$reject;
         });
-        this.resolve = aCallable(resolve7);
+        this.resolve = aCallable(resolve8);
         this.reject = aCallable(reject);
       };
       module.exports.f = function(C) {
@@ -100193,8 +100193,8 @@ var init_pdf_worker = __esm({
         anObject(C);
         if (isObject8(x) && x.constructor === C) return x;
         var promiseCapability = newPromiseCapability.f(C);
-        var resolve7 = promiseCapability.resolve;
-        resolve7(x);
+        var resolve8 = promiseCapability.resolve;
+        resolve8(x);
         return promiseCapability.promise;
       };
     });
@@ -101808,7 +101808,7 @@ var init_pdf_worker = __esm({
       var charAt = uncurryThis("".charAt);
       var Uint8Array2 = globalThis2.Uint8Array;
       var $Array = globalThis2.Array;
-      var join39 = uncurryThis([].join);
+      var join41 = uncurryThis([].join);
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toBase64 || !(function() {
         try {
           var target2 = new Uint8Array2();
@@ -101854,7 +101854,7 @@ var init_pdf_worker = __esm({
               result[written++] = "=";
             }
           }
-          return join39(result, "");
+          return join41(result, "");
         }
       });
     });
@@ -101865,7 +101865,7 @@ var init_pdf_worker = __esm({
       var anUint8Array = an_uint8_array_namespaceFn2();
       var notDetached = array_buffer_not_detached_namespaceFn2();
       var numberToString = uncurryThis(1.1.toString);
-      var join39 = uncurryThis([].join);
+      var join41 = uncurryThis([].join);
       var $Array = Array;
       var Uint8Array2 = globalThis2.Uint8Array;
       var INCORRECT_BEHAVIOR_OR_DOESNT_EXISTS = !Uint8Array2 || !Uint8Array2.prototype.toHex || !(function() {
@@ -101885,7 +101885,7 @@ var init_pdf_worker = __esm({
             var hex = numberToString(this[i], 16);
             result[i] = hex.length === 1 ? "0" + hex : hex;
           }
-          return join39(result, "");
+          return join41(result, "");
         }
       });
     });
@@ -109346,15 +109346,15 @@ var init_pdf_worker = __esm({
         if (!this.#modulePromise) {
           const {
             promise,
-            resolve: resolve7
+            resolve: resolve8
           } = Promise.withResolvers();
           const promises = [promise];
           if (!_WasmImage.#useWasm) {
-            this.#getJsModule(resolve7);
+            this.#getJsModule(resolve8);
           } else {
             promises.push(ImageDecoder2({
               warn: warn2,
-              instantiateWasm: this.#instantiateWasm.bind(this, resolve7)
+              instantiateWasm: this.#instantiateWasm.bind(this, resolve8)
             }));
           }
           this.#modulePromise = Promise.race(promises);
@@ -130324,7 +130324,7 @@ var init_pdf_worker = __esm({
         }
         const {
           promise,
-          resolve: resolve7
+          resolve: resolve8
         } = Promise.withResolvers();
         let preEvaluatedFont;
         try {
@@ -130381,10 +130381,10 @@ var init_pdf_worker = __esm({
               throw new Error(`Type3 font load error: ${reason}`);
             }
           }
-          resolve7(translated);
+          resolve8(translated);
         }).catch((reason) => {
           warn2(`loadFont - translateFont failed: "${reason}".`);
-          resolve7(new TranslatedFont({
+          resolve8(new TranslatedFont({
             loadedName: font.loadedName,
             font: new ErrorFont(reason?.message),
             dict: font
@@ -130619,11 +130619,11 @@ var init_pdf_worker = __esm({
             operatorList.addOp(OPS2.endMarkedContent, []);
           }
         }
-        return new Promise(function promiseBody(resolve7, reject) {
+        return new Promise(function promiseBody(resolve8, reject) {
           const next = function(promise) {
             Promise.all([promise, operatorList.ready]).then(function() {
               try {
-                promiseBody(resolve7, reject);
+                promiseBody(resolve8, reject);
               } catch (ex) {
                 reject(ex);
               }
@@ -131121,7 +131121,7 @@ var init_pdf_worker = __esm({
           }
           closePendingMarkedContentOPS();
           closePendingRestoreOPS();
-          resolve7();
+          resolve8();
         }).catch((reason) => {
           if (reason instanceof AbortException2) {
             return;
@@ -131655,12 +131655,12 @@ var init_pdf_worker = __esm({
           textContent.styles = /* @__PURE__ */ Object.create(null);
         }
         const timeSlotManager = new TimeSlotManager();
-        return new Promise(function promiseBody(resolve7, reject) {
+        return new Promise(function promiseBody(resolve8, reject) {
           const next = function(promise) {
             enqueueChunk(true);
             Promise.all([promise, sink.ready]).then(function() {
               try {
-                promiseBody(resolve7, reject);
+                promiseBody(resolve8, reject);
               } catch (ex) {
                 reject(ex);
               }
@@ -131959,7 +131959,7 @@ var init_pdf_worker = __esm({
           flushTextContentItem();
           closePendingMarkedContentItems();
           enqueueChunk();
-          resolve7();
+          resolve8();
         }).catch((reason) => {
           if (reason instanceof AbortException2) {
             return;
@@ -132888,7 +132888,7 @@ var init_pdf_worker = __esm({
         util_assert2(font.isType3Font, "Must be a Type3 font.");
         const {
           promise,
-          resolve: resolve7
+          resolve: resolve8
         } = Promise.withResolvers();
         this.#type3Loaded = promise;
         const type3Evaluator = evaluator.clone({
@@ -132938,7 +132938,7 @@ var init_pdf_worker = __esm({
           font.isCharBBox = true;
           font.bbox = this._bbox;
         }
-        resolve7();
+        resolve8();
         return this.#type3Loaded;
       }
       #removeType3ColorOperators(operatorList, fontBBoxSize = NaN) {
@@ -134743,8 +134743,8 @@ var init_pdf_worker = __esm({
         changes
       }) {
         const root = await pdfManager.ensureCatalog("cloneDict");
-        const cache2 = new RefMap();
-        cache2.put(catalogRef, root);
+        const cache3 = new RefMap();
+        cache3.put(catalogRef, root);
         const structTreeRootRef = xref.getNewTemporaryRef();
         root.set("StructTreeRoot", structTreeRootRef);
         const structTreeRoot = new Dict(xref);
@@ -134753,7 +134753,7 @@ var init_pdf_worker = __esm({
         structTreeRoot.set("ParentTree", parentTreeRef);
         const kids = [];
         structTreeRoot.set("K", kids);
-        cache2.put(structTreeRootRef, structTreeRoot);
+        cache3.put(structTreeRootRef, structTreeRoot);
         const parentTree = new Dict(xref);
         const nums = [];
         parentTree.set("Nums", nums);
@@ -134766,11 +134766,11 @@ var init_pdf_worker = __esm({
           xref,
           pdfManager,
           changes,
-          cache: cache2
+          cache: cache3
         });
         structTreeRoot.set("ParentTreeNextKey", nextKey);
-        cache2.put(parentTreeRef, parentTree);
-        for (const [ref, obj2] of cache2.items()) {
+        cache3.put(parentTreeRef, parentTree);
+        for (const [ref, obj2] of cache3.items()) {
           changes.put(ref, {
             data: obj2
           });
@@ -134854,8 +134854,8 @@ var init_pdf_worker = __esm({
           xref
         } = this;
         const structTreeRoot = this.dict.clone();
-        const cache2 = new RefMap();
-        cache2.put(structTreeRootRef, structTreeRoot);
+        const cache3 = new RefMap();
+        cache3.put(structTreeRootRef, structTreeRoot);
         let parentTreeRef = structTreeRoot.getRaw("ParentTree");
         let parentTree;
         if (parentTreeRef instanceof Ref) {
@@ -134866,7 +134866,7 @@ var init_pdf_worker = __esm({
           structTreeRoot.set("ParentTree", parentTreeRef);
         }
         parentTree = parentTree.clone();
-        cache2.put(parentTreeRef, parentTree);
+        cache3.put(parentTreeRef, parentTree);
         let nums = parentTree.getRaw("Nums");
         let numsRef = null;
         if (nums instanceof Ref) {
@@ -134886,16 +134886,16 @@ var init_pdf_worker = __esm({
           xref,
           pdfManager,
           changes,
-          cache: cache2
+          cache: cache3
         });
         if (newNextKey === -1) {
           return;
         }
         structTreeRoot.set("ParentTreeNextKey", newNextKey);
         if (numsRef) {
-          cache2.put(numsRef, nums);
+          cache3.put(numsRef, nums);
         }
-        for (const [ref, obj2] of cache2.items()) {
+        for (const [ref, obj2] of cache3.items()) {
           changes.put(ref, {
             data: obj2
           });
@@ -134910,7 +134910,7 @@ var init_pdf_worker = __esm({
         xref,
         pdfManager,
         changes,
-        cache: cache2
+        cache: cache3
       }) {
         const objr = Name.get("OBJR");
         let nextKey = -1;
@@ -134961,7 +134961,7 @@ var init_pdf_worker = __esm({
               structTreeRootRef,
               fallbackKids: kids,
               xref,
-              cache: cache2
+              cache: cache3
             });
             const objDict = new Dict(xref);
             tagDict.set("K", objDict);
@@ -134970,7 +134970,7 @@ var init_pdf_worker = __esm({
               objDict.set("Pg", pageRef);
             }
             objDict.set("Obj", ref);
-            cache2.put(tagRef, tagDict);
+            cache3.put(tagRef, tagDict);
             nums.push(parentTreeId, tagRef);
           }
         }
@@ -135075,7 +135075,7 @@ var init_pdf_worker = __esm({
         structTreeRootRef,
         fallbackKids,
         xref,
-        cache: cache2
+        cache: cache3
       }) {
         let ref = null;
         let parentRef;
@@ -135093,15 +135093,15 @@ var init_pdf_worker = __esm({
           fallbackKids.push(newTagRef);
           return;
         }
-        const cachedParentDict = cache2.getOrPutComputed(parentRef, () => parentDict.clone());
+        const cachedParentDict = cache3.getOrPutComputed(parentRef, () => parentDict.clone());
         const parentKidsRaw = cachedParentDict.getRaw("K");
-        let cachedParentKids = parentKidsRaw instanceof Ref ? cache2.get(parentKidsRaw) : null;
+        let cachedParentKids = parentKidsRaw instanceof Ref ? cache3.get(parentKidsRaw) : null;
         if (!cachedParentKids) {
           cachedParentKids = xref.fetchIfRef(parentKidsRaw);
           cachedParentKids = Array.isArray(cachedParentKids) ? cachedParentKids.slice() : [parentKidsRaw];
           const parentKidsRef = xref.getNewTemporaryRef();
           cachedParentDict.set("K", parentKidsRef);
-          cache2.put(parentKidsRef, cachedParentKids);
+          cache3.put(parentKidsRef, cachedParentKids);
         }
         const index = cachedParentKids.indexOf(ref);
         cachedParentKids.splice(index >= 0 ? index + 1 : cachedParentKids.length, 0, newTagRef);
@@ -146137,12 +146137,12 @@ var init_pdf_worker = __esm({
       }
       _createPagesHelper() {
         const iterator = this.form[$toPages]();
-        return new Promise((resolve7, reject) => {
+        return new Promise((resolve8, reject) => {
           const nextIteration = () => {
             try {
               const value = iterator.next();
               if (value.done) {
-                resolve7(value.value);
+                resolve8(value.value);
               } else {
                 setTimeout(nextIteration, 0);
               }
@@ -147798,8 +147798,8 @@ var init_pdf_worker = __esm({
             }
             const isTooBig = (fsize) => {
               let totalHeight = 0;
-              for (const cache2 of cachedLines) {
-                const chunks2 = this._splitLine(null, font, fsize, width, cache2);
+              for (const cache3 of cachedLines) {
+                const chunks2 = this._splitLine(null, font, fsize, width, cache3);
                 totalHeight += chunks2.length * fsize;
                 if (totalHeight > height) {
                   return true;
@@ -148035,13 +148035,13 @@ var init_pdf_worker = __esm({
         const renderedText = buf.join("\n");
         return `/Tx BMC q ${colors}BT ` + defaultAppearance + ` 1 0 0 1 0 ${core_utils_numberToString(height)} Tm ${renderedText} ET Q EMC`;
       }
-      _splitLine(line, font, fontSize, width, cache2 = {}) {
-        line = cache2.line || line;
-        const glyphs = cache2.glyphs || font.charsToGlyphs(line);
+      _splitLine(line, font, fontSize, width, cache3 = {}) {
+        line = cache3.line || line;
+        const glyphs = cache3.glyphs || font.charsToGlyphs(line);
         if (glyphs.length <= 1) {
           return [line];
         }
-        const positions = cache2.positions || font.getCharPositions(line);
+        const positions = cache3.positions || font.getCharPositions(line);
         const scale = fontSize / 1e3;
         const chunks2 = [];
         let lastSpacePosInStringStart = -1, lastSpacePosInStringEnd = -1, lastSpacePos = -1, startChunk = 0, currentWidth = 0;
@@ -156639,7 +156639,7 @@ var init_pdf_worker = __esm({
           }), fullReader = pdfStream.getFullReader();
           const {
             promise,
-            resolve: resolve7,
+            resolve: resolve8,
             reject
           } = Promise.withResolvers();
           let newPdfManager, cachedChunks = [];
@@ -156656,7 +156656,7 @@ var init_pdf_worker = __esm({
               newPdfManager.sendProgressiveData(chunk3);
             }
             cachedChunks = null;
-            resolve7(newPdfManager);
+            resolve8(newPdfManager);
             cancelXHRs = null;
           }).catch((reason) => {
             reject(reason);
@@ -156690,7 +156690,7 @@ var init_pdf_worker = __esm({
               pdfManagerArgs.source = arrayBuffersToBytes(cachedChunks);
               cachedChunks = null;
               newPdfManager = new LocalPdfManager(pdfManagerArgs);
-              resolve7(newPdfManager);
+              resolve8(newPdfManager);
             }
             cancelXHRs = null;
           }
@@ -191298,7 +191298,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve7) => setTimeout(resolve7, pollInterval));
+        await new Promise((resolve8) => setTimeout(resolve8, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error2) {
@@ -191315,7 +191315,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve7, reject) => {
+    return new Promise((resolve8, reject) => {
       const earlyReject = (error2) => {
         reject(error2);
       };
@@ -191393,7 +191393,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve7(parseResult.data);
+            resolve8(parseResult.data);
           }
         } catch (error2) {
           reject(error2);
@@ -191655,12 +191655,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve7, reject) => {
+    return new Promise((resolve8, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve7, interval);
+      const timeoutId = setTimeout(resolve8, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -192791,7 +192791,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve7) => setTimeout(resolve7, pollInterval));
+      await new Promise((resolve8) => setTimeout(resolve8, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -193429,11 +193429,11 @@ var Semaphore = class {
     this.available = max;
   }
   acquire() {
-    return new Promise((resolve7) => {
+    return new Promise((resolve8) => {
       const grant = () => {
         this.available--;
         let released = false;
-        resolve7(() => {
+        resolve8(() => {
           if (released) return;
           released = true;
           this.available++;
@@ -194317,9 +194317,232 @@ var LocalApiClient = class {
   }
 };
 
+// src/api/local-write-key.ts
+import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { homedir as homedir3 } from "node:os";
+import { dirname as dirname3, join as join3 } from "node:path";
+
+// src/lib/env-files.ts
+import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { dirname as dirname2, join as join2, posix as posix2, win32 as win322 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// src/lib/find-up.ts
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+function findUp(startDir, marker, maxLevels = 8) {
+  let dir = startDir;
+  for (let level = 0; level <= maxLevels; level += 1) {
+    if (existsSync(join(dir, marker))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return void 0;
+    dir = parent;
+  }
+  return void 0;
+}
+
+// src/lib/env-files.ts
+var ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+function packageRoot(startDir = dirname2(fileURLToPath(import.meta.url))) {
+  return findUp(startDir, "package.json", 2) ?? join2(startDir, "..", "..");
+}
+function defaultPrivateEnvFile(env = process.env, platform = process.platform, home = homedir2()) {
+  const platformPath = platform === "win32" ? win322 : posix2;
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
+    return platformPath.join(localAppData, "ai4s-literature-workbench", "zotero.env");
+  }
+  if (platform === "darwin") {
+    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "zotero.env");
+  }
+  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
+  return platformPath.join(configHome, "ai4s-literature-workbench", "zotero.env");
+}
+function legacyPrivateEnvFile(home = homedir2()) {
+  const platformPath = /^[A-Za-z]:[\\/]/.test(home) || home.startsWith("\\\\") ? win322 : posix2;
+  return platformPath.join(home, ".config", "ai4s-literature-workbench", "zotero.env");
+}
+function defaultAcademicResearchConfigFile(env = process.env, platform = process.platform, home = homedir2()) {
+  const platformPath = platform === "win32" ? win322 : posix2;
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
+    return platformPath.join(localAppData, "ai4s-literature-workbench", "academic-research.json");
+  }
+  if (platform === "darwin") {
+    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "academic-research.json");
+  }
+  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
+  return platformPath.join(configHome, "ai4s-literature-workbench", "academic-research.json");
+}
+function legacyAcademicResearchConfigFiles(env = process.env, platform = process.platform, home = homedir2()) {
+  const platformPath = platform === "win32" ? win322 : posix2;
+  const paths = [platformPath.join(home, ".config", "frank-ai4s", "academic-research.json")];
+  if (platform === "win32") {
+    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
+    paths.push(platformPath.join(localAppData, "frank-ai4s", "academic-research.json"));
+  }
+  const xdg = env.XDG_CONFIG_HOME?.trim();
+  if (xdg && platform !== "win32") paths.push(platformPath.join(xdg, "frank-ai4s", "academic-research.json"));
+  return [...new Set(paths)];
+}
+function startupEnvFiles(env = process.env) {
+  const native = defaultPrivateEnvFile(env);
+  const legacy = legacyPrivateEnvFile();
+  const files = [join2(packageRoot(), ".env"), ...legacy === native ? [] : [legacy], native];
+  const explicit = env.LITERATURE_ZOTERO_MCP_ENV_FILE?.trim();
+  if (explicit) files.push(explicit);
+  return files;
+}
+function parseEnvFile(text2, filePath) {
+  const entries = [];
+  const lines = text2.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i] ?? "";
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const assignment = line.startsWith("export ") ? line.slice(7).trimStart() : line;
+    const eq = assignment.indexOf("=");
+    if (eq <= 0) {
+      throw new Error(`Invalid env assignment in ${filePath}:${i + 1}`);
+    }
+    const key = assignment.slice(0, eq).trim();
+    if (!ENV_KEY_RE.test(key)) {
+      throw new Error(`Invalid env key in ${filePath}:${i + 1}: ${key}`);
+    }
+    let value = assignment.slice(eq + 1).trim();
+    if (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'")) {
+      value = value.slice(1, -1);
+    } else {
+      const commentIndex = value.search(/\s+#/);
+      if (commentIndex !== -1) value = value.slice(0, commentIndex).trimEnd();
+    }
+    entries.push([key, value]);
+  }
+  return entries;
+}
+var UNRESOLVED_TEMPLATE_RE = /^\$\{(?:user_config\.)?[A-Za-z_][A-Za-z0-9_.]*\}$/;
+function dropUnresolvedTemplates(env = process.env) {
+  const dropped = [];
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== void 0 && UNRESOLVED_TEMPLATE_RE.test(value.trim())) {
+      delete env[key];
+      dropped.push(key);
+    }
+  }
+  return dropped;
+}
+function loadStartupEnvFiles(env = process.env, files = startupEnvFiles(env)) {
+  dropUnresolvedTemplates(env);
+  const originalKeys = new Set(Object.keys(env));
+  const loaded = [];
+  for (const filePath of files) {
+    if (!filePath || !existsSync2(filePath)) continue;
+    const assignments = parseEnvFile(readFileSync2(filePath, "utf8"), filePath);
+    for (const [key, value] of assignments) {
+      if (originalKeys.has(key)) continue;
+      env[key] = value;
+    }
+    loaded.push(filePath);
+  }
+  return loaded;
+}
+
+// src/api/local-write-key.ts
+var FILE_MODE = 384;
+var DEFAULT_AUTHORIZE_TIMEOUT_MS = 3e5;
+function defaultAuthorizeTimeoutMs(env = process.env) {
+  const raw = env.ZOTEUS_LOCAL_AUTHORIZE_TIMEOUT_MS?.trim();
+  if (!raw) return DEFAULT_AUTHORIZE_TIMEOUT_MS;
+  if (!/^\d+$/.test(raw)) return DEFAULT_AUTHORIZE_TIMEOUT_MS;
+  const value = Number(raw);
+  if (value < 5e3 || value > 18e5) return DEFAULT_AUTHORIZE_TIMEOUT_MS;
+  return value;
+}
+function defaultLocalWriteKeyFile(env = process.env, platform = process.platform, home = homedir3()) {
+  return join3(dirname3(defaultPrivateEnvFile(env, platform, home)), "zotero-local-write.json");
+}
+async function readStoredLocalWriteKey(path) {
+  try {
+    const raw = JSON.parse(await readFile(path, "utf8"));
+    if (typeof raw.serverId === "string" && raw.serverId && typeof raw.key === "string" && raw.key.length > 0 && typeof raw.appName === "string") {
+      return { serverId: raw.serverId, key: raw.key, appName: raw.appName };
+    }
+  } catch {
+  }
+  return void 0;
+}
+async function writeStoredLocalWriteKey(path, value) {
+  await mkdir(dirname3(path), { recursive: true, mode: 448 });
+  const temporary = `${path}.tmp-${process.pid}`;
+  await writeFile(temporary, `${JSON.stringify({ serverId: value.serverId, appName: value.appName, key: value.key })}
+`, { mode: FILE_MODE });
+  if (process.platform !== "win32") await chmod(temporary, FILE_MODE);
+  await rename(temporary, path);
+  if (process.platform !== "win32") await chmod(path, FILE_MODE);
+}
+async function clearStoredLocalWriteKey(path) {
+  await rm(path, { force: true });
+}
+function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error2) {
+    return error2.code === "EPERM";
+  }
+}
+async function lockIsStale(lockPath, timeoutMs) {
+  try {
+    const info3 = await stat(lockPath);
+    const age = Date.now() - info3.mtimeMs;
+    const raw = JSON.parse(await readFile(lockPath, "utf8"));
+    const pid = typeof raw.pid === "number" ? raw.pid : 0;
+    if (!pidAlive(pid)) return true;
+    return age > timeoutMs + 15e3;
+  } catch {
+    return true;
+  }
+}
+async function withAuthorizeLock(lockPath, timeoutMs, run, ready) {
+  await mkdir(dirname3(lockPath), { recursive: true, mode: 448 });
+  const started = Date.now();
+  while (true) {
+    if (await ready()) return;
+    let handle;
+    try {
+      handle = await open(lockPath, "wx", FILE_MODE);
+    } catch (error2) {
+      if (error2.code !== "EEXIST") throw error2;
+      if (await lockIsStale(lockPath, timeoutMs)) {
+        await rm(lockPath, { force: true }).catch(() => void 0);
+        continue;
+      }
+      if (Date.now() - started > timeoutMs) {
+        throw new Error("authorize-lock-timeout");
+      }
+      await new Promise((resolve8) => setTimeout(resolve8, 200));
+      continue;
+    }
+    try {
+      await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: (/* @__PURE__ */ new Date()).toISOString() }));
+      await handle.close();
+      handle = void 0;
+      if (await ready()) return;
+      await run();
+      return;
+    } finally {
+      await handle?.close().catch(() => void 0);
+      await rm(lockPath, { force: true }).catch(() => void 0);
+    }
+  }
+}
+
 // src/api/local-writer.ts
 var LOCAL_WRITE_UNSUPPORTED = "This version of Zotero cannot save through the desktop connection (that needs Zotero 10 or later). Add a Zotero key (call setup_status), or update Zotero.";
-var LOCAL_WRITE_DENIED = 'You declined the request in Zotero, so nothing was saved. Ask again and choose "Allow" or "Always Allow" in the Zotero window.';
+var LOCAL_WRITE_DENIED = 'You declined the request in Zotero, so nothing was saved. Ask again and choose "Allow" or "Always Allow" in the Zotero window. Always Allow is saved on this computer, so later sessions do not ask.';
+var LOCAL_WRITE_TIMEOUT = 'Nobody answered the permission question in the Zotero window, so nothing was saved. Open Zotero and choose "Always Allow". That choice is saved on this computer (mode 600, next to the private Zotero settings) and later sessions will not ask. If a permission dialog is already open, answer that one instead of starting another save. To wait longer than 5 minutes, set ZOTEUS_LOCAL_AUTHORIZE_TIMEOUT_MS (milliseconds, from 5000 to 1800000).';
 var ZOTERO_CLOSED = 'Zotero is not open. Open Zotero on this computer (and tick "Allow other applications on this computer to communicate with Zotero" in Settings > Advanced), then try again.';
 var isRead = (method) => !method || method === "GET" || method === "HEAD";
 function createLocalWriteFetch(opts = {}) {
@@ -194327,11 +194550,18 @@ function createLocalWriteFetch(opts = {}) {
   const base = `${root}/api`;
   const raw = opts.fetchImpl ?? globalThis.fetch;
   const appName = opts.appName ?? "AI4S Literature Workbench";
-  const authorizeTimeoutMs = opts.authorizeTimeoutMs ?? 12e4;
+  const authorizeTimeoutMs = opts.authorizeTimeoutMs ?? defaultAuthorizeTimeoutMs(opts.env);
   const requestTimeoutMs = opts.requestTimeoutMs ?? 25e3;
+  const keyFile = opts.keyFile === false ? void 0 : opts.keyFile ?? (opts.fetchImpl ? void 0 : defaultLocalWriteKeyFile(opts.env));
+  const lockFile = keyFile ? `${keyFile}.lock` : void 0;
   let serverId;
   let key;
   let authorizing;
+  const rememberKey = async (server) => {
+    if (!keyFile) return;
+    const stored = await readStoredLocalWriteKey(keyFile);
+    if (stored && stored.serverId === server) key = { value: stored.key, remember: true };
+  };
   const reach = async (url2, init, slowMessage = "Zotero did not answer in time.") => {
     try {
       return await raw(url2, init);
@@ -194362,7 +194592,7 @@ function createLocalWriteFetch(opts = {}) {
       body: JSON.stringify({ appName }),
       // The user has to find the dialog and answer it, so this waits much longer than a request.
       signal: AbortSignal.timeout(authorizeTimeoutMs)
-    }, 'Nobody answered the question in the Zotero window, so nothing was saved. Try again and choose "Allow" or "Always Allow".');
+    }, LOCAL_WRITE_TIMEOUT);
     if (res.status === 403) throw new ZoteroApiError({ status: 403, message: LOCAL_WRITE_DENIED });
     if (res.status === 429) {
       const wait2 = res.headers.get("retry-after");
@@ -194382,10 +194612,36 @@ function createLocalWriteFetch(opts = {}) {
       throw new ZoteroApiError({ status: 502, message: "Zotero answered the permission request without a key." });
     }
     key = { value: body.key, remember: body.remember === true };
+    if (key.remember && keyFile) {
+      await writeStoredLocalWriteKey(keyFile, { serverId: id, key: key.value, appName });
+    }
   };
   const ensureKey = async () => {
     if (key) return;
-    authorizing ??= authorize().finally(() => {
+    authorizing ??= (async () => {
+      const id = serverId ?? await learnServerId();
+      await rememberKey(id);
+      if (key) return;
+      const openDialog = async () => {
+        await rememberKey(id);
+        if (!key) await authorize();
+      };
+      if (!lockFile) {
+        await openDialog();
+        return;
+      }
+      try {
+        await withAuthorizeLock(lockFile, authorizeTimeoutMs, openDialog, async () => {
+          await rememberKey(id);
+          return Boolean(key);
+        });
+      } catch (error2) {
+        if (error2 instanceof Error && error2.message === "authorize-lock-timeout") {
+          throw new ZoteroApiError({ status: 408, message: LOCAL_WRITE_TIMEOUT });
+        }
+        throw error2;
+      }
+    })().finally(() => {
       authorizing = void 0;
     });
     await authorizing;
@@ -194399,7 +194655,10 @@ function createLocalWriteFetch(opts = {}) {
       const sentKey = key;
       const res = await reach(url2, { ...init, headers, signal: AbortSignal.timeout(requestTimeoutMs) });
       if (res.status === 401 && attempt === 0) {
-        if (key === sentKey) key = void 0;
+        if (key === sentKey) {
+          key = void 0;
+          if (keyFile) await clearStoredLocalWriteKey(keyFile);
+        }
         continue;
       }
       if ((res.status === 412 || res.status === 428) && attempt === 0 && res.headers.get("zotero-server-id") !== id) {
@@ -194668,12 +194927,12 @@ var SchemaService = class {
 };
 
 // src/server.ts
-import { join as join36 } from "node:path";
+import { join as join38 } from "node:path";
 
 // src/features/citation/styles.ts
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir as mkdir2, readFile as readFile2, rename as rename2, rm as rm2, writeFile as writeFile2 } from "node:fs/promises";
+import { join as join4 } from "node:path";
 
 // src/features/citation/embedded-csl.json
 var embedded_csl_default = {
@@ -196022,8 +196281,8 @@ var StyleResolver = class {
     if (cached2 !== void 0) return cached2;
     if (visited.has(id)) throw new Error(`Circular CSL parent reference at style "${id}".`);
     visited.add(id);
-    const path = this.cacheDir ? join(this.cacheDir, `${id}.csl`) : void 0;
-    let xml = path ? await readFile(path, "utf8").catch((error2) => {
+    const path = this.cacheDir ? join4(this.cacheDir, `${id}.csl`) : void 0;
+    let xml = path ? await readFile2(path, "utf8").catch((error2) => {
       if (error2.code !== "ENOENT") throw error2;
     }) : void 0;
     if (xml === void 0) {
@@ -196031,13 +196290,13 @@ var StyleResolver = class {
       const parent = this.parentId(xml);
       if (parent) xml = await this.resolveStyle(parent, visited);
       if (this.cacheDir && path) {
-        await mkdir(this.cacheDir, { recursive: true, mode: 448 });
+        await mkdir2(this.cacheDir, { recursive: true, mode: 448 });
         const temporary = `${path}.${randomUUID()}.tmp`;
         try {
-          await writeFile(temporary, xml, { flag: "wx", mode: 384 });
-          await rename(temporary, path);
+          await writeFile2(temporary, xml, { flag: "wx", mode: 384 });
+          await rename2(temporary, path);
         } finally {
-          await rm(temporary, { force: true });
+          await rm2(temporary, { force: true });
         }
       }
     }
@@ -196550,15 +196809,15 @@ function createEmbeddingProvider(config2, logger) {
 }
 
 // src/features/search/persistence.ts
-import { readFile as readFile2, writeFile as writeFile2, mkdir as mkdir2 } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile as readFile3, writeFile as writeFile3, mkdir as mkdir3 } from "node:fs/promises";
+import { dirname as dirname4 } from "node:path";
 async function saveIndex(index, path) {
-  await mkdir2(dirname(path), { recursive: true });
-  await writeFile2(path, JSON.stringify(index.toJSON()));
+  await mkdir3(dirname4(path), { recursive: true });
+  await writeFile3(path, JSON.stringify(index.toJSON()));
 }
 async function loadIndex(index, path) {
   try {
-    const raw = await readFile2(path, "utf8");
+    const raw = await readFile3(path, "utf8");
     index.loadFromJSON(JSON.parse(raw));
     return true;
   } catch {
@@ -196568,137 +196827,9 @@ async function loadIndex(index, path) {
 
 // src/features/scholar/openalex.ts
 import { existsSync as existsSync3, readFileSync as readFileSync3 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
-
-// src/lib/env-files.ts
-import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { dirname as dirname3, join as join3, posix as posix2, win32 as win322 } from "node:path";
-import { fileURLToPath } from "node:url";
-
-// src/lib/find-up.ts
-import { existsSync } from "node:fs";
-import { dirname as dirname2, join as join2 } from "node:path";
-function findUp(startDir, marker, maxLevels = 8) {
-  let dir = startDir;
-  for (let level = 0; level <= maxLevels; level += 1) {
-    if (existsSync(join2(dir, marker))) return dir;
-    const parent = dirname2(dir);
-    if (parent === dir) return void 0;
-    dir = parent;
-  }
-  return void 0;
-}
-
-// src/lib/env-files.ts
-var ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-function packageRoot(startDir = dirname3(fileURLToPath(import.meta.url))) {
-  return findUp(startDir, "package.json", 2) ?? join3(startDir, "..", "..");
-}
-function defaultPrivateEnvFile(env = process.env, platform = process.platform, home = homedir2()) {
-  const platformPath = platform === "win32" ? win322 : posix2;
-  if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
-    return platformPath.join(localAppData, "ai4s-literature-workbench", "zotero.env");
-  }
-  if (platform === "darwin") {
-    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "zotero.env");
-  }
-  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
-  return platformPath.join(configHome, "ai4s-literature-workbench", "zotero.env");
-}
-function legacyPrivateEnvFile(home = homedir2()) {
-  const platformPath = /^[A-Za-z]:[\\/]/.test(home) || home.startsWith("\\\\") ? win322 : posix2;
-  return platformPath.join(home, ".config", "ai4s-literature-workbench", "zotero.env");
-}
-function defaultAcademicResearchConfigFile(env = process.env, platform = process.platform, home = homedir2()) {
-  const platformPath = platform === "win32" ? win322 : posix2;
-  if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
-    return platformPath.join(localAppData, "ai4s-literature-workbench", "academic-research.json");
-  }
-  if (platform === "darwin") {
-    return platformPath.join(home, "Library", "Application Support", "ai4s-literature-workbench", "academic-research.json");
-  }
-  const configHome = env.XDG_CONFIG_HOME?.trim() || platformPath.join(home, ".config");
-  return platformPath.join(configHome, "ai4s-literature-workbench", "academic-research.json");
-}
-function legacyAcademicResearchConfigFiles(env = process.env, platform = process.platform, home = homedir2()) {
-  const platformPath = platform === "win32" ? win322 : posix2;
-  const paths = [platformPath.join(home, ".config", "frank-ai4s", "academic-research.json")];
-  if (platform === "win32") {
-    const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
-    paths.push(platformPath.join(localAppData, "frank-ai4s", "academic-research.json"));
-  }
-  const xdg = env.XDG_CONFIG_HOME?.trim();
-  if (xdg && platform !== "win32") paths.push(platformPath.join(xdg, "frank-ai4s", "academic-research.json"));
-  return [...new Set(paths)];
-}
-function startupEnvFiles(env = process.env) {
-  const native = defaultPrivateEnvFile(env);
-  const legacy = legacyPrivateEnvFile();
-  const files = [join3(packageRoot(), ".env"), ...legacy === native ? [] : [legacy], native];
-  const explicit = env.LITERATURE_ZOTERO_MCP_ENV_FILE?.trim();
-  if (explicit) files.push(explicit);
-  return files;
-}
-function parseEnvFile(text2, filePath) {
-  const entries = [];
-  const lines = text2.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i += 1) {
-    const raw = lines[i] ?? "";
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const assignment = line.startsWith("export ") ? line.slice(7).trimStart() : line;
-    const eq = assignment.indexOf("=");
-    if (eq <= 0) {
-      throw new Error(`Invalid env assignment in ${filePath}:${i + 1}`);
-    }
-    const key = assignment.slice(0, eq).trim();
-    if (!ENV_KEY_RE.test(key)) {
-      throw new Error(`Invalid env key in ${filePath}:${i + 1}: ${key}`);
-    }
-    let value = assignment.slice(eq + 1).trim();
-    if (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'")) {
-      value = value.slice(1, -1);
-    } else {
-      const commentIndex = value.search(/\s+#/);
-      if (commentIndex !== -1) value = value.slice(0, commentIndex).trimEnd();
-    }
-    entries.push([key, value]);
-  }
-  return entries;
-}
-var UNRESOLVED_TEMPLATE_RE = /^\$\{(?:user_config\.)?[A-Za-z_][A-Za-z0-9_.]*\}$/;
-function dropUnresolvedTemplates(env = process.env) {
-  const dropped = [];
-  for (const [key, value] of Object.entries(env)) {
-    if (value !== void 0 && UNRESOLVED_TEMPLATE_RE.test(value.trim())) {
-      delete env[key];
-      dropped.push(key);
-    }
-  }
-  return dropped;
-}
-function loadStartupEnvFiles(env = process.env, files = startupEnvFiles(env)) {
-  dropUnresolvedTemplates(env);
-  const originalKeys = new Set(Object.keys(env));
-  const loaded = [];
-  for (const filePath of files) {
-    if (!filePath || !existsSync2(filePath)) continue;
-    const assignments = parseEnvFile(readFileSync2(filePath, "utf8"), filePath);
-    for (const [key, value] of assignments) {
-      if (originalKeys.has(key)) continue;
-      env[key] = value;
-    }
-    loaded.push(filePath);
-  }
-  return loaded;
-}
-
-// src/features/scholar/openalex.ts
+import { homedir as homedir4 } from "node:os";
 var BASE = "https://api.openalex.org";
-function resolveOpenAlexApiKey(env = process.env, platform = process.platform, home = homedir3()) {
+function resolveOpenAlexApiKey(env = process.env, platform = process.platform, home = homedir4()) {
   const envValue = env.OPENALEX_API_KEY?.trim();
   if (envValue) return envValue;
   const candidates = [
@@ -197868,13 +197999,13 @@ var import_express2 = __toESM(require_express2(), 1);
 var import_express = __toESM(require_express2(), 1);
 import { createHash, randomBytes as nodeRandomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync as existsSync7 } from "node:fs";
-import { dirname as dirname7, join as join7 } from "node:path";
+import { dirname as dirname8, join as join8 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // src/lib/onboarding-core.mjs
 import { existsSync as existsSync6, readFileSync as readFileSync6 } from "node:fs";
-import { homedir as homedir5 } from "node:os";
-import { dirname as dirname6, join as join6, posix as posix3, resolve as resolve2, win32 as win323 } from "node:path";
+import { homedir as homedir6 } from "node:os";
+import { dirname as dirname7, join as join7, posix as posix3, resolve as resolve2, win32 as win323 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/lib/credential-utils.mjs
@@ -197887,13 +198018,13 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname as dirname4, join as join4 } from "node:path";
+import { dirname as dirname5, join as join5 } from "node:path";
 function setPrivatePermissions(path) {
   if (process.platform !== "win32") chmodSync(path, 384);
 }
 function writePrivateFile(path, content) {
-  mkdirSync(dirname4(path), { recursive: true, mode: 448 });
-  const temp = join4(dirname4(path), `.${process.pid}.${path.split(/[\\/]/).at(-1)}.tmp`);
+  mkdirSync(dirname5(path), { recursive: true, mode: 448 });
+  const temp = join5(dirname5(path), `.${process.pid}.${path.split(/[\\/]/).at(-1)}.tmp`);
   try {
     writeFileSync(temp, content, { encoding: "utf8", mode: 384 });
     setPrivatePermissions(temp);
@@ -197935,20 +198066,20 @@ function envKeyExists(path, name) {
 
 // src/lib/zotero-addon-status.mjs
 import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:fs";
-import { homedir as homedir4 } from "node:os";
-import { dirname as dirname5, isAbsolute, join as join5, resolve } from "node:path";
+import { homedir as homedir5 } from "node:os";
+import { dirname as dirname6, isAbsolute, join as join6, resolve } from "node:path";
 var ADDON_ID = "literature-metrics@frank-ai4s.local";
 var RELEASE_SOURCE_MARKER = "ai4s-literature-workbench";
-function zoteroRoots(env = process.env, platform = process.platform, home = homedir4()) {
-  if (platform === "darwin") return [join5(home, "Library", "Application Support", "Zotero")];
+function zoteroRoots(env = process.env, platform = process.platform, home = homedir5()) {
+  if (platform === "darwin") return [join6(home, "Library", "Application Support", "Zotero")];
   if (platform === "win32") {
-    const appData = env.APPDATA || join5(home, "AppData", "Roaming");
-    return [join5(appData, "Zotero", "Zotero")];
+    const appData = env.APPDATA || join6(home, "AppData", "Roaming");
+    return [join6(appData, "Zotero", "Zotero")];
   }
-  return [join5(env.XDG_DATA_HOME || join5(home, ".zotero"), "zotero"), join5(home, ".zotero", "zotero")];
+  return [join6(env.XDG_DATA_HOME || join6(home, ".zotero"), "zotero"), join6(home, ".zotero", "zotero")];
 }
 function listProfiles(root) {
-  const ini = join5(root, "profiles.ini");
+  const ini = join6(root, "profiles.ini");
   if (!existsSync5(ini)) return [];
   const profiles = [];
   let current = null;
@@ -197976,7 +198107,7 @@ function sourceLooksReleased(addon) {
   );
 }
 function inspectProfile(profile) {
-  const file = join5(profile.dir, "extensions.json");
+  const file = join6(profile.dir, "extensions.json");
   if (!existsSync5(file)) {
     return { profile: profile.name, state: "unknown", evidence: "No extensions.json in this profile." };
   }
@@ -198008,7 +198139,7 @@ function scanZoteroAddon({ roots = zoteroRoots() } = {}) {
 }
 
 // src/lib/onboarding-core.mjs
-var REPOSITORY_ROOT = resolve2(dirname6(fileURLToPath2(import.meta.url)), "..");
+var REPOSITORY_ROOT = resolve2(dirname7(fileURLToPath2(import.meta.url)), "..");
 var LEVELS = /* @__PURE__ */ new Set(["unknown", "pending_manual", "verified"]);
 var ZOTERO_XPI_ONBOARDING = {
   status: "manual_install_required",
@@ -198075,7 +198206,7 @@ var PROVIDERS = {
     purpose: "multi-database literature search beyond PubMed (free authenticated pool)"
   }
 };
-function onboardingPaths(env = process.env, platform = process.platform, home = homedir5()) {
+function onboardingPaths(env = process.env, platform = process.platform, home = homedir6()) {
   const platformPath = platform === "win32" ? win323 : posix3;
   let workbenchDir;
   const extraLegacyAcademicConfigs = [];
@@ -198167,7 +198298,7 @@ function academicKeyConfigured(path, legacyPath, configName, envName, env = proc
 function artifactStatus(repositoryRoot2, candidates) {
   const paths = Array.isArray(candidates) ? candidates : [candidates];
   const found = paths.find(
-    (candidate) => existsSync6(join6(repositoryRoot2, candidate))
+    (candidate) => existsSync6(join7(repositoryRoot2, candidate))
   );
   const present = found !== void 0;
   return {
@@ -198188,7 +198319,7 @@ function hostEvidence(id, name, cluePath, repositoryRoot2, observations) {
       level: "verified"
     };
   }
-  if (existsSync6(join6(repositoryRoot2, cluePath))) {
+  if (existsSync6(join7(repositoryRoot2, cluePath))) {
     return {
       id,
       name,
@@ -198534,13 +198665,13 @@ function publicDirectory(explicit) {
   return explicit || resolvePublicDirectory();
 }
 function resolveRepositoryRoot(moduleUrl = import.meta.url) {
-  return findUp(dirname7(fileURLToPath3(moduleUrl)), "bundle-manifest.json") ?? fileURLToPath3(new URL("../../../", moduleUrl));
+  return findUp(dirname8(fileURLToPath3(moduleUrl)), "bundle-manifest.json") ?? fileURLToPath3(new URL("../../../", moduleUrl));
 }
 function repositoryRoot() {
   return resolveRepositoryRoot();
 }
 function probeBuildArtifact(root, candidates) {
-  const found = candidates.find((candidate) => existsSync7(join7(root, candidate)));
+  const found = candidates.find((candidate) => existsSync7(join8(root, candidate)));
   return {
     path: found ?? candidates[0],
     exists: found !== void 0,
@@ -198597,12 +198728,12 @@ AI4S local onboarding pairing code: ${pairingCode}
     }
     const pairCsrf = token(24, random);
     setCookie(res, PAIR_CSRF_COOKIE, pairCsrf, prefix, false, pairingTtlMs);
-    res.sendFile(join7(staticDir, "index.html"), STATIC_FILE_OPTIONS);
+    res.sendFile(join8(staticDir, "index.html"), STATIC_FILE_OPTIONS);
   };
   router.get("/", sendIndex);
   router.get("/index.html", sendIndex);
-  router.get("/app.js", (_req, res) => res.sendFile(join7(staticDir, "app.js"), STATIC_FILE_OPTIONS));
-  router.get("/styles.css", (_req, res) => res.sendFile(join7(staticDir, "styles.css"), STATIC_FILE_OPTIONS));
+  router.get("/app.js", (_req, res) => res.sendFile(join8(staticDir, "app.js"), STATIC_FILE_OPTIONS));
+  router.get("/styles.css", (_req, res) => res.sendFile(join8(staticDir, "styles.css"), STATIC_FILE_OPTIONS));
   router.use(import_express.default.json({ limit: "8mb" }));
   router.post("/api/pair", (req, res) => {
     if (!csrfMatches(req, PAIR_CSRF_COOKIE)) {
@@ -198776,8 +198907,8 @@ async function startPairingServer(ttlMs = PAIRING_TTL_MS) {
     // Close the page as soon as the code is used, not when the timer expires.
     onPaired: () => closeActive()
   });
-  const server = await new Promise((resolve7, reject) => {
-    const s = app.listen(0, HOST, () => resolve7(s));
+  const server = await new Promise((resolve8, reject) => {
+    const s = app.listen(0, HOST, () => resolve8(s));
     s.on("error", reject);
   });
   const address = server.address();
@@ -198819,8 +198950,8 @@ var onboarding_pairing_default = onboardingPairingTool;
 
 // src/features/plugin-channel/index.ts
 import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
-import { lstat, readFile as readFile3, readdir, rename as rename2, writeFile as writeFile3 } from "node:fs/promises";
-import { basename, dirname as dirname8, isAbsolute as isAbsolute2, join as join8, resolve as resolve3 } from "node:path";
+import { lstat, readFile as readFile4, readdir, rename as rename3, writeFile as writeFile4 } from "node:fs/promises";
+import { basename, dirname as dirname9, isAbsolute as isAbsolute2, join as join9, resolve as resolve3 } from "node:path";
 var ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 var HASH = /^[a-f0-9]{64}$/;
 var ZOTERO_KEY = /^[A-Z0-9]{8}$/;
@@ -198887,8 +199018,8 @@ function validateJob(job) {
 function validateNativeMergePayload(dataDir, payload) {
   if (!payload || Object.keys(payload).sort().join(",") !== "collection_key,plan_hash,plan_path" || typeof payload.plan_path !== "string" || !isAbsolute2(payload.plan_path) || payload.plan_path.length > 512 || !PLAN_HASH.test(payload.plan_hash) || !ZOTERO_KEY.test(payload.collection_key))
     throw new Error("Invalid native-merge job payload.");
-  const plansRoot = join8(resolve3(dataDir), "dedupe-plans");
-  if (dirname8(resolve3(payload.plan_path)) !== plansRoot || !/^[A-Za-z0-9._-]+\.json$/.test(basename(resolve3(payload.plan_path))))
+  const plansRoot = join9(resolve3(dataDir), "dedupe-plans");
+  if (dirname9(resolve3(payload.plan_path)) !== plansRoot || !/^[A-Za-z0-9._-]+\.json$/.test(basename(resolve3(payload.plan_path))))
     throw new Error(`Unsafe dedupe plan path: the plan file must live directly in ${plansRoot}.`);
   return plansRoot;
 }
@@ -198903,17 +199034,17 @@ function parsePresence(presence) {
   };
 }
 async function readAddonPresence(dataDir = defaultDataDir()) {
-  const path = join8(resolve3(dataDir), "plugin-jobs", "presence.json");
+  const path = join9(resolve3(dataDir), "plugin-jobs", "presence.json");
   try {
     const info3 = await lstat(path);
     if (!info3.isFile() || info3.size > MAX_CHANNEL_FILE_BYTES) return { active: false, addonVersion: null };
-    return parsePresence(JSON.parse(await readFile3(path, "utf8")));
+    return parsePresence(JSON.parse(await readFile4(path, "utf8")));
   } catch {
     return { active: false, addonVersion: null };
   }
 }
 function createPluginChannel(dataDir = defaultDataDir()) {
-  const root = join8(resolve3(dataDir), "plugin-jobs");
+  const root = join9(resolve3(dataDir), "plugin-jobs");
   async function directory() {
     try {
       if (!(await lstat(root)).isDirectory()) throw new Error();
@@ -198923,11 +199054,11 @@ function createPluginChannel(dataDir = defaultDataDir()) {
   }
   async function read(name) {
     await directory();
-    const path = join8(root, name);
+    const path = join9(root, name);
     try {
       const info3 = await lstat(path);
       if (!info3.isFile() || info3.size > MAX_CHANNEL_FILE_BYTES) throw new Error("Unsafe plugin channel file.");
-      return JSON.parse(await readFile3(path, "utf8"));
+      return JSON.parse(await readFile4(path, "utf8"));
     } catch (error2) {
       if (error2.code === "ENOENT") return null;
       throw error2;
@@ -198944,10 +199075,10 @@ function createPluginChannel(dataDir = defaultDataDir()) {
     return claim !== null && claim.schema_version === 1 && claim.job_id === job.job_id && claim.plan_hash === job.plan_hash && typeof claim.claimed_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(claim.claimed_at) && Number.isFinite(Date.parse(claim.claimed_at));
   }
   async function writeJob(job) {
-    const target2 = join8(root, `${job.job_id}.job.json`);
+    const target2 = join9(root, `${job.job_id}.job.json`);
     const temporary = `${target2}.${randomUUID2()}.tmp`;
-    await writeFile3(temporary, JSON.stringify(job), { flag: "wx", mode: 384 });
-    await rename2(temporary, target2);
+    await writeFile4(temporary, JSON.stringify(job), { flag: "wx", mode: 384 });
+    await rename3(temporary, target2);
   }
   async function createPingJob() {
     await requireDesktop();
@@ -199370,14 +199501,14 @@ function renderHiddenTools(hidden, lang) {
     names2.push(tool2.name);
     byReason.set(tool2.reason, names2);
   }
-  const join39 = (names2) => lang === "zh" ? names2.join("\u3001") : names2.join(", ");
+  const join41 = (names2) => lang === "zh" ? names2.join("\u3001") : names2.join(", ");
   const lines = [
     lang === "zh" ? `\u5F53\u524D\u9690\u85CF\u7684\u5DE5\u5177\uFF08${hidden.length}\uFF09` : `Tools hidden by the current setup (${hidden.length})`
   ];
   const workbenchNames = byReason.get("workbench_profile");
   if (workbenchNames) {
     lines.push(
-      lang === "zh" ? `  \u672A\u8FDB\u5165 workbench \u6863\u6848\uFF1A${join39(workbenchNames)}` : `  Not in the workbench profile: ${join39(workbenchNames)}`
+      lang === "zh" ? `  \u672A\u8FDB\u5165 workbench \u6863\u6848\uFF1A${join41(workbenchNames)}` : `  Not in the workbench profile: ${join41(workbenchNames)}`
     );
     lines.push(
       lang === "zh" ? "  \u5207\u6362\u65B9\u6CD5\uFF1A\u628A LITERATURE_ZOTERO_MCP_TOOL_PROFILE \u8BBE\u4E3A full\uFF08\u8FD9\u662F\u9ED8\u8BA4\u503C\uFF09\uFF0C\u7136\u540E\u91CD\u542F\u8FD9\u4E2A\u5E94\u7528\u3002" : "  To switch: set LITERATURE_ZOTERO_MCP_TOOL_PROFILE to full (the default), then restart this app."
@@ -199386,7 +199517,7 @@ function renderHiddenTools(hidden, lang) {
   const readOnlyNames = byReason.get("read_only");
   if (readOnlyNames) {
     lines.push(
-      lang === "zh" ? `  \u56E0\u53EA\u8BFB\u6A21\u5F0F\u9690\u85CF\uFF1A${join39(readOnlyNames)}` : `  Hidden by read-only mode: ${join39(readOnlyNames)}`
+      lang === "zh" ? `  \u56E0\u53EA\u8BFB\u6A21\u5F0F\u9690\u85CF\uFF1A${join41(readOnlyNames)}` : `  Hidden by read-only mode: ${join41(readOnlyNames)}`
     );
     lines.push(
       lang === "zh" ? "  \u5207\u6362\u65B9\u6CD5\uFF1A\u53D6\u6D88 ZOTEUS_READ_ONLY\uFF08\u6216\u8BBE\u4E3A false\uFF09\uFF0C\u7136\u540E\u91CD\u542F\u8FD9\u4E2A\u5E94\u7528\u3002" : "  To switch: unset ZOTEUS_READ_ONLY (or set it to false), then restart this app."
@@ -199395,7 +199526,7 @@ function renderHiddenTools(hidden, lang) {
   const remoteNames = byReason.get("remote_deployment");
   if (remoteNames) {
     lines.push(
-      lang === "zh" ? `  \u56E0\u8FDC\u7A0B\u90E8\u7F72\u9690\u85CF\uFF1A${join39(remoteNames)}` : `  Hidden because this is a remote deployment: ${join39(remoteNames)}`
+      lang === "zh" ? `  \u56E0\u8FDC\u7A0B\u90E8\u7F72\u9690\u85CF\uFF1A${join41(remoteNames)}` : `  Hidden because this is a remote deployment: ${join41(remoteNames)}`
     );
     lines.push(
       lang === "zh" ? "  \u539F\u56E0\uFF1A\u5B83\u4EEC\u64CD\u4F5C\u7684\u662F\u8FD0\u884C\u5DE5\u5177\u7684\u8FD9\u53F0\u7535\u8111\uFF08\u6253\u5F00\u672C\u673A\u8BBE\u7F6E\u9875\u3001\u4E0B\u8F7D\u68C0\u7D22\u8F85\u52A9\u5DE5\u5177\uFF09\uFF0C\u8FDC\u7A0B\u4F7F\u7528\u65F6\u4E0D\u9002\u7528\u3002" : "  Why: they act on the computer the tools run on (a local setup page, a local helper download), which a remote caller cannot reach."
@@ -199523,7 +199654,7 @@ function gatherFacts(sources) {
 import { createHash as createHash3 } from "node:crypto";
 import { execFile } from "node:child_process";
 import { chmodSync as chmodSync2, existsSync as existsSync8, mkdirSync as mkdirSync2, readdirSync, renameSync as renameSync2, rmSync as rmSync2, statSync, writeFileSync as writeFileSync2 } from "node:fs";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 var UV_VERSION = "0.13.7";
 var UV_ASSETS = {
   "darwin-arm64": { name: "uv-aarch64-apple-darwin.tar.gz", sha256: "81b811b57e4624df7ed3aac148e0359100d9962f3d9dce00aec533dc2e086731", size: 14347867 },
@@ -199541,7 +199672,7 @@ var DOWNLOAD_ATTEMPTS = 3;
 var PYTHON_TIMEOUT_MS = 10 * 6e4;
 var INSTALL_WAIT_MS = 4e4;
 function defaultExec(file, args, timeoutMs) {
-  return new Promise((resolve7) => {
+  return new Promise((resolve8) => {
     try {
       execFile(
         file,
@@ -199550,11 +199681,11 @@ function defaultExec(file, args, timeoutMs) {
         (error2, stdout, stderr) => {
           const raw = error2?.code;
           const code = !error2 ? 0 : typeof raw === "number" ? raw : null;
-          resolve7({ code, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") || (error2 ? error2.message : "") });
+          resolve8({ code, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") || (error2 ? error2.message : "") });
         }
       );
     } catch (error2) {
-      resolve7({ code: null, stdout: "", stderr: error2.message });
+      resolve8({ code: null, stdout: "", stderr: error2.message });
     }
   });
 }
@@ -199576,14 +199707,14 @@ function defaultDeps(env = process.env) {
     fetch: globalThis.fetch.bind(globalThis),
     exec: defaultExec,
     extract: extractWithTar,
-    sleep: (ms) => new Promise((resolve7) => setTimeout(resolve7, ms))
+    sleep: (ms) => new Promise((resolve8) => setTimeout(resolve8, ms))
   };
 }
 function assetFor(platform, arch, assets = UV_ASSETS) {
   return assets[`${platform}-${arch}`];
 }
 function workbenchUvPath(toolsDir, platform) {
-  return join9(toolsDir, `uv-${UV_VERSION}`, platform === "win32" ? "uv.exe" : "uv");
+  return join10(toolsDir, `uv-${UV_VERSION}`, platform === "win32" ? "uv.exe" : "uv");
 }
 function runCommandFor(path) {
   if (!path) return { posix: "uv run", powershell: "uv run" };
@@ -199627,7 +199758,7 @@ async function download(deps, asset) {
 }
 function findBinary(dir, name, depth = 2) {
   for (const entry of readdirSync(dir)) {
-    const full = join9(dir, entry);
+    const full = join10(dir, entry);
     const stats = statSync(full);
     if (stats.isFile() && entry === name) return full;
     if (stats.isDirectory() && depth > 0) {
@@ -199662,8 +199793,8 @@ async function installSearchHelper(deps = defaultDeps(), onProgress = () => {
     if (sha256(bytes) !== asset.sha256) return fail("the downloaded file did not match its expected checksum, so it was not used");
     mkdirSync2(deps.toolsDir, { recursive: true });
     const stamp = `${process.pid}-${Date.now()}`;
-    const archive = join9(deps.toolsDir, `${asset.name}.${stamp}.download`);
-    const staging = join9(deps.toolsDir, `uv-${UV_VERSION}.${stamp}.partial`);
+    const archive = join10(deps.toolsDir, `${asset.name}.${stamp}.download`);
+    const staging = join10(deps.toolsDir, `uv-${UV_VERSION}.${stamp}.partial`);
     try {
       writeFileSync2(archive, bytes, { mode: 384 });
       mkdirSync2(staging, { recursive: true });
@@ -199671,11 +199802,11 @@ async function installSearchHelper(deps = defaultDeps(), onProgress = () => {
       const exe = deps.platform === "win32" ? "uv.exe" : "uv";
       const found = findBinary(staging, exe);
       if (!found) return fail("the download did not contain the helper program");
-      const finalDir = join9(deps.toolsDir, `uv-${UV_VERSION}`);
-      const flat = join9(staging, ".ready");
+      const finalDir = join10(deps.toolsDir, `uv-${UV_VERSION}`);
+      const flat = join10(staging, ".ready");
       mkdirSync2(flat);
-      renameSync2(found, join9(flat, exe));
-      if (deps.platform !== "win32") chmodSync2(join9(flat, exe), 493);
+      renameSync2(found, join10(flat, exe));
+      if (deps.platform !== "win32") chmodSync2(join10(flat, exe), 493);
       if (!existsSync8(finalDir)) renameSync2(flat, finalDir);
     } catch (error2) {
       return fail(error2.message);
@@ -199891,19 +200022,19 @@ async function openInBrowser(url2, options = {}) {
     command = "xdg-open";
     args = [url2];
   }
-  return new Promise((resolve7) => {
+  return new Promise((resolve8) => {
     let settled = false;
     const finish = (value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve7(value);
+      resolve8(value);
     };
     let child;
     try {
       child = spawnImpl(command, args, { detached: true, stdio: "ignore", windowsHide: true });
     } catch {
-      resolve7(false);
+      resolve8(false);
       return;
     }
     const timer = setTimeout(() => finish(true), settleMs);
@@ -199928,12 +200059,12 @@ async function startSetupSession(options = {}) {
   const pairingTtlMs = options.pairingTtlMs ?? SETUP_PAIRING_TTL_MS;
   const sessionTtlMs = options.sessionTtlMs ?? SETUP_SESSION_TTL_MS;
   const keys = options.keys && options.keys.length > 0 ? [...new Set(options.keys)] : ALL_KEYS;
-  const open4 = options.open ?? openInBrowser;
+  const open5 = options.open ?? openInBrowser;
   let server;
   let closed = false;
   let resolveFinished;
-  const finished = new Promise((resolve7) => {
-    resolveFinished = resolve7;
+  const finished = new Promise((resolve8) => {
+    resolveFinished = resolve8;
   });
   let pairTimer;
   let sessionTimer;
@@ -199977,8 +200108,8 @@ async function startSetupSession(options = {}) {
     }
   });
   if (!code) throw new Error("The setup page could not create its one-time code.");
-  const listening = await new Promise((resolve7, reject) => {
-    const s = app.listen(0, HOST2, () => resolve7(s));
+  const listening = await new Promise((resolve8, reject) => {
+    const s = app.listen(0, HOST2, () => resolve8(s));
     s.once("error", reject);
   });
   server = listening;
@@ -199997,7 +200128,7 @@ async function startSetupSession(options = {}) {
   if (!options.keepAlive) pairTimer.unref();
   const pageUrl = `http://${HOST2}:${address.port}${ADMIN_ONBOARDING_PREFIX}/`;
   const launchUrl = `${pageUrl}#code=${encodeURIComponent(code)}`;
-  const opened = await open4(launchUrl).catch(() => false);
+  const opened = await open5(launchUrl).catch(() => false);
   return {
     pageUrl,
     launchUrl,
@@ -200069,7 +200200,7 @@ var MESSAGES = {
   }
 };
 function wait(promise, ms) {
-  return Promise.race([promise, new Promise((resolve7) => setTimeout(() => resolve7(void 0), ms).unref())]);
+  return Promise.race([promise, new Promise((resolve8) => setTimeout(() => resolve8(void 0), ms).unref())]);
 }
 var installSearchHelperTool = {
   name: "install_search_helper",
@@ -200500,7 +200631,7 @@ function normalizeForMatchWithOffsets(text2) {
 import { createHash as createHash4 } from "node:crypto";
 import { existsSync as existsSync9 } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname as dirname9, join as join10 } from "node:path";
+import { dirname as dirname10, join as join11 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // src/lib/pdfjs-loader.ts
@@ -200537,11 +200668,11 @@ function pdfContentHash(bytes) {
 }
 function pdfAssetOptions() {
   const besideModule = fileURLToPath4(new URL(".", import.meta.url));
-  const root = existsSync9(join10(besideModule, "cmaps")) ? besideModule : dirname9(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+  const root = existsSync9(join11(besideModule, "cmaps")) ? besideModule : dirname10(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
   return {
-    cMapUrl: `${join10(root, "cmaps")}/`,
+    cMapUrl: `${join11(root, "cmaps")}/`,
     cMapPacked: true,
-    standardFontDataUrl: `${join10(root, "standard_fonts")}/`
+    standardFontDataUrl: `${join11(root, "standard_fonts")}/`
   };
 }
 function collectLines(items) {
@@ -200972,12 +201103,12 @@ var fulltext_context_default = fulltextContext;
 
 // src/features/fulltext/apply.ts
 import { createHash as createHash7 } from "node:crypto";
-import { chmod, lstat as lstat2, mkdir as mkdir3, readFile as readFile5, rename as rename3, writeFile as writeFile5 } from "node:fs/promises";
-import { dirname as dirname10, join as join11 } from "node:path";
+import { chmod as chmod2, lstat as lstat2, mkdir as mkdir4, readFile as readFile6, rename as rename4, writeFile as writeFile6 } from "node:fs/promises";
+import { dirname as dirname11, join as join12 } from "node:path";
 
 // src/api/attachments.ts
 import { createHash as createHash5 } from "node:crypto";
-import { readFile as readFile4, writeFile as writeFile4, stat } from "node:fs/promises";
+import { readFile as readFile5, writeFile as writeFile5, stat as stat2 } from "node:fs/promises";
 import { basename as basename2, extname } from "node:path";
 var CONTENT_TYPES = {
   ".pdf": "application/pdf",
@@ -201006,8 +201137,8 @@ function concatBytes(...parts) {
   return out;
 }
 async function resumeUploadFile(web, lib, opts, onPhase) {
-  const bytes = new Uint8Array(await readFile4(opts.filePath));
-  const st = await stat(opts.filePath);
+  const bytes = new Uint8Array(await readFile5(opts.filePath));
+  const st = await stat2(opts.filePath);
   const filename = basename2(opts.filePath);
   const md5 = createHash5("md5").update(bytes).digest("hex");
   const auth = await web.requestUpload(lib, opts.attachmentKey, {
@@ -201029,8 +201160,8 @@ async function resumeUploadFile(web, lib, opts, onPhase) {
   return { exists: false, filename };
 }
 async function uploadFile(web, lib, opts) {
-  const bytes = new Uint8Array(await readFile4(opts.filePath));
-  const st = await stat(opts.filePath);
+  const bytes = new Uint8Array(await readFile5(opts.filePath));
+  const st = await stat2(opts.filePath);
   const filename = basename2(opts.filePath);
   const md5 = createHash5("md5").update(bytes).digest("hex");
   const mtime = Math.floor(st.mtimeMs);
@@ -201058,7 +201189,7 @@ async function uploadFile(web, lib, opts) {
 }
 async function downloadFile(web, lib, key, savePath) {
   const { bytes, contentType: contentType3 } = await web.downloadFileBytes(lib, key);
-  await writeFile4(savePath, bytes);
+  await writeFile5(savePath, bytes);
   return { savePath, bytes: bytes.byteLength, contentType: contentType3 };
 }
 
@@ -201311,7 +201442,7 @@ function validateFulltextHandoff(value) {
 }
 
 // src/features/fulltext/apply.ts
-var FILE_MODE = 384;
+var FILE_MODE2 = 384;
 var DIRECTORY_MODE = 448;
 function now() {
   return (/* @__PURE__ */ new Date()).toISOString();
@@ -201332,29 +201463,29 @@ function filePdfChildren(children) {
   return children.filter((child) => isStoredFilePdf(dataOf2(child)));
 }
 async function privateDirectory(path) {
-  await mkdir3(path, { recursive: true, mode: DIRECTORY_MODE });
-  await chmod(path, DIRECTORY_MODE).catch(() => void 0);
+  await mkdir4(path, { recursive: true, mode: DIRECTORY_MODE });
+  await chmod2(path, DIRECTORY_MODE).catch(() => void 0);
 }
 async function writeJson(path, value) {
-  await privateDirectory(dirname10(path));
+  await privateDirectory(dirname11(path));
   const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile5(temporary, `${JSON.stringify(value, null, 2)}
-`, { encoding: "utf8", mode: FILE_MODE });
-  await rename3(temporary, path);
-  await chmod(path, FILE_MODE).catch(() => void 0);
+  await writeFile6(temporary, `${JSON.stringify(value, null, 2)}
+`, { encoding: "utf8", mode: FILE_MODE2 });
+  await rename4(temporary, path);
+  await chmod2(path, FILE_MODE2).catch(() => void 0);
 }
 function receiptPath(root, handoffId) {
-  return join11(root, "receipts", `${handoffId}.json`);
+  return join12(root, "receipts", `${handoffId}.json`);
 }
 function artifactPath(root, sha) {
-  return join11(root, "artifacts", `${sha.toLowerCase()}.pdf`);
+  return join12(root, "artifacts", `${sha.toLowerCase()}.pdf`);
 }
 async function readArtifact(root, sha) {
   if (!/^[a-f0-9]{64}$/i.test(sha)) throw new Error("Invalid artifact SHA-256.");
   const path = artifactPath(root, sha);
   const info3 = await lstat2(path);
   if (!info3.isFile() || info3.isSymbolicLink()) throw new Error("Fulltext artifact is not a regular private file.");
-  const bytes = await readFile5(path);
+  const bytes = await readFile6(path);
   const actual = createHash7("sha256").update(bytes).digest("hex");
   if (actual !== sha.toLowerCase()) throw new Error("Fulltext artifact hash does not match the handoff.");
   if (bytes.byteLength < 256 || !bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw new Error("Fulltext artifact is not a PDF.");
@@ -201383,7 +201514,7 @@ function newReceipt(handoff, library) {
 }
 async function loadReceipt(root, handoff, library) {
   try {
-    const parsed = attachmentReceiptSchema.parse(JSON.parse(await readFile5(receiptPath(root, handoff.handoff_id), "utf8")));
+    const parsed = attachmentReceiptSchema.parse(JSON.parse(await readFile6(receiptPath(root, handoff.handoff_id), "utf8")));
     if (parsed.handoff_hash !== handoff.handoff_hash || parsed.library.type !== library.type || parsed.library.id !== library.id) {
       throw new Error("Existing fulltext attachment receipt conflicts with this handoff or library.");
     }
@@ -201413,7 +201544,7 @@ async function attachmentStillLive(ctx, library, result) {
 }
 async function executeFulltextHandoff(ctx, library, input) {
   if (!/^fth-[A-Za-z0-9-]{8,128}$/.test(input.handoffId)) throw new Error("Invalid fulltext handoff ID.");
-  const raw = JSON.parse(await readFile5(join11(ctx.config.fulltextExchangeRoot, "handoffs", `${input.handoffId}.json`), "utf8"));
+  const raw = JSON.parse(await readFile6(join12(ctx.config.fulltextExchangeRoot, "handoffs", `${input.handoffId}.json`), "utf8"));
   const handoff = validateFulltextHandoff(raw);
   if (handoff.handoff_hash !== input.handoffHash) throw new Error("Provided handoff_hash does not match the private handoff.");
   const receipt = await loadReceipt(ctx.config.fulltextExchangeRoot, handoff, library);
@@ -201634,8 +201765,8 @@ var sync = {
 var sync_default = sync;
 
 // src/tools/attachment.ts
-import { mkdir as mkdir4 } from "node:fs/promises";
-import { dirname as dirname11, join as join12 } from "node:path";
+import { mkdir as mkdir5 } from "node:fs/promises";
+import { dirname as dirname12, join as join13 } from "node:path";
 function err7(text2) {
   return { content: [{ type: "text", text: text2 }], isError: true };
 }
@@ -201675,8 +201806,8 @@ var attachment = {
       return ok({ key: result.key, exists: result.exists, filename: result.filename }, msg);
     }
     if (!args.item_key) return err7("`item_key` is required for download.");
-    const savePath = args.save_path ?? join12(ctx.config.dataDir, "attachments", args.item_key);
-    await mkdir4(dirname11(savePath), { recursive: true });
+    const savePath = args.save_path ?? join13(ctx.config.dataDir, "attachments", args.item_key);
+    await mkdir5(dirname12(savePath), { recursive: true });
     const r = await downloadFile(ctx.web, lib, args.item_key, savePath);
     return ok(
       { savePath: r.savePath, bytes: r.bytes, contentType: r.contentType },
@@ -202109,7 +202240,7 @@ var listCollections = {
 var list_collections_default = listCollections;
 
 // src/tools/tag-audit.ts
-import { readFile as readFile6 } from "node:fs/promises";
+import { readFile as readFile7 } from "node:fs/promises";
 
 // src/features/tags/audit.ts
 function auditOffTaxonomy(libraryTags, vocab, includeAuto) {
@@ -202191,7 +202322,7 @@ var tagAudit = {
     if (args.vocabulary && args.vocabulary_path) return err10("Provide only one of `vocabulary` or `vocabulary_path`.");
     if (args.vocabulary) vocab = args.vocabulary;
     else if (args.vocabulary_path) {
-      const raw = await readFile6(args.vocabulary_path, "utf8").catch(() => null);
+      const raw = await readFile7(args.vocabulary_path, "utf8").catch(() => null);
       if (raw == null) return err10(`Could not read vocabulary file: ${args.vocabulary_path}`);
       let json2;
       try {
@@ -202246,8 +202377,8 @@ var tagAudit = {
 var tag_audit_default = tagAudit;
 
 // src/tools/find-duplicates.ts
-import { mkdir as mkdir5, writeFile as writeFile6 } from "node:fs/promises";
-import { join as join13 } from "node:path";
+import { mkdir as mkdir6, writeFile as writeFile7 } from "node:fs/promises";
+import { join as join14 } from "node:path";
 import { randomUUID as randomUUID3 } from "node:crypto";
 
 // src/features/duplicates/detector.ts
@@ -202622,8 +202753,8 @@ var findDuplicates = {
     );
     const createdAt = (/* @__PURE__ */ new Date()).toISOString();
     const reportId = `duplicates-${createdAt.replace(/[:.]/g, "-")}-${randomUUID3().slice(0, 8)}`;
-    const reportDirectory = join13(ctx.config.dataDir, "duplicate-reports");
-    const reportPath = join13(reportDirectory, `${reportId}.json`);
+    const reportDirectory = join14(ctx.config.dataDir, "duplicate-reports");
+    const reportPath = join14(reportDirectory, `${reportId}.json`);
     const report = {
       report_id: reportId,
       created_at: createdAt,
@@ -202656,8 +202787,8 @@ var findDuplicates = {
       clusters: annotatedClusters
     };
     try {
-      await mkdir5(reportDirectory, { recursive: true });
-      await writeFile6(reportPath, `${JSON.stringify(report, null, 2)}
+      await mkdir6(reportDirectory, { recursive: true });
+      await writeFile7(reportPath, `${JSON.stringify(report, null, 2)}
 `, {
         encoding: "utf8",
         flag: "wx"
@@ -202689,13 +202820,13 @@ var findDuplicates = {
 var find_duplicates_default = findDuplicates;
 
 // src/tools/apply-dedupe-plan.ts
-import { mkdir as mkdir6, readFile as readFile8, writeFile as writeFile7 } from "node:fs/promises";
-import { join as join14, resolve as resolve4 } from "node:path";
+import { mkdir as mkdir7, readFile as readFile9, writeFile as writeFile8 } from "node:fs/promises";
+import { join as join15, resolve as resolve4 } from "node:path";
 import { randomUUID as randomUUID4 } from "node:crypto";
 
 // src/features/duplicates/plan.ts
 import { createHash as createHash8 } from "node:crypto";
-import { readFile as readFile7 } from "node:fs/promises";
+import { readFile as readFile8 } from "node:fs/promises";
 var DEDUPE_PLAN_SCHEMA_VERSION = "1.0.0";
 var ATTACHMENT_POLICY = "Every child attachment (PDF, snapshot, linked file) of each merged item is kept and re-parented to the master by the native merge; none are deleted.";
 var NOTE_POLICY = "Every child note of each merged item is kept and re-parented to the master by the native merge; none are deleted.";
@@ -202732,7 +202863,7 @@ function canonicalDedupePlanHash(plan) {
 async function readDedupePlan(path) {
   let value;
   try {
-    value = JSON.parse(await readFile7(path, "utf8"));
+    value = JSON.parse(await readFile8(path, "utf8"));
   } catch (error2) {
     if (error2?.code === "ENOENT")
       throw new Error(
@@ -203091,7 +203222,7 @@ var applyDedupePlan = {
     } else {
       let report;
       try {
-        report = JSON.parse(await readFile8(args.report_path, "utf8"));
+        report = JSON.parse(await readFile9(args.report_path, "utf8"));
       } catch (error2) {
         if (error2?.code === "ENOENT")
           return err12(
@@ -203179,11 +203310,11 @@ var applyDedupePlan = {
       );
     }
     plan.plan_id = `dedupe-plan-${createdAt.replace(/[:.]/g, "-")}-${randomUUID4().slice(0, 8)}`;
-    const planDirectory = join14(ctx.config.dataDir, "dedupe-plans");
-    const planPath = join14(planDirectory, `${plan.plan_id}.json`);
+    const planDirectory = join15(ctx.config.dataDir, "dedupe-plans");
+    const planPath = join15(planDirectory, `${plan.plan_id}.json`);
     try {
-      await mkdir6(planDirectory, { recursive: true });
-      await writeFile7(planPath, `${JSON.stringify(plan, null, 2)}
+      await mkdir7(planDirectory, { recursive: true });
+      await writeFile8(planPath, `${JSON.stringify(plan, null, 2)}
 `, { encoding: "utf8", flag: "wx" });
       const saved = await readDedupePlan(planPath);
       if (saved.plan_hash !== plan.plan_hash)
@@ -203200,7 +203331,7 @@ var apply_dedupe_plan_default = applyDedupePlan;
 
 // src/features/import-plan/contract.ts
 import { createHash as createHash9 } from "node:crypto";
-import { readFile as readFile9 } from "node:fs/promises";
+import { readFile as readFile10 } from "node:fs/promises";
 function isObject3(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -203365,7 +203496,7 @@ function validateImportPlan(value) {
   return plan;
 }
 async function readImportPlan(path) {
-  const raw = JSON.parse(await readFile9(path, "utf8"));
+  const raw = JSON.parse(await readFile10(path, "utf8"));
   return validateImportPlan(raw);
 }
 function summarizeReceipt(receipt) {
@@ -203398,8 +203529,8 @@ function validateImportReceipt(value) {
 }
 
 // src/features/import-plan/apply.ts
-import { mkdir as mkdir7, readFile as readFile10, rename as rename4, writeFile as writeFile8 } from "node:fs/promises";
-import { dirname as dirname12 } from "node:path";
+import { mkdir as mkdir8, readFile as readFile11, rename as rename5, writeFile as writeFile9 } from "node:fs/promises";
+import { dirname as dirname13 } from "node:path";
 
 // src/features/evidence-metrics.ts
 var PREFIX = "AI4S-Metrics:";
@@ -203716,7 +203847,7 @@ function initialReceipt(plan) {
 }
 async function readReceiptIfPresent(path) {
   try {
-    return validateImportReceipt(JSON.parse(await readFile10(path, "utf8")));
+    return validateImportReceipt(JSON.parse(await readFile11(path, "utf8")));
   } catch (error2) {
     if (error2?.code === "ENOENT") return null;
     throw error2;
@@ -203724,11 +203855,11 @@ async function readReceiptIfPresent(path) {
 }
 async function persistReceipt(path, receipt) {
   summarizeReceipt(receipt);
-  await mkdir7(dirname12(path), { recursive: true });
+  await mkdir8(dirname13(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}-${Date.now()}`;
-  await writeFile8(temporary, `${JSON.stringify(receipt, null, 2)}
+  await writeFile9(temporary, `${JSON.stringify(receipt, null, 2)}
 `, "utf8");
-  await rename4(temporary, path);
+  await rename5(temporary, path);
 }
 function resultFor2(receipt, evidenceId) {
   const result = receipt.results.find((entry) => entry.evidence_id === evidenceId);
@@ -204123,8 +204254,8 @@ var apply_import_plan_default = applyImportPlanTool;
 
 // src/features/metrics-plan.ts
 import { createHash as createHash10 } from "node:crypto";
-import { mkdir as mkdir8, readFile as readFile11, rename as rename5, writeFile as writeFile9 } from "node:fs/promises";
-import { dirname as dirname13 } from "node:path";
+import { mkdir as mkdir9, readFile as readFile12, rename as rename6, writeFile as writeFile10 } from "node:fs/promises";
+import { dirname as dirname14 } from "node:path";
 var PREFIX2 = "AI4S-Metrics:";
 var YEAR2 = /^(?:19|20)\d{2}$/;
 var SHA256 = /^[0-9a-f]{64}$/;
@@ -204204,7 +204335,7 @@ function validateMetricsPlan(value) {
   return plan;
 }
 async function readMetricsPlan(path) {
-  return validateMetricsPlan(JSON.parse(await readFile11(path, "utf8")));
+  return validateMetricsPlan(JSON.parse(await readFile12(path, "utf8")));
 }
 function parseExtra2(extra) {
   const lines = String(extra ?? "").split(/\r?\n/);
@@ -204313,11 +204444,11 @@ function summarize2(receipt) {
 }
 async function save(path, receipt) {
   summarize2(receipt);
-  await mkdir8(dirname13(path), { recursive: true });
+  await mkdir9(dirname14(path), { recursive: true });
   const tmp = `${path}.tmp-${process.pid}`;
-  await writeFile9(tmp, `${JSON.stringify(receipt, null, 2)}
+  await writeFile10(tmp, `${JSON.stringify(receipt, null, 2)}
 `);
-  await rename5(tmp, path);
+  await rename6(tmp, path);
 }
 function initial(plan) {
   const now3 = (/* @__PURE__ */ new Date()).toISOString();
@@ -204339,7 +204470,7 @@ async function executeMetricsPlan(ctx, plan, lib, mode, receiptPath2) {
   };
   if (mode === "apply" && receiptPath2) {
     try {
-      const old = JSON.parse(await readFile11(receiptPath2, "utf8"));
+      const old = JSON.parse(await readFile12(receiptPath2, "utf8"));
       if (old.plan_hash !== plan.plan_hash) throw new Error("Receipt plan hash does not match");
       receipt = old;
       if (old.status === "complete") return { status: "complete", summary: old.summary, receiptPath: receiptPath2, conflicts: [], ...metadata };
@@ -204468,20 +204599,20 @@ var apply_metrics_plan_default = applyMetricsPlan;
 // src/features/metrics-backfill.ts
 import { createHash as createHash11 } from "node:crypto";
 import { existsSync as existsSync11 } from "node:fs";
-import { mkdir as mkdir9, rename as rename6, writeFile as writeFile10 } from "node:fs/promises";
-import { dirname as dirname15 } from "node:path";
+import { mkdir as mkdir10, rename as rename7, writeFile as writeFile11 } from "node:fs/promises";
+import { dirname as dirname16 } from "node:path";
 
 // src/features/scholar/easyscholar.ts
 import { existsSync as existsSync10, readFileSync as readFileSync7, writeFileSync as writeFileSync3, mkdirSync as mkdirSync3, renameSync as renameSync3 } from "node:fs";
-import { homedir as homedir6 } from "node:os";
-import { dirname as dirname14, posix as posix4, win32 as win324 } from "node:path";
+import { homedir as homedir7 } from "node:os";
+import { dirname as dirname15, posix as posix4, win32 as win324 } from "node:path";
 var EASYSCHOLAR_BASE = "https://www.easyscholar.cc/open/getPublicationRank";
 var RANK_TEXT_FIELDS = ["oneRankText", "twoRankText", "threeRankText", "fourRankText", "fiveRankText"];
 var USER_AGENT = "AI4S-Literature-Workbench/zotero-backfill-metrics";
 function normalizeJournalKey(value) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
-function defaultEasyScholarCacheFile(env = process.env, platform = process.platform, home = homedir6()) {
+function defaultEasyScholarCacheFile(env = process.env, platform = process.platform, home = homedir7()) {
   const platformPath = platform === "win32" ? win324 : posix4;
   if (platform === "win32") {
     const localAppData = env.LOCALAPPDATA?.trim() || platformPath.join(home, "AppData", "Local");
@@ -204493,7 +204624,7 @@ function defaultEasyScholarCacheFile(env = process.env, platform = process.platf
   const cacheHome = env.XDG_CACHE_HOME?.trim() || platformPath.join(home, ".cache");
   return platformPath.join(cacheHome, "ai4s-literature-workbench", "easyscholar_journal_ranks.json");
 }
-function legacyEasyScholarCacheFiles(env = process.env, platform = process.platform, home = homedir6()) {
+function legacyEasyScholarCacheFiles(env = process.env, platform = process.platform, home = homedir7()) {
   const platformPath = platform === "win32" ? win324 : posix4;
   const paths = [platformPath.join(home, ".cache", "frank-ai4s", "easyscholar_journal_ranks.json")];
   if (platform === "win32") {
@@ -204504,7 +204635,7 @@ function legacyEasyScholarCacheFiles(env = process.env, platform = process.platf
   if (xdg && platform !== "win32") paths.push(platformPath.join(xdg, "frank-ai4s", "easyscholar_journal_ranks.json"));
   return [...new Set(paths)];
 }
-function resolveEasyScholarKey(env = process.env, platform = process.platform, home = homedir6()) {
+function resolveEasyScholarKey(env = process.env, platform = process.platform, home = homedir7()) {
   const envValue = env.EASYSCHOLAR_SECRET_KEY?.trim();
   if (envValue) return envValue;
   const candidates = [
@@ -204536,9 +204667,9 @@ function loadEasyScholarCache(path, now3 = () => /* @__PURE__ */ new Date()) {
   }
   return emptyCache(now3);
 }
-function saveEasyScholarCache(path, cache2, now3 = () => /* @__PURE__ */ new Date()) {
-  mkdirSync3(dirname14(path), { recursive: true });
-  const target2 = { ...cache2, version: 1, updated_at: now3().toISOString().slice(0, 10) };
+function saveEasyScholarCache(path, cache3, now3 = () => /* @__PURE__ */ new Date()) {
+  mkdirSync3(dirname15(path), { recursive: true });
+  const target2 = { ...cache3, version: 1, updated_at: now3().toISOString().slice(0, 10) };
   const tmp = `${path}.tmp-${process.pid}`;
   writeFileSync3(tmp, `${JSON.stringify(target2, null, 2)}
 `);
@@ -204588,7 +204719,7 @@ function parseCustomRank(customRank) {
   }
   return output;
 }
-var sleep2 = (ms) => new Promise((resolve7) => setTimeout(resolve7, ms));
+var sleep2 = (ms) => new Promise((resolve8) => setTimeout(resolve8, ms));
 var EasyScholarClient = class {
   secretKey;
   fetchImpl;
@@ -204816,7 +204947,7 @@ async function backfillMetrics(ctx, lib, input, deps = {}) {
   }
   const secretKey = deps.secretKey !== void 0 ? deps.secretKey : resolveEasyScholarKey();
   const cachePath = input.easyscholar_cache_path?.trim() || [defaultEasyScholarCacheFile(), ...legacyEasyScholarCacheFiles()].find((candidate) => existsSync11(candidate)) || defaultEasyScholarCacheFile();
-  const cache2 = loadEasyScholarCache(cachePath, now3);
+  const cache3 = loadEasyScholarCache(cachePath, now3);
   const fetched = /* @__PURE__ */ new Map();
   let cacheHits = 0;
   let apiCalls = 0;
@@ -204829,7 +204960,7 @@ async function backfillMetrics(ctx, lib, input, deps = {}) {
     retries: deps.retries
   });
   for (const [normalized, journal] of journals) {
-    const cached2 = cache2.entries[normalized];
+    const cached2 = cache3.entries[normalized];
     if (cached2) {
       fetched.set(normalized, { entry: cached2 });
       cacheHits += 1;
@@ -204847,8 +204978,8 @@ async function backfillMetrics(ctx, lib, input, deps = {}) {
       continue;
     }
     fetched.set(normalized, { entry: result2.entry });
-    cache2.entries[normalized] = result2.entry;
-    saveEasyScholarCache(cachePath, cache2, now3);
+    cache3.entries[normalized] = result2.entry;
+    saveEasyScholarCache(cachePath, cache3, now3);
   }
   const actions = [];
   const skipReasons = {};
@@ -204908,11 +205039,11 @@ async function backfillMetrics(ctx, lib, input, deps = {}) {
   };
   plan.plan_hash = canonicalMetricsPlanHash(plan);
   if (input.plan_path) {
-    await mkdir9(dirname15(input.plan_path), { recursive: true });
+    await mkdir10(dirname16(input.plan_path), { recursive: true });
     const tmp = `${input.plan_path}.tmp-${process.pid}`;
-    await writeFile10(tmp, `${JSON.stringify(plan, null, 2)}
+    await writeFile11(tmp, `${JSON.stringify(plan, null, 2)}
 `);
-    await rename6(tmp, input.plan_path);
+    await rename7(tmp, input.plan_path);
   }
   if (mode === "apply") {
     if (!ctx.web.canWrite || ctx.web.isCloud !== true) {
@@ -205007,8 +205138,8 @@ var backfill_metrics_default = backfillMetricsTool;
 
 // src/features/citation-plan.ts
 import { createHash as createHash12 } from "node:crypto";
-import { mkdir as mkdir10, readFile as readFile12, rename as rename7, writeFile as writeFile11 } from "node:fs/promises";
-import { dirname as dirname16 } from "node:path";
+import { mkdir as mkdir11, readFile as readFile13, rename as rename8, writeFile as writeFile12 } from "node:fs/promises";
+import { dirname as dirname17 } from "node:path";
 var PREFIX3 = "AI4S-Metrics:";
 var SHA2562 = /^[0-9a-f]{64}$/;
 function obj(value) {
@@ -205042,7 +205173,7 @@ function validateCitationPlan(value) {
   return plan;
 }
 async function readCitationPlan(path) {
-  return validateCitationPlan(JSON.parse(await readFile12(path, "utf8")));
+  return validateCitationPlan(JSON.parse(await readFile13(path, "utf8")));
 }
 function parse3(extra) {
   const lines = String(extra ?? "").split(/\r?\n/);
@@ -205086,17 +205217,17 @@ function initial2(plan) {
 }
 async function persist(path, receipt) {
   summarize3(receipt);
-  await mkdir10(dirname16(path), { recursive: true });
+  await mkdir11(dirname17(path), { recursive: true });
   const temp = `${path}.tmp-${process.pid}`;
-  await writeFile11(temp, `${JSON.stringify(receipt, null, 2)}
+  await writeFile12(temp, `${JSON.stringify(receipt, null, 2)}
 `);
-  await rename7(temp, path);
+  await rename8(temp, path);
 }
 async function executeCitationPlan(ctx, plan, lib, mode, receiptPath2) {
   let receipt = initial2(plan);
   if (mode === "apply" && receiptPath2) {
     try {
-      const old = JSON.parse(await readFile12(receiptPath2, "utf8"));
+      const old = JSON.parse(await readFile13(receiptPath2, "utf8"));
       if (old.plan_hash !== plan.plan_hash) throw new Error("Receipt plan hash does not match");
       receipt = old;
       if (old.status === "complete") return { status: "complete", summary: old.summary, receiptPath: receiptPath2, conflicts: [] };
@@ -205270,13 +205401,13 @@ function semanticPlanHash(plan) {
 }
 
 // src/features/semantic-tags/vocabulary.ts
-import { mkdir as mkdir11, open, readFile as readFile13, rename as rename8, unlink, writeFile as writeFile12 } from "node:fs/promises";
-import { dirname as dirname17, join as join15 } from "node:path";
+import { mkdir as mkdir12, open as open2, readFile as readFile14, rename as rename9, unlink, writeFile as writeFile13 } from "node:fs/promises";
+import { dirname as dirname18, join as join16 } from "node:path";
 function semanticTagsDirectory(dataDir, library) {
-  return join15(dataDir, "semantic-tags", `${library.type}-${library.id}`);
+  return join16(dataDir, "semantic-tags", `${library.type}-${library.id}`);
 }
 function vocabularyPath(dataDir, library) {
-  return join15(semanticTagsDirectory(dataDir, library), "vocabulary.json");
+  return join16(semanticTagsDirectory(dataDir, library), "vocabulary.json");
 }
 function emptyVocabulary(library) {
   return {
@@ -205350,7 +205481,7 @@ function validateVocabulary(value, expected) {
 async function loadVocabulary(dataDir, library) {
   const path = vocabularyPath(dataDir, library);
   try {
-    return validateVocabulary(JSON.parse(await readFile13(path, "utf8")), library);
+    return validateVocabulary(JSON.parse(await readFile14(path, "utf8")), library);
   } catch (error2) {
     if (error2?.code === "ENOENT") return emptyVocabulary(library);
     throw new Error(`Could not load semantic vocabulary ${path}: ${error2 instanceof Error ? error2.message : String(error2)}`);
@@ -205358,19 +205489,19 @@ async function loadVocabulary(dataDir, library) {
 }
 async function saveVocabulary(path, vocabulary) {
   const checked = validateVocabulary(vocabulary, vocabulary.library);
-  await mkdir11(dirname17(path), { recursive: true });
+  await mkdir12(dirname18(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}-${Date.now()}`;
-  await writeFile12(temporary, `${JSON.stringify(checked, null, 2)}
+  await writeFile13(temporary, `${JSON.stringify(checked, null, 2)}
 `, "utf8");
-  await rename8(temporary, path);
+  await rename9(temporary, path);
 }
 async function withVocabularyLock(dataDir, library, task) {
   const directory = semanticTagsDirectory(dataDir, library);
-  const lockPath = join15(directory, "vocabulary.lock");
-  await mkdir11(directory, { recursive: true });
+  const lockPath = join16(directory, "vocabulary.lock");
+  await mkdir12(directory, { recursive: true });
   let handle;
   try {
-    handle = await open(lockPath, "wx");
+    handle = await open2(lockPath, "wx");
   } catch (error2) {
     if (error2?.code === "EEXIST") throw new Error(`Semantic vocabulary is busy: ${lockPath}`);
     throw error2;
@@ -205517,8 +205648,8 @@ var semanticTagContext = {
 var semantic_tag_context_default = semanticTagContext;
 
 // src/features/semantic-tags/apply.ts
-import { mkdir as mkdir12, rename as rename9, writeFile as writeFile13 } from "node:fs/promises";
-import { dirname as dirname18, join as join16 } from "node:path";
+import { mkdir as mkdir13, rename as rename10, writeFile as writeFile14 } from "node:fs/promises";
+import { dirname as dirname19, join as join17 } from "node:path";
 function dataOf8(item) {
   return item?.data ?? item ?? {};
 }
@@ -205543,11 +205674,11 @@ function differentVersionScale2(expected, current) {
 }
 var VERSION_CONFLICT_HINT = "version-conflict: expected_version does not match the cloud Web API item version. zotero_semantic_tag_context must return cloud versions (version_source=cloud); local API counters are a separate sequence and will always 412.";
 async function persistJson(path, value) {
-  await mkdir12(dirname18(path), { recursive: true });
+  await mkdir13(dirname19(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}`;
-  await writeFile13(temporary, `${JSON.stringify(value, null, 2)}
+  await writeFile14(temporary, `${JSON.stringify(value, null, 2)}
 `, "utf8");
-  await rename9(temporary, path);
+  await rename10(temporary, path);
 }
 function resolveProposal(proposal, vocabulary, stagedNew, now3) {
   const lookup = vocabularyLookup({ ...vocabulary, tags: [...vocabulary.tags, ...stagedNew.values()] });
@@ -205702,8 +205833,8 @@ async function executeSemanticTags(ctx, library, input) {
     plan.plan_hash = semanticPlanHash(plan);
     const root = semanticTagsDirectory(ctx.config.dataDir, library);
     const stem = `${timestampName()}-${plan.plan_hash.slice(-12)}`;
-    const planPath = join16(root, "plans", `${stem}.json`);
-    const receiptPath2 = join16(root, "receipts", `${stem}.json`);
+    const planPath = join17(root, "plans", `${stem}.json`);
+    const receiptPath2 = join17(root, "receipts", `${stem}.json`);
     await persistJson(planPath, plan);
     const results = [];
     const successfulActions = [];
@@ -205892,8 +206023,8 @@ var apply_semantic_tags_default = applySemanticTags;
 
 // src/features/semantic-tags/cleanup.ts
 import { createHash as createHash14 } from "node:crypto";
-import { mkdir as mkdir13, rename as rename10, writeFile as writeFile14 } from "node:fs/promises";
-import { dirname as dirname19, join as join17 } from "node:path";
+import { mkdir as mkdir14, rename as rename11, writeFile as writeFile15 } from "node:fs/promises";
+import { dirname as dirname20, join as join18 } from "node:path";
 function tagName2(entry) {
   return typeof entry === "string" ? entry : String(entry?.tag ?? "");
 }
@@ -205904,11 +206035,11 @@ function timestampName2() {
   return (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
 }
 async function persist2(path, value) {
-  await mkdir13(dirname19(path), { recursive: true });
+  await mkdir14(dirname20(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}`;
-  await writeFile14(temporary, `${JSON.stringify(value, null, 2)}
+  await writeFile15(temporary, `${JSON.stringify(value, null, 2)}
 `, "utf8");
-  await rename10(temporary, path);
+  await rename11(temporary, path);
 }
 function hash2(value) {
   return `sha256:${createHash14("sha256").update(JSON.stringify(value)).digest("hex")}`;
@@ -205964,8 +206095,8 @@ async function cleanupAutomaticTags(ctx, library, input) {
   const planHash3 = hash2(planBase);
   const stem = `${timestampName2()}-${planHash3.slice(-12)}`;
   const root = semanticTagsDirectory(ctx.config.dataDir, library);
-  const planPath = join17(root, "plans", `cleanup-${stem}.json`);
-  const receiptPath2 = join17(root, "receipts", `cleanup-${stem}.json`);
+  const planPath = join18(root, "plans", `cleanup-${stem}.json`);
+  const receiptPath2 = join18(root, "receipts", `cleanup-${stem}.json`);
   await persist2(planPath, { ...planBase, plan_hash: planHash3 });
   const results = [];
   for (const action of actions) {
@@ -206054,8 +206185,8 @@ var cleanupAutoTags = {
 var cleanup_auto_tags_default = cleanupAutoTags;
 
 // src/tools/semantic-tag-vocabulary.ts
-import { mkdir as mkdir14, readFile as readFile14, writeFile as writeFile15 } from "node:fs/promises";
-import { dirname as dirname20, join as join18 } from "node:path";
+import { mkdir as mkdir15, readFile as readFile15, writeFile as writeFile16 } from "node:fs/promises";
+import { dirname as dirname21, join as join19 } from "node:path";
 function timestampName3() {
   return (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
 }
@@ -206090,15 +206221,15 @@ var semanticTagVocabulary = {
       );
     }
     if (args.action === "export") {
-      const path = args.path ?? join18(semanticTagsDirectory(ctx.config.dataDir, library), "exports", `vocabulary-${timestampName3()}.json`);
-      await mkdir14(dirname20(path), { recursive: true });
-      await writeFile15(path, `${JSON.stringify(current, null, 2)}
+      const path = args.path ?? join19(semanticTagsDirectory(ctx.config.dataDir, library), "exports", `vocabulary-${timestampName3()}.json`);
+      await mkdir15(dirname21(path), { recursive: true });
+      await writeFile16(path, `${JSON.stringify(current, null, 2)}
 `, "utf8");
       return ok({ path, revision: current.revision, entries: current.tags.length }, `Exported semantic vocabulary to ${path}.`);
     }
     if (!args.path) throw new Error("path is required for vocabulary import");
     if (args.expected_revision === void 0) throw new Error("expected_revision is required for vocabulary import");
-    const incoming = validateVocabulary(JSON.parse(await readFile14(args.path, "utf8")), library);
+    const incoming = validateVocabulary(JSON.parse(await readFile15(args.path, "utf8")), library);
     const result = await withVocabularyLock(ctx.config.dataDir, library, async () => {
       const vocabulary = await loadVocabulary(ctx.config.dataDir, library);
       if (vocabulary.revision !== args.expected_revision) {
@@ -206148,8 +206279,8 @@ var semantic_tag_vocabulary_default = semanticTagVocabulary;
 
 // src/features/tags/manager.ts
 import { createHash as createHash15 } from "node:crypto";
-import { mkdir as mkdir15, readFile as readFile15, rename as rename11, writeFile as writeFile16 } from "node:fs/promises";
-import { basename as basename3, dirname as dirname21, join as join19 } from "node:path";
+import { mkdir as mkdir16, readFile as readFile16, rename as rename12, writeFile as writeFile17 } from "node:fs/promises";
+import { basename as basename3, dirname as dirname22, join as join20 } from "node:path";
 
 // src/features/tags/duplicates.ts
 var MATCH_KINDS = ["case", "label", "punctuation", "plural", "alias"];
@@ -206551,17 +206682,17 @@ function tagManagerPlanHash(plan) {
   return `sha256:${createHash15("sha256").update(JSON.stringify(deepSort8(plan))).digest("hex")}`;
 }
 async function persist3(path, value) {
-  await mkdir15(dirname21(path), { recursive: true });
+  await mkdir16(dirname22(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}-${Date.now()}`;
-  await writeFile16(temporary, `${JSON.stringify(value, null, 2)}
+  await writeFile17(temporary, `${JSON.stringify(value, null, 2)}
 `, "utf8");
-  await rename11(temporary, path);
+  await rename12(temporary, path);
 }
 function managerPaths(dataDir, library, stem) {
-  const root = join19(semanticTagsDirectory(dataDir, library), "tag-manager");
+  const root = join20(semanticTagsDirectory(dataDir, library), "tag-manager");
   return {
-    planPath: join19(root, "plans", `${stem}.json`),
-    receiptPath: join19(root, "receipts", `${stem}.json`)
+    planPath: join20(root, "plans", `${stem}.json`),
+    receiptPath: join20(root, "receipts", `${stem}.json`)
   };
 }
 async function listAllLibraryTags(ctx, library) {
@@ -206990,7 +207121,7 @@ async function planTagChanges(ctx, library, input) {
   };
 }
 async function applyTagPlan(ctx, library, input) {
-  const raw = JSON.parse(await readFile15(input.planPath, "utf8"));
+  const raw = JSON.parse(await readFile16(input.planPath, "utf8"));
   if (!raw || raw.schema_version !== "1.0" || raw.plan_type !== "zotero-tag-manager") {
     throw new Error("Unsupported tag-manager plan schema or plan_type");
   }
@@ -207107,7 +207238,7 @@ async function applyTagPlan(ctx, library, input) {
       results,
       summary
     };
-    const receiptPath2 = join19(dirname21(dirname21(input.planPath)), "receipts", basename3(input.planPath));
+    const receiptPath2 = join20(dirname22(dirname22(input.planPath)), "receipts", basename3(input.planPath));
     await persist3(receiptPath2, receipt);
     return {
       status: receipt.status,
@@ -207197,7 +207328,7 @@ var tagManager = {
 var tag_manager_default = tagManager;
 
 // src/features/project-sync/sync.ts
-import { readFile as readFile17 } from "node:fs/promises";
+import { readFile as readFile18 } from "node:fs/promises";
 
 // src/features/project-sync/report-renderer.ts
 import { createHash as createHash16 } from "node:crypto";
@@ -207331,23 +207462,23 @@ function sha2562(value) {
 }
 
 // src/features/project-sync/state.ts
-import { mkdir as mkdir16, readFile as readFile16, rename as rename12, writeFile as writeFile17 } from "node:fs/promises";
-import { dirname as dirname22, join as join20 } from "node:path";
+import { mkdir as mkdir17, readFile as readFile17, rename as rename13, writeFile as writeFile18 } from "node:fs/promises";
+import { dirname as dirname23, join as join21 } from "node:path";
 function safeSlug(value) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) throw new Error("project_slug must be lower-kebab-case");
   return value;
 }
 function projectStatePath(dataDir, lib, slug) {
-  return join20(dataDir, "project-sync", `${lib.type}-${lib.id}`, `${safeSlug(slug)}.json`);
+  return join21(dataDir, "project-sync", `${lib.type}-${lib.id}`, `${safeSlug(slug)}.json`);
 }
 function projectReceiptPath(dataDir, lib, slug, planHash3) {
   const hash3 = planHash3.replace(/^sha256:/, "");
   if (!/^[0-9a-f]{64}$/.test(hash3)) throw new Error("Invalid internal plan hash");
-  return join20(dataDir, "project-sync", `${lib.type}-${lib.id}`, "receipts", safeSlug(slug), `${hash3}.json`);
+  return join21(dataDir, "project-sync", `${lib.type}-${lib.id}`, "receipts", safeSlug(slug), `${hash3}.json`);
 }
 async function readProjectState(path) {
   try {
-    const value = JSON.parse(await readFile16(path, "utf8"));
+    const value = JSON.parse(await readFile17(path, "utf8"));
     if (!["1.0", "1.1"].includes(value.schema_version) || !value.collection_key || !value.report_note_key || !value.report_note_sha256 || !Array.isArray(value.synced_evidence_ids)) throw new Error("Invalid project-sync state");
     const syncedItems = value.synced_items ?? {};
     if (typeof syncedItems !== "object" || Array.isArray(syncedItems) || Object.values(syncedItems).some((item) => !item || typeof item.item_key !== "string" || !item.item_key || item.version !== null && !Number.isInteger(item.version) || item.managed_priority !== void 0 && ![1, 2, 3].includes(item.managed_priority))) throw new Error("Invalid project-sync item mapping");
@@ -207358,11 +207489,11 @@ async function readProjectState(path) {
   }
 }
 async function writeProjectState(path, state) {
-  await mkdir16(dirname22(path), { recursive: true });
+  await mkdir17(dirname23(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}-${Date.now()}`;
-  await writeFile17(temporary, `${JSON.stringify(state, null, 2)}
+  await writeFile18(temporary, `${JSON.stringify(state, null, 2)}
 `, "utf8");
-  await rename12(temporary, path);
+  await rename13(temporary, path);
 }
 
 // src/features/project-sync/sync.ts
@@ -207646,7 +207777,7 @@ function noteContentHash(html) {
   return sha2562(normalizeNoteHtml(html));
 }
 async function syncLiteratureProject(ctx, lib, input) {
-  const [reportBytes, evidenceBytes] = await Promise.all([readFile17(input.reportPath), readFile17(input.evidencePath)]);
+  const [reportBytes, evidenceBytes] = await Promise.all([readFile18(input.reportPath), readFile18(input.evidencePath)]);
   if (reportBytes.byteLength > 2e6) throw new Error("report.md exceeds the 2 MB project-sync limit");
   const reportHtml = renderReportMarkdown(reportBytes.toString("utf8"));
   const reportHash = sha2562(reportHtml);
@@ -207657,7 +207788,7 @@ async function syncLiteratureProject(ctx, lib, input) {
   const aliases = aliasIndex(byId);
   let selectedIds = [...byId.keys()];
   if (input.selectionPath) {
-    const selection = JSON.parse(await readFile17(input.selectionPath, "utf8"));
+    const selection = JSON.parse(await readFile18(input.selectionPath, "utf8"));
     if (selection?.schema_version !== "1.0" || !Array.isArray(selection.evidence_ids) || !selection.evidence_ids.length) throw new Error("Selection JSON must contain schema_version 1.0 and evidence_ids");
     const requested = selection.evidence_ids.map(String);
     if (new Set(requested).size !== requested.length) throw new Error("Selection contains duplicate evidence IDs");
@@ -207703,7 +207834,7 @@ async function syncLiteratureProject(ctx, lib, input) {
   const priorityLevels = /* @__PURE__ */ new Map();
   for (const id of selectedIds) priorityLevels.set(id, { level: 1, reasons: [] });
   if (input.priorityRecommendationsPath) {
-    const bytes = await readFile17(input.priorityRecommendationsPath);
+    const bytes = await readFile18(input.priorityRecommendationsPath);
     const value = JSON.parse(bytes.toString("utf8"));
     if (value?.schema_version !== "1.0" || value?.artifact_type !== "literature-priority-recommendations") throw new Error("Unsupported priority recommendations artifact");
     if (value.scope !== input.projectSlug) {
@@ -207844,7 +207975,7 @@ async function syncLiteratureProject(ctx, lib, input) {
   }
   const savedNote = await ctx.web.getItem(lib, noteKey);
   noteVersion = versionOf10(savedNote);
-  const receipt = validateImportReceipt(JSON.parse(await readFile17(applied.receiptPath, "utf8")));
+  const receipt = validateImportReceipt(JSON.parse(await readFile18(applied.receiptPath, "utf8")));
   const syncedItems = { ...state?.synced_items };
   const actionsById = new Map(classified.actions.map((action) => [action.evidence_id, action]));
   for (const result of receipt.results) {
@@ -208177,8 +208308,8 @@ var aiSummaryContext = {
 var ai_summary_context_default = aiSummaryContext;
 
 // src/features/ai-summaries/apply.ts
-import { mkdir as mkdir17, rename as rename13, writeFile as writeFile18 } from "node:fs/promises";
-import { dirname as dirname23, join as join21 } from "node:path";
+import { mkdir as mkdir18, rename as rename14, writeFile as writeFile19 } from "node:fs/promises";
+import { dirname as dirname24, join as join22 } from "node:path";
 function dataOf11(item) {
   return item?.data ?? item ?? {};
 }
@@ -208193,14 +208324,14 @@ function timestampName5() {
   return (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
 }
 async function persistJson2(path, value) {
-  await mkdir17(dirname23(path), { recursive: true });
+  await mkdir18(dirname24(path), { recursive: true });
   const temporary = `${path}.tmp-${process.pid}`;
-  await writeFile18(temporary, `${JSON.stringify(value, null, 2)}
+  await writeFile19(temporary, `${JSON.stringify(value, null, 2)}
 `, "utf8");
-  await rename13(temporary, path);
+  await rename14(temporary, path);
 }
 function summaryDirectory(dataDir, library) {
-  return join21(dataDir, "ai-summaries", `${library.type}-${library.id}`);
+  return join22(dataDir, "ai-summaries", `${library.type}-${library.id}`);
 }
 function prepareAction(item, recommendation, mode, now3) {
   const data2 = dataOf11(item);
@@ -208281,8 +208412,8 @@ async function executeAiSummaries(ctx, library, input) {
   plan.plan_hash = aiSummaryPlanHash(plan);
   const root = summaryDirectory(ctx.config.dataDir, library);
   const stem = `${timestampName5()}-${String(plan.plan_hash).slice(-12)}`;
-  const planPath = join21(root, "plans", `${stem}.json`);
-  const receiptPath2 = join21(root, "receipts", `${stem}.json`);
+  const planPath = join22(root, "plans", `${stem}.json`);
+  const receiptPath2 = join22(root, "receipts", `${stem}.json`);
   await persistJson2(planPath, plan);
   if (input.dry_run) {
     return {
@@ -208442,8 +208573,8 @@ var apply_ai_summaries_default = applyAiSummaries;
 
 // src/features/review/project.ts
 import { createHash as createHash18, randomUUID as randomUUID5 } from "node:crypto";
-import { mkdir as mkdir18, open as open2, readFile as readFile18, rename as rename14, rm as rm2, writeFile as writeFile19 } from "node:fs/promises";
-import { basename as basename4, dirname as dirname24, join as join22 } from "node:path";
+import { mkdir as mkdir19, open as open3, readFile as readFile19, rename as rename15, rm as rm3, writeFile as writeFile20 } from "node:fs/promises";
+import { basename as basename4, dirname as dirname25, join as join23 } from "node:path";
 
 // src/features/review/schemas.ts
 var schemaVersion = external_exports.literal("1.0");
@@ -208570,7 +208701,7 @@ var pageCacheSchema = external_exports.object({
   text_status: external_exports.enum(["full_text", "no_text"]),
   page_labels: external_exports.array(nonBlank),
   pages: external_exports.array(pdfPageSchema).nonempty()
-}).strict().refine((cache2) => cache2.page_labels.length === cache2.pages.length && cache2.pages.every((page, i) => page.page === i + 1 && page.page_label === cache2.page_labels[i]), {
+}).strict().refine((cache3) => cache3.page_labels.length === cache3.pages.length && cache3.pages.every((page, i) => page.page === i + 1 && page.page_label === cache3.page_labels[i]), {
   path: ["pages"],
   message: "Expected physical pages in order with matching page labels"
 });
@@ -208598,7 +208729,7 @@ var parsePageCache = (input) => pageCacheSchema.safeParse(input);
 // src/features/review/project.ts
 function reviewDirectory(dataDir, library, slug) {
   const lib = reviewLibrarySchema.parse(library);
-  return join22(dataDir, "reviews", `${lib.type}-${lib.id}`, reviewSlugSchema.parse(slug));
+  return join23(dataDir, "reviews", `${lib.type}-${lib.id}`, reviewSlugSchema.parse(slug));
 }
 function textHash(text2) {
   return createHash18("sha256").update(text2, "utf8").digest("hex");
@@ -208608,25 +208739,25 @@ function hasFileError(error2, code) {
 }
 async function readReviewFile(path) {
   try {
-    return await readFile18(path, "utf8");
+    return await readFile19(path, "utf8");
   } catch (error2) {
     if (!hasFileError(error2, "ENOENT")) throw error2;
   }
 }
 async function writeReviewFile(path, content) {
-  await mkdir18(dirname24(path), { recursive: true, mode: 448 });
+  await mkdir19(dirname25(path), { recursive: true, mode: 448 });
   const temporary = `${path}.${randomUUID5()}.tmp`;
   try {
-    await writeFile19(temporary, content, { flag: "wx", mode: 384 });
-    await rename14(temporary, path);
+    await writeFile20(temporary, content, { flag: "wx", mode: 384 });
+    await rename15(temporary, path);
   } finally {
-    await rm2(temporary, { force: true });
+    await rm3(temporary, { force: true });
   }
 }
 async function withReviewWrite(directory, write) {
-  await mkdir18(directory, { recursive: true, mode: 448 });
-  const path = join22(directory, ".review-write.lock");
-  const lock = await open2(path, "wx", 384).catch((error2) => {
+  await mkdir19(directory, { recursive: true, mode: 448 });
+  const path = join23(directory, ".review-write.lock");
+  const lock = await open3(path, "wx", 384).catch((error2) => {
     if (hasFileError(error2, "EEXIST")) throw new Error("Another review write holds the project lock. Retry after it finishes.");
     throw error2;
   });
@@ -208634,14 +208765,14 @@ async function withReviewWrite(directory, write) {
     return await write();
   } finally {
     await lock.close();
-    await rm2(path);
+    await rm3(path);
   }
 }
 async function loadReviewProject(directory) {
-  const raw = await readReviewFile(join22(directory, "project.json"));
+  const raw = await readReviewFile(join23(directory, "project.json"));
   if (raw === void 0) throw new Error("Review project not found. Run review_project_init first.");
   const project4 = reviewProjectSchema.parse(JSON.parse(raw));
-  if (basename4(directory) !== project4.slug || basename4(dirname24(directory)) !== `${project4.library.type}-${project4.library.id}`) {
+  if (basename4(directory) !== project4.slug || basename4(dirname25(directory)) !== `${project4.library.type}-${project4.library.id}`) {
     throw new Error("Review project library or slug does not match its directory.");
   }
   return project4;
@@ -208666,7 +208797,7 @@ async function initReviewProject(dataDir, input, overwrite = false) {
   }
   const directory = reviewDirectory(dataDir, project4.library, project4.slug);
   return withReviewWrite(directory, async () => {
-    const path = join22(directory, "project.json");
+    const path = join23(directory, "project.json");
     const raw = await readReviewFile(path);
     if (raw !== void 0) {
       const existing = reviewProjectSchema.parse(JSON.parse(raw));
@@ -208746,15 +208877,15 @@ var reviewProjectInit = {
 var review_project_init_default = reviewProjectInit;
 
 // src/tools/review-corpus-build.ts
-import { isAbsolute as isAbsolute4 } from "node:path";
+import { isAbsolute as isAbsolute5 } from "node:path";
 
 // src/features/review/corpus.ts
-import { join as join26 } from "node:path";
+import { join as join28 } from "node:path";
 
 // src/features/review/corpus-text.ts
-import { join as join23 } from "node:path";
+import { join as join24 } from "node:path";
 function sourcePath(directory, subdir, key, hash3) {
-  return join23(directory, subdir, `${key}.${hash3}.json`);
+  return join24(directory, subdir, `${key}.${hash3}.json`);
 }
 async function storeUnpaginatedText(directory, attachmentKey, text2) {
   const hash3 = textHash(text2);
@@ -208819,8 +208950,8 @@ async function loadCorpusPages(directory, entry) {
 
 // src/features/review/local-text.ts
 import { constants as constants2 } from "node:fs";
-import { open as open3, readdir as readdir2, realpath } from "node:fs/promises";
-import { extname as extname2, isAbsolute as isAbsolute3, join as join24, relative } from "node:path";
+import { open as open4, readdir as readdir2, realpath } from "node:fs/promises";
+import { extname as extname2, isAbsolute as isAbsolute3, join as join25, relative } from "node:path";
 var LinkedFileError = class extends Error {
   code;
   path;
@@ -208855,13 +208986,13 @@ function foreignAbsolutePath(path, platform = process.platform) {
 async function confinedPath(root, parts, original) {
   try {
     const base = await realpath(root);
-    const target2 = await realpath(join24(base, ...parts));
+    const target2 = await realpath(join25(base, ...parts));
     const offset = relative(base, target2);
     if (isAbsolute3(offset) || offset.split(/[/\\]/u)[0] === "..") {
       throw new LinkedFileError(
         "linked_file_outside_base_dir",
-        `linked_file_outside_base_dir: ${original ?? join24(...parts)} is outside ${root}`,
-        { path: original ?? join24(root, ...parts) }
+        `linked_file_outside_base_dir: ${original ?? join25(...parts)} is outside ${root}`,
+        { path: original ?? join25(root, ...parts) }
       );
     }
     return target2;
@@ -208870,27 +209001,27 @@ async function confinedPath(root, parts, original) {
     if (hasFileError(error2, "ENOENT")) {
       throw new LinkedFileError(
         "linked_file_missing",
-        `linked_file_missing: ${original ?? join24(root, ...parts)}`,
-        { path: original ?? join24(root, ...parts) }
+        `linked_file_missing: ${original ?? join25(root, ...parts)}`,
+        { path: original ?? join25(root, ...parts) }
       );
     }
     throw error2;
   }
 }
 async function readBounded(path) {
-  const handle = await open3(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
+  const handle = await open4(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
   try {
-    const stat2 = await handle.stat();
-    if (!stat2.isFile()) throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path });
-    if (stat2.size > DEFAULT_PRECISE_MAX_BYTES) throw new Error("local_file_too_large");
-    const bytes = Buffer.allocUnsafe(stat2.size + 1);
+    const stat3 = await handle.stat();
+    if (!stat3.isFile()) throw new LinkedFileError("unsafe_local_path", "unsafe_local_path", { path });
+    if (stat3.size > DEFAULT_PRECISE_MAX_BYTES) throw new Error("local_file_too_large");
+    const bytes = Buffer.allocUnsafe(stat3.size + 1);
     let length = 0;
     while (length < bytes.length) {
       const { bytesRead } = await handle.read(bytes, length, bytes.length - length);
       if (!bytesRead) break;
       length += bytesRead;
     }
-    if (length !== stat2.size) throw new Error("local_file_changed");
+    if (length !== stat3.size) throw new Error("local_file_changed");
     return bytes.subarray(0, length);
   } finally {
     await handle.close();
@@ -208961,8 +209092,8 @@ async function readLocalTextCache(options, key) {
 
 // src/features/review/text-layer.ts
 import { randomUUID as randomUUID6 } from "node:crypto";
-import { mkdir as mkdir19, readFile as readFile19, rename as rename15, rm as rm3, writeFile as writeFile20 } from "node:fs/promises";
-import { join as join25 } from "node:path";
+import { mkdir as mkdir20, readFile as readFile20, rename as rename16, rm as rm4, writeFile as writeFile21 } from "node:fs/promises";
+import { join as join26 } from "node:path";
 var PAGE_SEPARATOR = "\n\n";
 function pageLocation(page, pageStart, start) {
   const paragraph2 = page.paragraphs.find((p) => start < p.char_end);
@@ -209036,35 +209167,35 @@ function locateQuote(pages, quote, options = {}) {
 async function renameWithRetry(from, to) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await rename15(from, to);
+      await rename16(from, to);
       return;
     } catch (error2) {
       const code = error2.code;
       if (attempt >= 8 || code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") throw error2;
-      await new Promise((resolve7) => setTimeout(resolve7, 20 * (attempt + 1)));
+      await new Promise((resolve8) => setTimeout(resolve8, 20 * (attempt + 1)));
     }
   }
 }
 async function getCachedPdfPages(cacheDir, attachmentKey, bytes) {
   const key = attachmentKeySchema.parse(attachmentKey);
   const hash3 = pdfContentHash(bytes);
-  const directory = join25(cacheDir, "pages");
-  const file = join25(directory, `${key}.${hash3}.json`);
+  const directory = join26(cacheDir, "pages");
+  const file = join26(directory, `${key}.${hash3}.json`);
   try {
-    const cached3 = parsePageCache(JSON.parse(await readFile19(file, "utf8")));
+    const cached3 = parsePageCache(JSON.parse(await readFile20(file, "utf8")));
     if (cached3.success && cached3.data.attachment_key === key && cached3.data.content_sha256 === hash3) return cached3.data;
   } catch (error2) {
     if (!(error2 instanceof SyntaxError) && error2.code !== "ENOENT") throw error2;
   }
   const extracted = await extractPdfPages(bytes);
   const cached2 = pageCacheSchema.parse({ schema_version: "1.0", attachment_key: key, ...extracted });
-  await mkdir19(directory, { recursive: true });
+  await mkdir20(directory, { recursive: true });
   const temporary = `${file}.${randomUUID6()}.tmp`;
   try {
-    await writeFile20(temporary, JSON.stringify(cached2) + "\n", { flag: "wx" });
+    await writeFile21(temporary, JSON.stringify(cached2) + "\n", { flag: "wx" });
     await renameWithRetry(temporary, file);
   } finally {
-    await rm3(temporary, { force: true });
+    await rm4(temporary, { force: true });
   }
   return cached2;
 }
@@ -209151,11 +209282,169 @@ async function listAttachmentAnnotations(router, library, attachmentKey) {
   return [...annotations.values()];
 }
 
+// src/features/review/zotero-data-dir.ts
+import { existsSync as existsSync12, readFileSync as readFileSync8 } from "node:fs";
+import { homedir as homedir8 } from "node:os";
+import { isAbsolute as isAbsolute4, join as join27, normalize as normalize3, resolve as resolve5 } from "node:path";
+var cache2;
+function readText(path) {
+  try {
+    return readFileSync8(path, "utf8");
+  } catch {
+    return "";
+  }
+}
+function hasLibrary(dir) {
+  return typeof dir === "string" && dir.length > 0 && existsSync12(join27(dir, "zotero.sqlite"));
+}
+function lastZoteroPref(text2, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(String.raw`^user_pref\("${escaped}",\s*(true|false|"(?:\\.|[^"\\])*")\);\s*$`, "gm");
+  let found;
+  for (const match of text2.matchAll(re)) {
+    const raw = match[1] ?? "";
+    if (raw === "true") found = true;
+    else if (raw === "false") found = false;
+    else {
+      try {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed === "string") found = parsed;
+      } catch {
+      }
+    }
+  }
+  return found;
+}
+function zoteroRoots2(env, platform, home) {
+  if (platform === "darwin") return [join27(home, "Library", "Application Support", "Zotero")];
+  if (platform === "win32") {
+    const appData = env.APPDATA || join27(home, "AppData", "Roaming");
+    return [join27(appData, "Zotero", "Zotero")];
+  }
+  return [join27(env.XDG_DATA_HOME || join27(home, ".zotero"), "zotero"), join27(home, ".zotero", "zotero")];
+}
+function listProfiles2(root) {
+  const text2 = readText(join27(root, "profiles.ini"));
+  const profiles = [];
+  let current;
+  for (const raw of text2.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("[")) {
+      if (current?.Path) profiles.push(current);
+      current = line.startsWith("[Profile") ? {} : void 0;
+      continue;
+    }
+    if (!current || !line.includes("=")) continue;
+    const eq = line.indexOf("=");
+    current[line.slice(0, eq)] = line.slice(eq + 1);
+  }
+  if (current?.Path) profiles.push(current);
+  return profiles.map((profile) => {
+    const relative2 = profile.IsRelative !== "0";
+    const path = profile.Path ?? "";
+    return { dir: relative2 ? resolve5(root, path) : path };
+  }).filter((profile) => profile.dir);
+}
+function profileHit(dir) {
+  const text2 = `${readText(join27(dir, "prefs.js"))}
+${readText(join27(dir, "user.js"))}`;
+  const useCustom = lastZoteroPref(text2, "extensions.zotero.useDataDir");
+  const dataDir = lastZoteroPref(text2, "extensions.zotero.dataDir");
+  const base = lastZoteroPref(text2, "extensions.zotero.baseAttachmentPath");
+  const basePath = typeof base === "string" && base ? base : void 0;
+  const custom3 = useCustom === false ? void 0 : typeof dataDir === "string" ? dataDir : void 0;
+  const locked = existsSync12(join27(dir, ".parentlock")) || existsSync12(join27(dir, "parent.lock"));
+  return { dir, locked, dataDir: custom3, base: basePath };
+}
+function dataDirFromFileLocation(location, attachmentKey) {
+  let raw = location.trim();
+  if (!/^file:/i.test(raw)) return void 0;
+  raw = raw.replace(/^file:\/\/localhost/i, "").replace(/^file:\/\//i, "");
+  try {
+    raw = decodeURIComponent(raw);
+  } catch {
+    return void 0;
+  }
+  if (/^\/[A-Za-z]:\//.test(raw)) raw = raw.slice(1);
+  const norm2 = raw.replace(/\\/g, "/");
+  const marker = `/storage/${attachmentKey}/`;
+  const at = norm2.indexOf(marker);
+  if (at <= 0) return void 0;
+  const dir = norm2.slice(0, at);
+  if (!(isAbsolute4(dir) || /^[A-Za-z]:\//.test(dir))) return void 0;
+  return normalize3(dir);
+}
+async function dataDirFromLocalApi(fetchImpl, port) {
+  const root = `http://127.0.0.1:${port}/api/users/0`;
+  let items = [];
+  try {
+    const response = await fetchImpl(`${root}/items?itemType=attachment&limit=8`, { signal: AbortSignal.timeout(800) });
+    if (!response.ok) return void 0;
+    const body = await response.json();
+    items = Array.isArray(body) ? body : [];
+  } catch {
+    return void 0;
+  }
+  for (const item of items) {
+    const data2 = item?.data ?? {};
+    const key = String(item?.key ?? data2.key ?? "");
+    if (!/^[A-Z0-9]{8}$/.test(key)) continue;
+    if (!["imported_file", "imported_url"].includes(String(data2.linkMode ?? ""))) continue;
+    if (!String(data2.contentType ?? "").toLowerCase().startsWith("application/pdf")) continue;
+    try {
+      const file = await fetchImpl(`${root}/items/${key}/file`, { redirect: "manual", signal: AbortSignal.timeout(800) });
+      const dir = dataDirFromFileLocation(file.headers.get("location") ?? "", key);
+      if (hasLibrary(dir)) return dir;
+    } catch {
+    }
+  }
+  return void 0;
+}
+function fromProfile(hit) {
+  if (hasLibrary(hit.dataDir)) {
+    return { zotero_data_dir: hit.dataDir, linked_attachment_base_dir: hit.base, source: "prefs" };
+  }
+  if (hasLibrary(hit.dir)) {
+    return { zotero_data_dir: hit.dir, linked_attachment_base_dir: hit.base, source: "prefs" };
+  }
+  return void 0;
+}
+async function detectZoteroDataDir(options = {}) {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const home = options.home ?? homedir8();
+  const port = options.port ?? Number(env.ZOTERO_LOCAL_PORT || 23119);
+  const cacheable = !options.fetchImpl && !options.roots && options.probeLocalApi !== false && options.home === void 0 && options.env === void 0 && options.platform === void 0;
+  const cacheKey2 = `${env.ZOTERO_DATA_DIR ?? ""}|${home}|${port}`;
+  if (cacheable && cache2 && cache2.key === cacheKey2 && Date.now() - cache2.at < 3e4) return cache2.value;
+  const detected = await detectUncached({ ...options, env, platform, home, port });
+  if (cacheable) cache2 = { key: cacheKey2, at: Date.now(), value: detected };
+  return detected;
+}
+async function detectUncached(options) {
+  const fromEnv = options.env.ZOTERO_DATA_DIR?.trim();
+  if (hasLibrary(fromEnv)) return { zotero_data_dir: fromEnv, source: "env" };
+  if (options.probeLocalApi !== false) {
+    const fromApi = await dataDirFromLocalApi(options.fetchImpl ?? globalThis.fetch, options.port);
+    if (fromApi) return { zotero_data_dir: fromApi, source: "local-api" };
+  }
+  const roots = options.roots ?? zoteroRoots2(options.env, options.platform, options.home);
+  const profiles = roots.flatMap((root) => listProfiles2(root).map((profile) => profileHit(profile.dir)));
+  profiles.sort((left, right) => Number(right.locked) - Number(left.locked));
+  for (const profile of profiles) {
+    const found = fromProfile(profile);
+    if (found) return found;
+  }
+  const fallback = join27(options.home, "Zotero");
+  if (hasLibrary(fallback)) return { zotero_data_dir: fallback, source: "default" };
+  return void 0;
+}
+
 // src/features/review/corpus.ts
 var MAX_REPORTED_ITEMS = 50;
 var NO_PDF = "missing_pdf";
 async function loadReviewCorpus(directory, project4) {
-  const raw = await readReviewFile(join26(directory, "corpus.json"));
+  const raw = await readReviewFile(join28(directory, "corpus.json"));
   if (raw === void 0) throw new Error("Review corpus not found. Run review_corpus_build first.");
   const corpus = reviewCorpusSchema.parse(JSON.parse(raw));
   if (project4 && corpus.project_sha256 && corpus.project_sha256 !== textHash(JSON.stringify(project4))) {
@@ -209225,12 +209514,20 @@ function normalizeDoi5(value) {
   const doi = field(value)?.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\/|^doi:\s*/i, "").replace(/[\s.]+$/u, "").toLowerCase();
   return doi && /^10\.\d{4,9}\/\S+$/u.test(doi) ? doi : null;
 }
-function localOptions(ctx, library, options) {
-  if (!ctx.local || !ctx.capabilities.localApi || !options.zotero_data_dir || library.type !== "user") return;
+async function localOptions(ctx, library, options) {
+  if (!ctx.local || !ctx.capabilities.localApi || library.type !== "user") return;
   const primary = ctx.router.defaultLibrary();
-  if (library.id === 0 || library.id === ctx.capabilities.cloud?.userID || primary.type === "user" && library.id === primary.id) {
+  const personal = library.id === 0 || library.id === ctx.capabilities.cloud?.userID || primary.type === "user" && library.id === primary.id;
+  if (!personal) return;
+  if (options.zotero_data_dir) {
     return { zotero_data_dir: options.zotero_data_dir, linked_attachment_base_dir: options.linked_attachment_base_dir };
   }
+  const detected = await detectZoteroDataDir();
+  if (!detected) return;
+  return {
+    zotero_data_dir: detected.zotero_data_dir,
+    linked_attachment_base_dir: options.linked_attachment_base_dir ?? detected.linked_attachment_base_dir
+  };
 }
 function cloudLibrary(ctx, library) {
   if (library.id !== 0) return library;
@@ -209261,17 +209558,17 @@ async function tryPdf(directory, entry, key, read, readFailure) {
     return false;
   }
   try {
-    const cache2 = await getCachedPdfPages(directory, key, bytes);
+    const cache3 = await getCachedPdfPages(directory, key, bytes);
     Object.assign(entry, {
-      text_status: cache2.text_status,
+      text_status: cache3.text_status,
       text_source: "pdf_bytes",
-      content_sha256: cache2.content_sha256,
+      content_sha256: cache3.content_sha256,
       page_mapping: "exact",
-      pages: cache2.pages.length,
-      page_labels: cache2.page_labels
+      pages: cache3.pages.length,
+      page_labels: cache3.page_labels
     });
-    if (cache2.text_status === "no_text") entry.notes.push("pdf_has_no_text_layer");
-    else entry.lang = detectReviewLanguage(cache2.pages.map((page) => page.text).join(" "), entry.lang);
+    if (cache3.text_status === "no_text") entry.notes.push("pdf_has_no_text_layer");
+    else entry.lang = detectReviewLanguage(cache3.pages.map((page) => page.text).join(" "), entry.lang);
     return true;
   } catch {
     entry.notes.push("pdf_extraction_failed");
@@ -209357,7 +209654,7 @@ async function buildEntry(directory, ctx, project4, item, options) {
       entry.notes.push(`multiple_pdfs:${pdfs.length}`);
       entry.other_attachment_keys = pdfs.slice(1).map(({ key }) => key);
     }
-    await acquireText(directory, ctx, library, entry, pdf, localOptions(ctx, library, options));
+    await acquireText(directory, ctx, library, entry, pdf, await localOptions(ctx, library, options));
     try {
       entry.annotations_count = (await listAttachmentAnnotations(ctx.router, library, pdf.key)).length;
     } catch {
@@ -209388,7 +209685,7 @@ async function buildReviewCorpus(directory, ctx, options = {}) {
   return withReviewWrite(directory, async () => {
     const project4 = await loadReviewProject(directory);
     const { items, missing } = await scopeItems(ctx.router, project4, options.max_items);
-    const previousRaw = await readReviewFile(join26(directory, "corpus.json"));
+    const previousRaw = await readReviewFile(join28(directory, "corpus.json"));
     const previous = previousRaw === void 0 ? [] : reviewCorpusSchema.parse(JSON.parse(previousRaw)).entries;
     const old = new Map(previous.map((entry) => [entry.item_key, entry]));
     const entries = [];
@@ -209405,7 +209702,7 @@ async function buildReviewCorpus(directory, ctx, options = {}) {
     }
     const corpus = { schema_version: "1.0", project_sha256: textHash(JSON.stringify(project4)), entries };
     const serialized = JSON.stringify(corpus) + "\n";
-    if (serialized !== previousRaw) await writeReviewFile(join26(directory, "corpus.json"), serialized);
+    if (serialized !== previousRaw) await writeReviewFile(join28(directory, "corpus.json"), serialized);
     const by_status = { full_text: 0, abstract_only: 0, no_text: 0 };
     const by_source = { pdf_bytes: 0, zotero_cloud_fulltext: 0, local_ft_cache: 0, none: 0 };
     const failures = missing.map((item_key) => ({ item_key, reasons: ["item_not_found"] }));
@@ -209439,7 +209736,7 @@ async function buildReviewCorpus(directory, ctx, options = {}) {
 }
 
 // src/tools/review-corpus-build.ts
-var directoryPath = external_exports.string().max(4096).refine((path) => isAbsolute4(path) && !path.includes("\0"), "Expected an absolute directory path");
+var directoryPath = external_exports.string().max(4096).refine((path) => isAbsolute5(path) && !path.includes("\0"), "Expected an absolute directory path");
 var reviewCorpusBuild = {
   name: "review_corpus_build",
   title: "Build a traceable review corpus from Zotero",
@@ -209448,7 +209745,7 @@ var reviewCorpusBuild = {
     ...reviewProjectArgs,
     force: external_exports.boolean().optional(),
     max_items: external_exports.number().int().positive().optional().describe("Abort before processing if the scope exceeds this size."),
-    zotero_data_dir: directoryPath.optional().describe("Enable local personal-library PDF and text cache reads when the desktop API is available."),
+    zotero_data_dir: directoryPath.optional().describe("Zotero data directory for local PDF bytes. When omitted, the workbench detects it from ZOTERO_DATA_DIR, the running local API, Zotero prefs, or ~/Zotero."),
     linked_attachment_base_dir: directoryPath.optional().describe("Base directory for ZotFile attachments: paths.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -209460,7 +209757,7 @@ var reviewCorpusBuild = {
 var review_corpus_build_default = reviewCorpusBuild;
 
 // src/features/review/evidence-store.ts
-import { join as join27 } from "node:path";
+import { join as join29 } from "node:path";
 
 // src/features/review/passages.ts
 function expandToSentenceBoundary(paragraph2, start, end) {
@@ -209551,7 +209848,7 @@ function isActiveEvidenceCard(card) {
   return !card.deleted_at;
 }
 async function readEvidence(directory) {
-  const raw = await readReviewFile(join27(directory, "evidence.jsonl")) ?? "";
+  const raw = await readReviewFile(join29(directory, "evidence.jsonl")) ?? "";
   const cards = [];
   const ids = /* @__PURE__ */ new Set();
   const highWater = /* @__PURE__ */ new Map();
@@ -209606,7 +209903,7 @@ async function persistEvidenceCards(directory, store, cards) {
   for (const card of cards) {
     if (!written.has(card.card_id)) lines.push(JSON.stringify(card));
   }
-  await writeReviewFile(join27(directory, "evidence.jsonl"), `${lines.join("\n")}
+  await writeReviewFile(join29(directory, "evidence.jsonl"), `${lines.join("\n")}
 `);
 }
 function evidenceSourceProblem(entry, verifiedSource, draftAttachment) {
@@ -209729,7 +210026,7 @@ async function addReviewEvidence(directory, drafts, verifiedSources) {
     if (newCards.length) {
       const separator = store.raw && !store.raw.endsWith("\n") ? "\n" : "";
       const appended = newCards.map((card) => JSON.stringify(card)).join("\n");
-      await writeReviewFile(join27(directory, "evidence.jsonl"), store.raw + separator + appended + "\n");
+      await writeReviewFile(join29(directory, "evidence.jsonl"), store.raw + separator + appended + "\n");
     }
     return { results, ...corruptionReport(store.corrupt_lines) };
   });
@@ -209855,11 +210152,11 @@ async function listReviewEvidence(directory, filters = {}) {
 
 // src/features/close-reading/notes.ts
 import { randomUUID as randomUUID8 } from "node:crypto";
-import { join as join31 } from "node:path";
+import { join as join33 } from "node:path";
 
 // src/features/review/notes-plan.ts
 import { createHash as createHash19, randomUUID as randomUUID7 } from "node:crypto";
-import { join as join28 } from "node:path";
+import { join as join30 } from "node:path";
 var PLAN_TYPE = "zotero-review-notes";
 var reviewNotesHashSchema = external_exports.string().regex(/^sha256:[0-9a-f]{64}$/u);
 var actionSchema = external_exports.object({
@@ -210024,14 +210321,14 @@ async function syncReviewNotes(directory, ctx, options) {
     library,
     evidence_sha256: textHash(store.raw)
   };
-  const plans = join28(directory, "zotero-notes");
+  const plans = join30(directory, "zotero-notes");
   if (options.confirm_plan_hash && options.dry_run !== false) {
     throw new Error("confirm_plan_hash given but dry_run is still true; pass dry_run: false to apply");
   }
   if (options.dry_run !== false) {
     const plan2 = await previewNotes(ctx, base, store.cards.filter(isActiveEvidenceCard));
     const plan_hash2 = planHash(plan2);
-    const plan_path2 = join28(plans, `${plan_hash2.slice(7)}.plan.json`);
+    const plan_path2 = join30(plans, `${plan_hash2.slice(7)}.plan.json`);
     await writeReviewFile(plan_path2, JSON.stringify({ plan_hash: plan_hash2, ...plan2 }, null, 2) + "\n");
     const summary = { create: 0, update: 0, unchanged: 0, conflict: 0 };
     for (const action of plan2.actions) summary[action.decision]++;
@@ -210039,7 +210336,7 @@ async function syncReviewNotes(directory, ctx, options) {
   }
   const plan_hash = reviewNotesHashSchema.parse(options.confirm_plan_hash);
   if (!ctx.web.canWrite) throw new Error("Saving review notes requires a Zotero write connection. Call setup_status.");
-  const plan_path = join28(plans, `${plan_hash.slice(7)}.plan.json`);
+  const plan_path = join30(plans, `${plan_hash.slice(7)}.plan.json`);
   const raw = await readReviewFile(plan_path);
   if (!raw) throw new Error("No review note plan for this hash. Run dry_run first and pass its plan_hash as confirm_plan_hash.");
   const { plan_hash: savedHash, ...payload } = JSON.parse(raw);
@@ -210049,7 +210346,7 @@ async function syncReviewNotes(directory, ctx, options) {
     throw new Error("The review note plan targets a different project or Zotero library.");
   }
   if (plan.evidence_sha256 !== base.evidence_sha256) throw new Error("Evidence changed since preview. Run dry_run again.");
-  const receipt_path = join28(plans, `${plan_hash.slice(7)}.${randomUUID7()}.receipt.json`);
+  const receipt_path = join30(plans, `${plan_hash.slice(7)}.${randomUUID7()}.receipt.json`);
   const started_at = (/* @__PURE__ */ new Date()).toISOString();
   const results = plan.actions.map(({ item_key, note_key, expected_version }) => ({ item_key, note_key, zotero_version: expected_version, outcome: "pending" }));
   const persist4 = async () => {
@@ -210400,7 +210697,7 @@ function parseReadingNote(html, itemKey4) {
 }
 
 // src/features/close-reading/reading.ts
-import { join as join30 } from "node:path";
+import { join as join32 } from "node:path";
 
 // src/features/review/annotations.ts
 function annotationPage(position) {
@@ -210645,10 +210942,10 @@ var cloudAnnotationNotice = "Cloud reads can omit unsynced Zotero annotations.";
 // src/features/close-reading/sources.ts
 import { createHash as createHash20 } from "node:crypto";
 import { readdir as readdir3 } from "node:fs/promises";
-import { join as join29 } from "node:path";
+import { join as join31 } from "node:path";
 function readingDirectory(dataDir, library, itemKey4) {
   const lib = reviewLibrarySchema.parse(library);
-  return join29(dataDir, "close-readings", `${lib.type}-${lib.id}`, attachmentKeySchema.parse(itemKey4));
+  return join31(dataDir, "close-readings", `${lib.type}-${lib.id}`, attachmentKeySchema.parse(itemKey4));
 }
 async function listItemPdfs(ctx, library, itemKey4) {
   const item = await ctx.router.getItem(itemKey4, { library });
@@ -210656,7 +210953,7 @@ async function listItemPdfs(ctx, library, itemKey4) {
   return { item: itemData(item), pdfs: await listReviewPdfs(ctx.router, library, itemKey4) };
 }
 function cacheFile(directory, key, hash3) {
-  return join29(directory, "pages", `${key}.${hash3}.json`);
+  return join31(directory, "pages", `${key}.${hash3}.json`);
 }
 async function readCache2(directory, key, hash3) {
   const raw = await readReviewFile(cacheFile(directory, key, hash3));
@@ -210669,23 +210966,23 @@ async function readCache2(directory, key, hash3) {
   }
 }
 async function reuseReviewCache(ctx, library, directory, key, hash3) {
-  const root = join29(ctx.config.dataDir, "reviews", `${library.type}-${library.id}`);
+  const root = join31(ctx.config.dataDir, "reviews", `${library.type}-${library.id}`);
   const candidates = await readdir3(root, { withFileTypes: true }).catch((error2) => {
     if (hasFileError(error2, "ENOENT")) return [];
     throw error2;
   });
   for (const candidate of candidates) {
     if (!candidate.isDirectory()) continue;
-    const cache2 = await readCache2(join29(root, candidate.name), key, hash3);
-    if (cache2) {
-      await writeReviewFile(cacheFile(directory, key, hash3), JSON.stringify(cache2) + "\n");
-      return cache2;
+    const cache3 = await readCache2(join31(root, candidate.name), key, hash3);
+    if (cache3) {
+      await writeReviewFile(cacheFile(directory, key, hash3), JSON.stringify(cache3) + "\n");
+      return cache3;
     }
   }
 }
 async function acquirePdf(directory, ctx, library, pdf, options, previous) {
   const base = { attachment_key: pdf.key, attachment_version: pdf.version };
-  const local = localOptions(ctx, library, options);
+  const local = await localOptions(ctx, library, options);
   const primary = ctx.router.defaultLibrary();
   const personal = library.type === "user" && (library.id === 0 || primary.type === "user" && library.id === primary.id);
   const localFileApi = ctx.web.canWrite && !ctx.web.hasKey;
@@ -210720,13 +211017,13 @@ async function acquirePdf(directory, ctx, library, pdf, options, previous) {
   const cached2 = await readCache2(directory, pdf.key, content_sha256) ?? (bytes ? await reuseReviewCache(ctx, library, directory, pdf.key, content_sha256) : void 0);
   if (!cached2 && !bytes) return { ...base, status: "unreadable" };
   try {
-    const cache2 = cached2 ?? await getCachedPdfPages(directory, pdf.key, bytes);
+    const cache3 = cached2 ?? await getCachedPdfPages(directory, pdf.key, bytes);
     return {
       ...base,
       content_sha256,
       byte_md5,
-      pages: cache2.pages.length,
-      status: cache2.text_status === "full_text" ? "pdf_text" : "no_text"
+      pages: cache3.pages.length,
+      status: cache3.text_status === "full_text" ? "pdf_text" : "no_text"
     };
   } catch {
     return { ...base, content_sha256, byte_md5, status: "extraction_failed" };
@@ -210771,8 +211068,8 @@ async function preparedPages(directory, prepared, attachment2) {
   }
   const source = prepared.attachments.find(({ attachment_key }) => attachment_key === attachment2);
   if (source?.status !== "pdf_text" || !source.content_sha256) return;
-  const cache2 = await readCache2(directory, attachment2, source.content_sha256);
-  return cache2?.text_status === "full_text" ? cache2.pages : void 0;
+  const cache3 = await readCache2(directory, attachment2, source.content_sha256);
+  return cache3?.text_status === "full_text" ? cache3.pages : void 0;
 }
 
 // src/features/close-reading/reading.ts
@@ -210807,7 +211104,7 @@ async function readJson(path, schema) {
   return raw === void 0 ? void 0 : schema.parse(JSON.parse(raw));
 }
 function loadReading(directory) {
-  return readJson(join30(directory, "reading.json"), readingSchema);
+  return readJson(join32(directory, "reading.json"), readingSchema);
 }
 async function requireReading(directory) {
   const reading = await loadReading(directory);
@@ -210815,10 +211112,10 @@ async function requireReading(directory) {
   return reading;
 }
 function loadPrepared(directory) {
-  return readJson(join30(directory, "prepared.json"), preparedSchema);
+  return readJson(join32(directory, "prepared.json"), preparedSchema);
 }
 async function saveReading(directory, reading) {
-  await writeReviewFile(join30(directory, "reading.json"), JSON.stringify(readingSchema.parse(reading), null, 2) + "\n");
+  await writeReviewFile(join32(directory, "reading.json"), JSON.stringify(readingSchema.parse(reading), null, 2) + "\n");
 }
 function latestSnapshot(reading, prepared) {
   return prepared && prepared.revision > (reading?.revision ?? 0) ? prepared.annotations_snapshot : reading?.annotations_snapshot;
@@ -210836,7 +211133,7 @@ async function prepareReading(directory, ctx, library, itemKey4, options) {
     const revision2 = Math.max(reading?.revision ?? 0, previous?.revision ?? 0) + 1;
     const prepared = await acquireSources(directory, ctx, library, itemKey4, revision2, options, previous);
     mergePreparedSnapshot(prepared, reading, previous);
-    await writeReviewFile(join30(directory, "prepared.json"), JSON.stringify(preparedSchema.parse(prepared)) + "\n");
+    await writeReviewFile(join32(directory, "prepared.json"), JSON.stringify(preparedSchema.parse(prepared)) + "\n");
     if (reading?.units?.some((unit) => unit.source !== "user_annotation" && !unit.annotation_key)) {
       const kept = reading.units.filter((unit) => unit.source === "user_annotation" || Boolean(unit.annotation_key));
       const keptIds = new Set(kept.map((unit) => unit.unit_id));
@@ -211088,7 +211385,7 @@ async function submitReading(directory, revision2, draft) {
       if (refs.has(entry.ref)) throw new Error(`Duplicate close-reading reference ${entry.ref}.`);
       refs.set(entry.ref, newId());
     }
-    const resolve7 = (ref) => {
+    const resolve8 = (ref) => {
       const id = refs.get(ref);
       if (!id) throw new Error(`Unknown close-reading unit reference ${ref}.`);
       return id;
@@ -211103,7 +211400,7 @@ async function submitReading(directory, revision2, draft) {
         throw new Error("AI excerpts require an explicit attachment_key with prepared PDF text.");
       }
       reading.units.push(await verify({
-        unit_id: resolve7(entry.ref),
+        unit_id: resolve8(entry.ref),
         kind: entry.kind,
         source: "ai_close_reading",
         role: entry.role ?? "other",
@@ -211118,13 +211415,13 @@ async function submitReading(directory, revision2, draft) {
     for (const entry of submitted) {
       if (entry.kind !== "ai_synthesis") continue;
       const unit = updateSupport({
-        unit_id: resolve7(entry.ref),
+        unit_id: resolve8(entry.ref),
         kind: entry.kind,
         role: entry.role ?? "other",
         source: "ai_close_reading",
         attachment_key: null,
         claim: entry.claim,
-        supports: [...new Set(entry.supports.map(resolve7))],
+        supports: [...new Set(entry.supports.map(resolve8))],
         quote_status: "not_applicable",
         page_source: "none"
       }, byId, reading.text_status);
@@ -211133,7 +211430,7 @@ async function submitReading(directory, revision2, draft) {
     }
     for (const section2 of sectionNames) {
       const members = draft.sections?.[section2];
-      if (members) reading.sections[section2] = [...new Set(members.map(resolve7))];
+      if (members) reading.sections[section2] = [...new Set(members.map(resolve8))];
     }
     reading.question = draft.question ?? reading.question;
     reading.lang = draft.lang ?? reading.lang;
@@ -211222,12 +211519,12 @@ async function syncReadingNote(directory, ctx, options) {
       () => ctx.web.getItem(library, reading.item_key),
       (page) => ctx.web.getItemChildren(library, reading.item_key, { ...page, itemType: "note", includeTrashed: true })
     );
-    const baselinePath = join31(directory, "write-baseline.json");
+    const baselinePath = join33(directory, "write-baseline.json");
     const baselineRaw = await readReviewFile(baselinePath);
     const baseline = baselineRaw ? baselineSchema.parse(JSON.parse(baselineRaw)) : void 0;
     const baselineMatches = (note) => baseline && sameLibrary(baseline.library, library) && baseline.write_channel === write_channel && baseline.note_key === note.key && baseline.normalized_html_sha256 === noteHash(note.html);
-    const plans = join31(directory, "zotero-notes");
-    const planPath = (hash3) => join31(plans, `${hash3.slice(7)}.plan.json`);
+    const plans = join33(directory, "zotero-notes");
+    const planPath = (hash3) => join33(plans, `${hash3.slice(7)}.plan.json`);
     const stableKey = managedNoteKey(reading.item_key);
     if (options.dry_run !== false) {
       const takeover = options.takeover === true;
@@ -211287,7 +211584,7 @@ async function syncReadingNote(directory, ctx, options) {
       );
     }
     const { action } = plan;
-    const receipt_path = join31(plans, `${plan_hash.slice(7)}.${randomUUID8()}.receipt.json`);
+    const receipt_path = join33(plans, `${plan_hash.slice(7)}.${randomUUID8()}.receipt.json`);
     const receipt = {
       receipt_type: planType,
       plan_hash,
@@ -211606,10 +211903,10 @@ var reviewEvidenceRemove = {
 };
 
 // src/tools/review-draft.ts
-import { basename as basename6, dirname as dirname25, isAbsolute as isAbsolute5, resolve as resolve5 } from "node:path";
+import { basename as basename6, dirname as dirname26, isAbsolute as isAbsolute6, resolve as resolve6 } from "node:path";
 
 // src/features/review/render.ts
-import { basename as basename5, join as join33 } from "node:path";
+import { basename as basename5, join as join35 } from "node:path";
 
 // src/features/review/draft-sources.ts
 async function loadDraftSources(directory) {
@@ -211651,7 +211948,7 @@ function resolveDraftReference(reference3, sources) {
 }
 
 // src/features/review/verify.ts
-import { join as join32 } from "node:path";
+import { join as join34 } from "node:path";
 
 // src/features/review/draft-markers.ts
 var MARKER2 = /[\[［][^\S\r\n]*[@＠][^\[［\]］\r\n]*[\]］]/gu;
@@ -212253,7 +212550,7 @@ async function auditDraft(directory, draft, path, apply, writing_mode) {
   };
 }
 async function verifyReviewDraft(directory, draft, writeReport = false, applySemantic, writingMode) {
-  const report_path = join32(directory, "verification.json");
+  const report_path = join34(directory, "verification.json");
   const verdicts = applySemantic === void 0 ? void 0 : semanticApplySchema.parse(applySemantic);
   if (!writeReport && !verdicts) return auditDraft(directory, draft, report_path, void 0, writingMode);
   return withReviewWrite(directory, async () => {
@@ -212730,7 +213027,7 @@ async function exportReviewDraft(directory, draft, options, ctx) {
       if (options.format === "docx" || options.format === "odf_scan") uris.set(key, zoteroItemUri(library, key, item, ctx));
     }
     const extension = { markdown: "md", docx: "docx", pandoc: "pandoc.md", rtf_scan: "rtf", odf_scan: "odf-scan.md" }[options.format];
-    const base = join33(directory, "exports", `draft.${styleId}`);
+    const base = join35(directory, "exports", `draft.${styleId}`);
     const path = `${base}.${extension}`;
     const audit_path = `${path}.audit.md`;
     const bibliography_audit = await reviewBibliographyAudit(directory, draft, sources, markers, clusters, items, data2);
@@ -212811,7 +213108,7 @@ ${references.join("\n\n")}` : "") + "\n";
 var draftArgs = {
   ...reviewProjectArgs,
   slug: reviewProjectArgs.slug.optional(),
-  project_dir: external_exports.string().refine(isAbsolute5, "Use an absolute review project directory.").optional().describe("Managed review project directory, as an alternative to slug and library."),
+  project_dir: external_exports.string().refine(isAbsolute6, "Use an absolute review project directory.").optional().describe("Managed review project directory, as an alternative to slug and library."),
   draft_text: external_exports.string().regex(/\S/u).optional().describe("Inline Markdown draft."),
   draft_file: external_exports.string().regex(/\S/u).optional().describe("Absolute draft path, or a path relative to the project directory.")
 };
@@ -212825,15 +213122,15 @@ async function readDraft(args, ctx) {
     if (args.library_type !== void 0 || args.library_id !== void 0) {
       throw new Error("Use library selectors with slug.");
     }
-    directory = resolve5(args.project_dir);
-    const parent = /^(user|group)-(\d+)$/u.exec(basename6(dirname25(directory)));
+    directory = resolve6(args.project_dir);
+    const parent = /^(user|group)-(\d+)$/u.exec(basename6(dirname26(directory)));
     if (!parent) throw new Error("project_dir must be a managed review project directory.");
     const library = reviewLibrarySchema.parse({ type: parent[1], id: Number(parent[2]) });
-    if (directory !== resolve5(reviewDirectory(ctx.config.dataDir, library, basename6(directory)))) {
+    if (directory !== resolve6(reviewDirectory(ctx.config.dataDir, library, basename6(directory)))) {
       throw new Error("project_dir must be a managed review project directory.");
     }
   }
-  const draft = args.draft_text ?? await readReviewFile(resolve5(directory, args.draft_file));
+  const draft = args.draft_text ?? await readReviewFile(resolve6(directory, args.draft_file));
   if (!draft?.trim()) throw new Error("Draft is missing or empty.");
   return { directory, draft };
 }
@@ -212874,10 +213171,10 @@ var reviewExport = {
 };
 
 // src/tools/review-outline-check.ts
-import { isAbsolute as isAbsolute6 } from "node:path";
+import { isAbsolute as isAbsolute7 } from "node:path";
 
 // src/features/review/outline.ts
-import { join as join34 } from "node:path";
+import { join as join36 } from "node:path";
 var outlineSchema = external_exports.object({
   schema_version: external_exports.literal("1.0").optional(),
   sections: external_exports.array(external_exports.object({
@@ -213002,7 +213299,7 @@ var ALL_SEVERITIES = { ...SEVERITY, ...STANDARD_SEVERITY };
 async function checkReviewOutline(directory, options = {}) {
   const { writing_mode } = options;
   const filename = options.outline_file ?? "outline.json";
-  const raw = options.outline_text ?? await readReviewFile(join34(directory, filename));
+  const raw = options.outline_text ?? await readReviewFile(join36(directory, filename));
   if (raw === void 0) throw new Error(`Outline file not found: ${filename}.`);
   const format = options.outline_text !== void 0 || /\.(?:md|markdown)$/iu.test(filename) ? "markdown" : "json";
   const sections = format === "json" ? jsonSections(raw, !!writing_mode) : markdownSections(raw, !!writing_mode);
@@ -213114,7 +213411,7 @@ var reviewOutlineCheck = {
     ...reviewProjectArgs,
     writing_mode: writingModeSchema.optional().describe("Check required moves and \u4EC5\u6709\u6458\u8981 labels for a proposal background or manuscript introduction."),
     outline_text: external_exports.string().optional().describe("Inline Markdown outline."),
-    outline_file: external_exports.string().regex(/\.(?:json|md|markdown)$/iu).refine((file) => !isAbsolute6(file) && !file.split(/[/\\]/u).includes("..") && !file.includes("\0"), "Use a path relative to the review project.").optional().describe("Project-relative JSON or Markdown outline. Default outline.json.")
+    outline_file: external_exports.string().regex(/\.(?:json|md|markdown)$/iu).refine((file) => !isAbsolute7(file) && !file.split(/[/\\]/u).includes("..") && !file.includes("\0"), "Use a path relative to the review project.").optional().describe("Project-relative JSON or Markdown outline. Default outline.json.")
   },
   annotations: { readOnlyHint: true, openWorldHint: false },
   handler: async (args, ctx) => {
@@ -213145,8 +213442,8 @@ var zoteroApplyReviewNotes = {
 
 // src/features/artifact-notes/apply.ts
 import { createHash as createHash21 } from "node:crypto";
-import { mkdir as mkdir20, writeFile as writeFile21 } from "node:fs/promises";
-import { join as join35 } from "node:path";
+import { mkdir as mkdir21, writeFile as writeFile22 } from "node:fs/promises";
+import { join as join37 } from "node:path";
 var artifactPlanHashSchema = external_exports.string().regex(/^sha256:[0-9a-f]{64}$/u);
 var tagSuffixSchema = external_exports.string().trim().min(1).max(80).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/u);
 var planSchema3 = external_exports.object({
@@ -213171,8 +213468,8 @@ function noteHtml2(title, html) {
 ${html}`;
 }
 async function planDir(dataDir) {
-  const directory = join35(dataDir, "artifact-notes");
-  await mkdir20(directory, { recursive: true });
+  const directory = join37(dataDir, "artifact-notes");
+  await mkdir21(directory, { recursive: true });
   return directory;
 }
 function buildPlan(library, args) {
@@ -213198,9 +213495,9 @@ async function applyArtifactNote(ctx, library, args) {
   const plan = buildPlan(library, args);
   const plan_hash = hashPlan(plan);
   const directory = await planDir(ctx.config.dataDir);
-  const plan_path = join35(directory, `${plan_hash.slice(7)}.plan.json`);
+  const plan_path = join37(directory, `${plan_hash.slice(7)}.plan.json`);
   if (args.dry_run !== false) {
-    await writeFile21(plan_path, `${JSON.stringify({ plan_hash, ...plan }, null, 2)}
+    await writeFile22(plan_path, `${JSON.stringify({ plan_hash, ...plan }, null, 2)}
 `, "utf8");
     return {
       dry_run: true,
@@ -213218,7 +213515,7 @@ async function applyArtifactNote(ctx, library, args) {
     throw new Error("confirm_plan_hash does not match the current artifact note plan. Re-run dry_run and confirm the new plan_hash.");
   }
   if (!ctx.web.canWrite) throw new Error("Saving artifact notes requires a Zotero write connection. Call setup_status.");
-  await writeFile21(plan_path, `${JSON.stringify({ plan_hash, ...plan }, null, 2)}
+  await writeFile22(plan_path, `${JSON.stringify({ plan_hash, ...plan }, null, 2)}
 `, "utf8");
   const created = await ctx.web.writeItems(library, [{
     itemType: "note",
@@ -213365,7 +213662,7 @@ async function importReadingNote(directory, ctx, library, itemKey4, options) {
 // src/tools/close-reading.ts
 var target = { ...libraryArgs, item_key: attachmentKeySchema };
 var localPdfPaths = {
-  zotero_data_dir: directoryPath.optional().describe("Optional Zotero data directory for local personal-library PDF bytes."),
+  zotero_data_dir: directoryPath.optional().describe("Zotero data directory for local personal-library PDF bytes. When omitted, the workbench detects it from ZOTERO_DATA_DIR, the running local API, Zotero prefs, or ~/Zotero."),
   linked_attachment_base_dir: directoryPath.optional().describe("Optional local base directory for relative linked PDFs.")
 };
 var paging = {
@@ -213715,10 +214012,10 @@ async function buildContext(config2, overrides = {}) {
   const capabilities = await probeCapabilities(config2, { web, local, logger });
   const router = new LibraryRouter({ config: config2, capabilities, web, local });
   const schema = new SchemaService({ web });
-  const styles2 = new StyleResolver({ cacheDir: join36(config2.dataDir, "csl-styles") });
+  const styles2 = new StyleResolver({ cacheDir: join38(config2.dataDir, "csl-styles") });
   const translation = new TranslationServerClient(config2.translationServerUrl, fetcher);
   const search = new SearchIndex({ embedder: createEmbeddingProvider(config2, logger), logger });
-  const searchIndexPath = join36(
+  const searchIndexPath = join38(
     config2.dataDir,
     overrides.zoteroUserId !== void 0 ? `search-index-${overrides.zoteroUserId}.json` : "search-index.json"
   );
@@ -213921,12 +214218,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve7) => {
+    return new Promise((resolve8) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve7();
+        resolve8();
       } else {
-        this._stdout.once("drain", resolve7);
+        this._stdout.once("drain", resolve8);
       }
     });
   }
@@ -214615,12 +214912,12 @@ var promisifyStore = (passedStore) => {
   const legacyStore = passedStore;
   class PromisifiedStore {
     async increment(key) {
-      return new Promise((resolve7, reject) => {
+      return new Promise((resolve8, reject) => {
         legacyStore.incr(
           key,
           (error2, totalHits, resetTime) => {
             if (error2) reject(error2);
-            resolve7({ totalHits, resetTime });
+            resolve8({ totalHits, resetTime });
           }
         );
       });
@@ -214769,9 +215066,9 @@ var rateLimit = (passedOptions) => {
   }
   const middleware = handleAsyncErrors(
     async (request, response, next) => {
-      const closePromise = config2.skipFailedRequests && new Promise((resolve7) => response.once("close", resolve7));
-      const finishPromise = (config2.skipFailedRequests || config2.skipSuccessfulRequests) && new Promise((resolve7) => response.once("finish", resolve7));
-      const errorPromise = config2.skipFailedRequests && new Promise((resolve7) => response.once("error", resolve7));
+      const closePromise = config2.skipFailedRequests && new Promise((resolve8) => response.once("close", resolve8));
+      const finishPromise = (config2.skipFailedRequests || config2.skipSuccessfulRequests) && new Promise((resolve8) => response.once("finish", resolve8));
+      const errorPromise = config2.skipFailedRequests && new Promise((resolve8) => response.once("error", resolve8));
       const skip = await config2.skip(request, response);
       if (skip) {
         next();
@@ -215314,7 +215611,7 @@ var readBodyDirect = (request) => {
     request[bodyBufferKey] = buffered;
     return Promise.resolve(buffered);
   }
-  const promise = new Promise((resolve7, reject) => {
+  const promise = new Promise((resolve8, reject) => {
     const chunks2 = [];
     let settled = false;
     const finish = (callback) => {
@@ -215332,7 +215629,7 @@ var readBodyDirect = (request) => {
         else if (recovered === void 0) reject(error2 ?? normalizeAbortError(request, incoming));
         else {
           request[bodyBufferKey] = recovered;
-          resolve7(recovered);
+          resolve8(recovered);
         }
       });
       return true;
@@ -215344,7 +215641,7 @@ var readBodyDirect = (request) => {
       finish(() => {
         const buffer = chunks2.length === 1 ? chunks2[0] : Buffer.concat(chunks2);
         request[bodyBufferKey] = buffer;
-        resolve7(buffer);
+        resolve8(buffer);
       });
     };
     const onError = (error2) => {
@@ -215535,8 +215832,8 @@ var Response$1 = class Response$12 {
   #body;
   #init;
   [getResponseCache]() {
-    const cache2 = this[cacheKey];
-    const liveHeaders = cache2 && cache2[2] instanceof Headers ? cache2[2] : void 0;
+    const cache3 = this[cacheKey];
+    const liveHeaders = cache3 && cache3[2] instanceof Headers ? cache3[2] : void 0;
     delete this[cacheKey];
     return this[responseCache] ||= new GlobalResponse(this.#body, liveHeaders ? {
       status: this.#init?.status,
@@ -215564,10 +215861,10 @@ var Response$1 = class Response$12 {
     ];
   }
   get headers() {
-    const cache2 = this[cacheKey];
-    if (cache2) {
-      if (!(cache2[2] instanceof Headers)) cache2[2] = new Headers(cache2[2] || (cache2[1] === null ? void 0 : { "content-type": defaultContentType }));
-      return cache2[2];
+    const cache3 = this[cacheKey];
+    if (cache3) {
+      if (!(cache3[2] instanceof Headers)) cache3[2] = new Headers(cache3[2] || (cache3[1] === null ? void 0 : { "content-type": defaultContentType }));
+      return cache3[2];
     }
     return this[getResponseCache]().headers;
   }
@@ -215891,7 +216188,7 @@ var responseViaResponseObject = async (res, outgoing, options = {}) => {
         });
         if (!chunk3) {
           if (i === 1) {
-            await new Promise((resolve7) => setTimeout(resolve7));
+            await new Promise((resolve8) => setTimeout(resolve8));
             maxReadCount = 3;
             continue;
           }
@@ -216626,9 +216923,9 @@ data:
       const initRequest = messages.find((m) => isInitializeRequest(m));
       const clientProtocolVersion = initRequest ? initRequest.params.protocolVersion : req.headers.get("mcp-protocol-version") ?? DEFAULT_NEGOTIATED_PROTOCOL_VERSION;
       if (this._enableJsonResponse) {
-        return new Promise((resolve7) => {
+        return new Promise((resolve8) => {
           this._streamMapping.set(streamId, {
-            resolveJson: resolve7,
+            resolveJson: resolve8,
             cleanup: () => {
               this._streamMapping.delete(streamId);
             }
@@ -217377,8 +217674,8 @@ async function startHttp(serverOrFactory, opts = {}) {
   app.get(path, ...limiter, ...guards, wrap);
   app.delete(path, ...limiter, ...guards, wrap);
   app.use((_req, res) => res.status(404).json({ error: `Not found. MCP endpoint is ${path}.` }));
-  const httpServer = await new Promise((resolve7) => {
-    const s = app.listen(opts.port ?? 0, host, () => resolve7(s));
+  const httpServer = await new Promise((resolve8) => {
+    const s = app.listen(opts.port ?? 0, host, () => resolve8(s));
   });
   const address = httpServer.address();
   const port = typeof address === "object" && address ? address.port : opts.port;
@@ -217390,7 +217687,7 @@ async function startHttp(serverOrFactory, opts = {}) {
 
 // src/auth/router.ts
 var import_express11 = __toESM(require_express2(), 1);
-import { join as join37 } from "node:path";
+import { join as join39 } from "node:path";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/auth/router.js
 var import_express10 = __toESM(require_express2(), 1);
@@ -218103,8 +218400,8 @@ function renderConsentPage({ authId, clientName, redirectHost, error: error2 }) 
 
 // src/auth/store.ts
 import { createCipheriv, createDecipheriv, createHash as createHash23, randomBytes as randomBytes2 } from "node:crypto";
-import { readFile as readFile20, writeFile as writeFile22, rename as rename16, mkdir as mkdir21 } from "node:fs/promises";
-import { dirname as dirname26 } from "node:path";
+import { readFile as readFile21, writeFile as writeFile23, rename as rename17, mkdir as mkdir22 } from "node:fs/promises";
+import { dirname as dirname27 } from "node:path";
 var MemoryStore2 = class {
   clients = /* @__PURE__ */ new Map();
   access = /* @__PURE__ */ new Map();
@@ -218196,7 +218493,7 @@ var FileStore = class _FileStore extends MemoryStore2 {
   async load() {
     let raw;
     try {
-      raw = await readFile20(this.path, "utf8");
+      raw = await readFile21(this.path, "utf8");
     } catch {
       return;
     }
@@ -218229,9 +218526,9 @@ var FileStore = class _FileStore extends MemoryStore2 {
       const tag = cipher.getAuthTag();
       const payload = Buffer.concat([iv, tag, ct]).toString("base64");
       const tmp = `${this.path}.tmp-${randomBytes2(6).toString("hex")}`;
-      await mkdir21(dirname26(this.path), { recursive: true });
-      await writeFile22(tmp, payload);
-      await rename16(tmp, this.path);
+      await mkdir22(dirname27(this.path), { recursive: true });
+      await writeFile23(tmp, payload);
+      await rename17(tmp, this.path);
     })();
     return this.writing;
   }
@@ -218836,7 +219133,7 @@ async function buildOAuth(config2, hooks = {}) {
   let store;
   if (config2.oauth.store === "file") {
     if (!config2.oauth.tokenSecret) throw new Error("store=file requires ZOTEUS_OAUTH_TOKEN_SECRET");
-    store = await FileStore.open(join37(config2.dataDir, "oauth-store.json"), config2.oauth.tokenSecret);
+    store = await FileStore.open(join39(config2.dataDir, "oauth-store.json"), config2.oauth.tokenSecret);
   } else {
     store = new MemoryStore2();
   }
@@ -218935,7 +219232,7 @@ function createMetrics() {
 }
 
 // src/lib/lifecycle.ts
-var withDeadline = (p, ms) => Promise.race([p, new Promise((resolve7) => setTimeout(resolve7, ms).unref?.())]);
+var withDeadline = (p, ms) => Promise.race([p, new Promise((resolve8) => setTimeout(resolve8, ms).unref?.())]);
 async function gracefulShutdown(tasks) {
   const deadline = tasks.timeoutMs ?? 25e3;
   const run = (async () => {
@@ -219011,8 +219308,8 @@ async function runSetupCli(options = {}) {
 
 // src/features/plugin-channel/metrics-backfill-jobs.ts
 import { createHash as createHash24, randomUUID as randomUUID12 } from "node:crypto";
-import { lstat as lstat3, readFile as readFile21, readdir as readdir4, rename as rename17, writeFile as writeFile23 } from "node:fs/promises";
-import { join as join38, resolve as resolve6 } from "node:path";
+import { lstat as lstat3, readFile as readFile22, readdir as readdir4, rename as rename18, writeFile as writeFile24 } from "node:fs/promises";
+import { join as join40, resolve as resolve7 } from "node:path";
 var ID2 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 var HASH2 = /^[a-f0-9]{64}$/;
 var PLAN_HASH2 = /^sha256:[a-f0-9]{64}$/;
@@ -219028,7 +219325,7 @@ function backfillJobPlanHash(job) {
   ])).digest("hex");
 }
 function defaultBackfillReceiptPath(dataDir, jobId) {
-  return join38(resolve6(dataDir), "receipts", `metrics-backfill-${jobId}.json`);
+  return join40(resolve7(dataDir), "receipts", `metrics-backfill-${jobId}.json`);
 }
 function isApplyRequest(payload) {
   return payload.mode === "apply";
@@ -219072,28 +219369,28 @@ function validateBackfillJob(job, id) {
   return { schema_version: 1, job_id: id, job_type: "metrics-backfill", created_at: job.created_at, plan_hash: job.plan_hash, payload };
 }
 function createMetricsBackfillConsumer(options) {
-  const dataDir = resolve6(options.dataDir ?? defaultDataDir());
-  const root = join38(dataDir, "plugin-jobs");
+  const dataDir = resolve7(options.dataDir ?? defaultDataDir());
+  const root = join40(dataDir, "plugin-jobs");
   const intervalMs = options.intervalMs ?? 5e3;
   const now3 = options.now ?? (() => /* @__PURE__ */ new Date());
   let timer = null;
   let scanning = null;
   async function read(name) {
-    const path = join38(root, name);
+    const path = join40(root, name);
     try {
       const info3 = await lstat3(path);
       if (!info3.isFile() || info3.size > 4096) throw new Error("Unsafe plugin channel file.");
-      return JSON.parse(await readFile21(path, "utf8"));
+      return JSON.parse(await readFile22(path, "utf8"));
     } catch (error2) {
       if (error2.code === "ENOENT") return null;
       throw error2;
     }
   }
   async function writeResult(result) {
-    const target2 = join38(root, `${result.job_id}.result.json`);
+    const target2 = join40(root, `${result.job_id}.result.json`);
     const temporary = `${target2}.${randomUUID12()}.tmp`;
-    await writeFile23(temporary, JSON.stringify(result), { flag: "wx", mode: 384 });
-    await rename17(temporary, target2);
+    await writeFile24(temporary, JSON.stringify(result), { flag: "wx", mode: 384 });
+    await rename18(temporary, target2);
   }
   async function processOne(id) {
     if (await read(`${id}.result.json`) !== null) return false;
@@ -219256,7 +219553,7 @@ async function main() {
       onEvent: metrics ? (e) => metrics.inc(`${e === "token_issued" ? "tokens_issued" : "auth_failures"}_total`) : void 0
     });
     const host = flag("host") ?? process.env.HOST ?? (oauth ? "0.0.0.0" : "127.0.0.1");
-    const cache2 = new ContextCache(config2, ctx);
+    const cache3 = new ContextCache(config2, ctx);
     const readiness = makeReadiness(
       {
         store: storeCheck(oauth?.store),
@@ -219265,7 +219562,7 @@ async function main() {
       3e4
     );
     let lifecycle;
-    const httpServer = await startHttp(async (authInfo) => createServer(await cache2.resolve(authInfo)), {
+    const httpServer = await startHttp(async (authInfo) => createServer(await cache3.resolve(authInfo)), {
       port,
       host,
       logger,
@@ -219288,7 +219585,7 @@ async function main() {
       drainSessions: (ms) => lifecycle?.drainSessions(ms) ?? Promise.resolve(),
       flush: async () => {
         await oauth?.store.flush();
-        await cache2.flushIndexes();
+        await cache3.flushIndexes();
         await backfillConsumer.stop();
       }
     });
