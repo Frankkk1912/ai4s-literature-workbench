@@ -9,6 +9,7 @@ import { hasFileError, loadReviewProject, readReviewFile, textHash, withReviewWr
 import { corpusEntrySchema, reviewCorpusSchema, type CorpusEntry, type ReviewProject } from './schemas.js';
 import { getCachedPdfPages } from './text-layer.js';
 import { field, itemData, itemKey, itemVersion, listAttachmentAnnotations, listReviewPdfs, literatureItem, pubmedId, zoteroPages, type ReviewAttachment } from './zotero-items.js';
+import { detectZoteroDataDir } from './zotero-data-dir.js';
 
 export { listAttachmentAnnotations } from './zotero-items.js';
 
@@ -91,13 +92,21 @@ function normalizeDoi(value: unknown): string | null {
   return doi && /^10\.\d{4,9}\/\S+$/u.test(doi) ? doi : null;
 }
 
-export function localOptions(ctx: CorpusContext, library: LibraryRef, options: BuildOptions): LocalTextOptions | undefined {
-  if (!ctx.local || !ctx.capabilities.localApi || !options.zotero_data_dir || library.type !== 'user') return;
+export async function localOptions(ctx: CorpusContext, library: LibraryRef, options: BuildOptions): Promise<LocalTextOptions | undefined> {
+  if (!ctx.local || !ctx.capabilities.localApi || library.type !== 'user') return;
   const primary = ctx.router.defaultLibrary();
-  if (library.id === 0 || library.id === ctx.capabilities.cloud?.userID
-      || (primary.type === 'user' && library.id === primary.id)) {
+  const personal = library.id === 0 || library.id === ctx.capabilities.cloud?.userID
+    || (primary.type === 'user' && library.id === primary.id);
+  if (!personal) return;
+  if (options.zotero_data_dir) {
     return { zotero_data_dir: options.zotero_data_dir, linked_attachment_base_dir: options.linked_attachment_base_dir };
   }
+  const detected = await detectZoteroDataDir();
+  if (!detected) return;
+  return {
+    zotero_data_dir: detected.zotero_data_dir,
+    linked_attachment_base_dir: options.linked_attachment_base_dir ?? detected.linked_attachment_base_dir,
+  };
 }
 
 export function cloudLibrary(ctx: CorpusContext, library: LibraryRef): LibraryRef | undefined {
@@ -242,7 +251,7 @@ async function buildEntry(directory: string, ctx: CorpusContext, project: Review
       entry.notes.push(`multiple_pdfs:${pdfs.length}`);
       entry.other_attachment_keys = pdfs.slice(1).map(({ key }) => key);
     }
-    await acquireText(directory, ctx, library, entry, pdf, localOptions(ctx, library, options));
+    await acquireText(directory, ctx, library, entry, pdf, await localOptions(ctx, library, options));
     try {
       entry.annotations_count = (await listAttachmentAnnotations(ctx.router, library, pdf.key)).length;
     } catch {

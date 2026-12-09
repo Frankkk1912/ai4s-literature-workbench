@@ -180,7 +180,9 @@ One key at a time. For each key the user wants:
    needs no key, only Zotero open with "Allow other applications on this
    computer to communicate with Zotero" ticked (Settings, Advanced), and with
    Zotero 10 or later saving needs no key either: Zotero asks once in its own
-   window and they choose Always Allow. When the user asks for multi-database
+   window and they choose Always Allow. That choice is saved on this computer,
+   so a later session does not ask again. If a permission dialog is already
+   open, answer that one. When the user asks for multi-database
    search, pass `wanted: ["openalex_key"]` to `setup_status` so OpenAlex moves
    under Needs you.
 2. Call `open_setup` with `keys` set to just that key and the user's `language`.

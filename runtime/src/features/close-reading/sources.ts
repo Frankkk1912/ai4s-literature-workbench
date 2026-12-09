@@ -65,7 +65,7 @@ async function acquirePdf(
   previous?: Attachment,
 ): Promise<Attachment> {
   const base = { attachment_key: pdf.key, attachment_version: pdf.version };
-  const local = localOptions(ctx, library, options);
+  const local = await localOptions(ctx, library, options);
   const primary = ctx.router.defaultLibrary();
   const personal = library.type === 'user' && (library.id === 0 || (primary.type === 'user' && library.id === primary.id));
   const localFileApi = ctx.web.canWrite && !ctx.web.hasKey;

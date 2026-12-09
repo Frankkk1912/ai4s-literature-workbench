@@ -91,7 +91,11 @@ import, Agent Tags vs fulltext) live in `literature-research` and
 1. Resolve the Zotero library and collection or item keys. Call
    `review_project_init` with the review question and scope, then
    `review_corpus_build` to inventory full text, abstracts, and missing PDFs.
-   Then honor **Pause 4** above before outlining or a deep close-read pass.
+   `review_corpus_build` and `close_reading_prepare` read local PDFs from the
+   Zotero data directory. They find it from `ZOTERO_DATA_DIR`, the running
+   local API, Zotero's prefs, or `~/Zotero`. Pass `zotero_data_dir` only when
+   that detection is wrong. Then honor **Pause 4** above before outlining or a
+   deep close-read pass.
 2. For each review, proposal background, or introduction, call `review_passages` with
    `source: "close_reading"` and the project slug before outlining. The tool
    automatically displays verified local units that match the current corpus

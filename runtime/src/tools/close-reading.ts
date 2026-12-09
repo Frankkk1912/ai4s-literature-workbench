@@ -16,7 +16,7 @@ import { directoryPath } from './review-corpus-build.js';
 
 const target = { ...libraryArgs, item_key: attachmentKeySchema };
 const localPdfPaths = {
-  zotero_data_dir: directoryPath.optional().describe('Optional Zotero data directory for local personal-library PDF bytes.'),
+  zotero_data_dir: directoryPath.optional().describe('Zotero data directory for local personal-library PDF bytes. When omitted, the workbench detects it from ZOTERO_DATA_DIR, the running local API, Zotero prefs, or ~/Zotero.'),
   linked_attachment_base_dir: directoryPath.optional().describe('Optional local base directory for relative linked PDFs.'),
 };
 const paging = {

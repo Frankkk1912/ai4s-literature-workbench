@@ -163,8 +163,10 @@ The tool is hidden in read-only mode.
 1. Call `close_reading_prepare` with the Zotero `item_key` and copy its
    `revision` into `close_reading_text` and `close_reading_submit`. Page
    through the prepared text with `attachment_key`, physical `page`,
-   `offset`, and `limit`. For a local or linked PDF, the prepare and import
-   tools accept `zotero_data_dir` and `linked_attachment_base_dir`.
+   `offset`, and `limit`. For a local or linked PDF, prepare, corpus build,
+   and import find the Zotero data directory themselves (`ZOTERO_DATA_DIR`,
+   the running local API, Zotero prefs, or `~/Zotero`). Pass `zotero_data_dir`
+   and `linked_attachment_base_dir` only to override that detection.
 2. Submit `ai_excerpt` units with a caller-chosen `ref`, the verbatim
    `quote`, and its PDF `attachment_key`. Use those refs, saved unit IDs,
    or the annotation refs from `close_reading_annotations` in `sections`

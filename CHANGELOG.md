@@ -19,6 +19,8 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 - Selection ids `pmid:` and `doi:` (and a bare DOI, PMID, or record id) resolve for PubMed records whose stable id is the DOI.
 - Fulltext PDF checks keep a DOI together when pdf.js splits it into adjacent runs (`10.3724` `/` `abbs.2026078`) or when those runs were joined with spaces. Title matching accepts the same spacing. A different DOI or title still fails.
 - `zotero_fulltext_context` and fulltext attach treat a Zotero-downloaded PDF (`linkMode: imported_url`, `application/pdf`) as a stored file. An HTML snapshot with the same link mode stays a non-PDF attachment.
+- Zotero 10 local writes remember Always Allow in a mode-600 file under the workbench config directory and reuse it in later processes. The key is never logged. The permission wait defaults to 5 minutes (`ZOTEUS_LOCAL_AUTHORIZE_TIMEOUT_MS`). A second save waits on an open dialog instead of stacking another one.
+- `review_corpus_build` and `close_reading_prepare` find the Zotero data directory from `ZOTERO_DATA_DIR`, the running local API, Zotero prefs, or `~/Zotero` when `zotero_data_dir` is omitted, so local PDFs are read instead of staying abstract-only.
 
 ## [0.10.0] - 2026-12-07
 
