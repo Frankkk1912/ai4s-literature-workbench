@@ -10,6 +10,8 @@ var LiteratureMetricsRuntime = null;
 var WorkbenchPluginChannel = null;
 var MetricsBackfillMenu = null;
 var FindPdfMenu = null;
+var EvidencePane = null;
+var evidenceChromeHandle = null;
 
 // Startup failures must never escape unlogged again: report them to both the
 // Error Console (logError) and the debug output (debug), with the full error
@@ -129,6 +131,68 @@ async function startJobsChannel(data, scope) {
   return WorkbenchPluginChannel;
 }
 
+function registerEvidenceLocales(rootURI) {
+  try {
+    if (!Components.classes || !Components.classes["@mozilla.org/addons/addon-manager-startup;1"]) return;
+    const registrar = Components.classes["@mozilla.org/addons/addon-manager-startup;1"]
+      .getService(Components.interfaces.amIAddonManagerStartup);
+    const manifestURI = Services.io.newURI(rootURI + "manifest.json");
+    evidenceChromeHandle = registrar.registerChrome(manifestURI, [
+      ["locale", "zotero", "en-US", rootURI + "locale/en-US/"],
+      ["locale", "zotero", "zh-CN", rootURI + "locale/zh-CN/"],
+    ]);
+  }
+  catch (error) {
+    reportStartupProblem("Workbench evidence locale:", error);
+  }
+}
+
+function insertEvidenceFTL(window) {
+  try {
+    const host = window && window.MozXULElement;
+    if (host && typeof host.insertFTLIfNeeded === "function") host.insertFTLIfNeeded("literature-metrics.ftl");
+  }
+  catch (error) {
+    reportStartupProblem("Workbench evidence locale:", error);
+  }
+}
+
+function channelIO() {
+  let channelIOUtils = typeof IOUtils === "undefined" ? undefined : IOUtils;
+  let channelPathUtils = typeof PathUtils === "undefined" ? undefined : PathUtils;
+  if (!channelIOUtils) channelIOUtils = ChromeUtils.importESModule("resource://gre/modules/IOUtils.sys.mjs").IOUtils;
+  if (!channelPathUtils) channelPathUtils = ChromeUtils.importESModule("resource://gre/modules/PathUtils.sys.mjs").PathUtils;
+  return { IOUtils: channelIOUtils, PathUtils: channelPathUtils };
+}
+
+function startEvidencePane(data, scope) {
+  // The section is optional. A missing ItemPaneManager, a rejected registration,
+  // or a script error must not take down columns or the jobs channel.
+  try {
+    try { Services.scriptloader.loadSubScript(data.rootURI + "src/data-dir.js", scope); }
+    catch (error) { reportStartupProblem("Workbench data dir:", error); }
+    Services.scriptloader.loadSubScript(data.rootURI + "src/evidence-trail.js", scope);
+    Services.scriptloader.loadSubScript(data.rootURI + "src/evidence-pane.js", scope);
+    if (!scope.LiteratureEvidenceTrail || !scope.LiteratureEvidencePane) return;
+    const io = channelIO();
+    const timer = resolveChannelTimer();
+    insertEvidenceFTL(Zotero.getMainWindow?.());
+    EvidencePane = scope.LiteratureEvidencePane.register({
+      Zotero,
+      rootURI: data.rootURI,
+      trail: scope.LiteratureEvidenceTrail.createDesktop({
+        Zotero, Services, Components, IOUtils: io.IOUtils, PathUtils: io.PathUtils,
+      }),
+      schedule: timer.schedule,
+      cancel: timer.cancel,
+      log: (message) => reportStartupProblem("Workbench evidence:", { message: String(message) }),
+    });
+  }
+  catch (error) {
+    reportStartupProblem("Workbench evidence:", error);
+  }
+}
+
 function startFindPdfMenu(data, scope) {
   // Both the desktop channel and the menu share the executor. Each optional
   // surface can fail independently of the metrics columns.
@@ -175,6 +239,8 @@ async function startup(data) {
     // Metrics start FIRST and independently: the columns must appear even if
     // every step of the jobs channel below fails.
     await LiteratureMetricsRuntime.start({ id: data.id, version: data.version, rootURI: data.rootURI });
+    registerEvidenceLocales(data.rootURI);
+    startEvidencePane(data, scope);
     startFindPdfMenu(data, scope);
     // The channel is returned only when its start() fully succeeded, so the menu
     // never registers against a half-started channel whose submit would fail.
@@ -218,6 +284,16 @@ async function startup(data) {
 }
 
 async function shutdown() {
+  if (EvidencePane) {
+    try { EvidencePane.unregister(); }
+    catch (error) { reportStartupProblem("Workbench evidence:", error); }
+    EvidencePane = null;
+  }
+  if (evidenceChromeHandle) {
+    try { evidenceChromeHandle.destruct(); }
+    catch (error) { reportStartupProblem("Workbench evidence locale:", error); }
+    evidenceChromeHandle = null;
+  }
   FindPdfMenu?.stop();
   FindPdfMenu = null;
   if (MetricsBackfillMenu) {
@@ -239,6 +315,7 @@ async function shutdown() {
 // The item tree may finish loading after APP_STARTUP. Re-running start() is
 // idempotent and re-registers any columns that failed or were wiped.
 async function onMainWindowLoad(data) {
+  insertEvidenceFTL(data.window ?? Zotero.getMainWindow?.());
   try { FindPdfMenu?.attach(data.window ?? Zotero.getMainWindow?.()); }
   catch (error) { reportStartupProblem("Workbench find-pdf menu:", error); }
   if (!LiteratureMetricsRuntime) return;
