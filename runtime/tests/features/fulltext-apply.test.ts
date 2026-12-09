@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtemp } from 'node:fs/promises';
@@ -50,10 +50,46 @@ describe('verified Fulltext handoff application', () => {
     const first = await executeFulltextHandoff(ctx, library, { handoffId: handoff.handoff_id, handoffHash: handoff.handoff_hash });
     expect(first.summary).toMatchObject({ attached: 1, failed: 0 });
     expect(writeItems).toHaveBeenCalledTimes(1);
+    expect(writeItems.mock.calls[0]?.[1]?.[0]).toMatchObject({
+      filename: 'Example-article.pdf',
+      contentType: 'application/pdf',
+    });
+    expect(await readdir(join(exchange, 'artifacts'))).toEqual([`${handoff.records[0]!.artifact.sha256}.pdf`]);
     const receipt = JSON.parse(await readFile(join(exchange, 'receipts', `${handoff.handoff_id}.json`), 'utf8'));
     expect(receipt.results[0]).toMatchObject({ attachment_item_key: 'IJKL9012', phase: 'verified', status: 'complete' });
     await executeFulltextHandoff(ctx, library, { handoffId: handoff.handoff_id, handoffHash: handoff.handoff_hash });
     expect(writeItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the Zotero attachment from the parent author, year, and title', async () => {
+    const exchange = await mkdtemp(join(tmpdir(), 'fulltext-filename-'));
+    const handoff = await fixture(exchange);
+    const writeItems = vi.fn(async () => ({ successful: [{ index: 0, key: 'IJKL9012' }], unchanged: [], failed: [], newLibraryVersion: 2 }));
+    const ctx = {
+      config: { fulltextExchangeRoot: exchange },
+      web: {
+        getItem: vi.fn(async (_library: any, key: string) => key === 'ABCD1234'
+          ? {
+            key,
+            data: {
+              itemType: 'journalArticle',
+              DOI: '10.1000/example',
+              title: 'Example article',
+              date: '2024',
+              creators: [{ creatorType: 'author', firstName: 'Ada', lastName: 'Smith' }],
+            },
+          }
+          : { key, data: { itemType: 'attachment', parentItem: 'ABCD1234' } }),
+        getItemChildren: vi.fn(async () => ({ data: [], totalResults: 0, lastModifiedVersion: 1 })),
+        writeItems,
+        requestUpload: vi.fn(async () => ({ url: 'https://storage.example/upload', contentType: 'application/octet-stream', prefix: '', suffix: '', uploadKey: 'upload-key' })),
+        uploadBytes: vi.fn(async () => undefined),
+        registerUpload: vi.fn(async () => undefined),
+      },
+    } as any;
+    await executeFulltextHandoff(ctx, library, { handoffId: handoff.handoff_id, handoffHash: handoff.handoff_hash });
+    expect(writeItems.mock.calls[0]?.[1]?.[0]?.filename).toBe('Smith-2024-Example-article.pdf');
+    expect(await readdir(join(exchange, 'artifacts'))).toEqual([`${handoff.records[0]!.artifact.sha256}.pdf`]);
   });
 
   it('skips a live imported PDF rather than adding another attachment', async () => {

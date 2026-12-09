@@ -87,7 +87,7 @@ jobs:
         run: node scripts/verify-bundles.mjs
 
       # Marketplace install shape: git archive only (no npm install, no host build),
-      # expand mcp.json CURSOR_PLUGIN_ROOT, confirm tools/list for both servers.
+      # expand mcp.json CURSOR_PLUGIN_ROOT (leave PLUGIN_ROOT literal), confirm tools/list.
       - name: Verify marketplace install via git archive
         run: node scripts/verify-marketplace-install.mjs
 

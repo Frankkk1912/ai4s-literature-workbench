@@ -96,7 +96,7 @@ The text after `@` is the marketplace name Codex registered. It registered `ai4s
 
 ### ChatGPT desktop
 
-The repository root includes a portable Agent Plugins `plugin.json` (with existing `mcp.json` and `skills/`). That packaging layout is for desktop/local install paths; it is **not** an official ChatGPT marketplace listing. Root `mcp.json` currently keeps `${CURSOR_PLUGIN_ROOT}` so the Cursor marketplace path added in v0.7.0 keeps working; portable Agent Plugins clients expect `${PLUGIN_ROOT}`—treat dual-placeholder compatibility as follow-up if a ChatGPT desktop native load fails on paths.
+The repository root includes a portable Agent Plugins `plugin.json` (with existing `mcp.json` and `skills/`). That packaging layout is for desktop/local install paths; it is **not** an official ChatGPT marketplace listing. Root `mcp.json` launches the committed bundles for the Cursor marketplace and for portable Agent Plugins clients. Cursor expands `${CURSOR_PLUGIN_ROOT}` and does not expand `${PLUGIN_ROOT}`. Spec clients, including ChatGPT desktop, expand `${PLUGIN_ROOT}`, leave every other `${...}` token literal, and only accept a `cwd` of `./…`, `${PLUGIN_ROOT}`, or `${PLUGIN_DATA}` (or no `cwd`, which means the plugin root). The manifest keeps both tokens and starts `scripts/launch-plugin-mcp.mjs`, which uses whichever root is a real directory and then runs the bundle with that directory as its working directory. A literal unexpanded token is ignored.
 
 
 A Codex-based app. The agent inside it may not be able to run `codex`. Try in order and say which you used.
