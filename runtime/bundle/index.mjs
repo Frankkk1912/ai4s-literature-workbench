@@ -200851,6 +200851,15 @@ var getFulltext = {
 };
 var get_fulltext_default = getFulltext;
 
+// src/features/fulltext/stored-pdf.ts
+var STORED_PDF_LINK_MODES = ["imported_file", "imported_url", "linked_file"];
+function isPdfContentType(value) {
+  return String(value ?? "").toLowerCase().split(";")[0]?.trim() === "application/pdf";
+}
+function isStoredFilePdf(data2) {
+  return String(data2.itemType ?? "") === "attachment" && isPdfContentType(data2.contentType) && STORED_PDF_LINK_MODES.includes(String(data2.linkMode ?? ""));
+}
+
 // src/tools/fulltext-context.ts
 function dataOf(item) {
   return item?.data ?? item ?? {};
@@ -200871,7 +200880,7 @@ function isBibliographicParent(data2) {
   return Boolean(data2.itemType) && !["attachment", "note", "annotation"].includes(String(data2.itemType));
 }
 function isPdfAttachment(data2) {
-  return String(data2.itemType ?? "") === "attachment" && String(data2.contentType ?? "").toLowerCase().split(";")[0] === "application/pdf";
+  return String(data2.itemType ?? "") === "attachment" && isPdfContentType(data2.contentType);
 }
 function attachmentProjection(item) {
   const data2 = dataOf(item);
@@ -200886,7 +200895,7 @@ function attachmentProjection(item) {
 function attachmentState(children) {
   const attachments = children.filter((item) => String(dataOf(item).itemType ?? "") === "attachment");
   const pdfs = attachments.filter((item) => isPdfAttachment(dataOf(item)));
-  const filePdfs = pdfs.filter((item) => ["imported_file", "linked_file"].includes(String(dataOf(item).linkMode ?? "")));
+  const filePdfs = pdfs.filter((item) => isStoredFilePdf(dataOf(item)));
   if (filePdfs.length > 1) return { state: "multiple_pdf_files", existing: filePdfs.map(attachmentProjection) };
   if (filePdfs.length === 1) return { state: "existing_file_pdf", existing: filePdfs.map(attachmentProjection) };
   const linkedPdfUrls = pdfs.filter((item) => String(dataOf(item).linkMode ?? "") === "linked_url");
@@ -201320,10 +201329,7 @@ function regularBibliographicItem(item) {
   return !["attachment", "note", "annotation"].includes(String(dataOf2(item).itemType ?? ""));
 }
 function filePdfChildren(children) {
-  return children.filter((child) => {
-    const data2 = dataOf2(child);
-    return data2.itemType === "attachment" && String(data2.contentType ?? "").toLowerCase().split(";")[0] === "application/pdf" && ["imported_file", "linked_file"].includes(String(data2.linkMode ?? ""));
-  });
+  return children.filter((child) => isStoredFilePdf(dataOf2(child)));
 }
 async function privateDirectory(path) {
   await mkdir3(path, { recursive: true, mode: DIRECTORY_MODE });

@@ -11,12 +11,16 @@ describe('zotero_fulltext_context', () => {
       ITEM0002: item('ITEM0002', { itemType: 'journalArticle', DOI: '10.1000/two', title: 'Linked' }),
       ITEM0003: item('ITEM0003', { itemType: 'journalArticle', DOI: '10.1000/two', title: 'Duplicate' }),
       ITEM0004: item('ITEM0004', { itemType: 'journalArticle', title: 'No DOI' }),
+      ITEM0005: item('ITEM0005', { itemType: 'journalArticle', DOI: '10.1000/five', title: 'Downloaded' }),
+      ITEM0006: item('ITEM0006', { itemType: 'journalArticle', DOI: '10.1000/six', title: 'Snapshot' }),
     };
     const children: Record<string, any[]> = {
       ITEM0001: [item('FILE0001', { itemType: 'attachment', linkMode: 'imported_file', contentType: 'application/pdf' })],
       ITEM0002: [item('URL00001', { itemType: 'attachment', linkMode: 'linked_url', contentType: 'application/pdf' })],
       ITEM0003: [],
       ITEM0004: [],
+      ITEM0005: [item('DOWN0001', { itemType: 'attachment', linkMode: 'imported_url', contentType: 'application/pdf', filename: 'paper.pdf' })],
+      ITEM0006: [item('SNAP0001', { itemType: 'attachment', linkMode: 'imported_url', contentType: 'text/html' })],
     };
     const ctx = { router: {
       defaultLibrary: () => library,
@@ -30,5 +34,10 @@ describe('zotero_fulltext_context', () => {
     expect(rows.find((row) => row.item_key === 'ITEM0002')).toMatchObject({ attachment_state: 'linked_pdf_url_only', ownership_state: 'review_required', reason: 'duplicate-doi-in-request' });
     expect(rows.find((row) => row.item_key === 'ITEM0003')).toMatchObject({ attachment_state: 'missing_pdf', ownership_state: 'review_required', reason: 'duplicate-doi-in-request' });
     expect(rows.find((row) => row.item_key === 'ITEM0004')).toMatchObject({ ownership_state: 'review_required', reason: 'missing-doi' });
+    expect(rows.find((row) => row.item_key === 'ITEM0005')).toMatchObject({
+      attachment_state: 'existing_file_pdf',
+      existing_pdf_attachments: [{ item_key: 'DOWN0001', link_mode: 'imported_url' }],
+    });
+    expect(rows.find((row) => row.item_key === 'ITEM0006')).toMatchObject({ attachment_state: 'non_pdf_attachments_only' });
   });
 });

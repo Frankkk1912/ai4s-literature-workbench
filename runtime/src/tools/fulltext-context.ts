@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { LibraryRef } from '../api/web-client.js';
+import { isPdfContentType, isStoredFilePdf } from '../features/fulltext/stored-pdf.js';
 import type { ToolDefinition } from '../registry/registry.js';
 import { ok } from '../registry/registry.js';
 
@@ -32,8 +33,7 @@ function isBibliographicParent(data: Record<string, any>): boolean {
 }
 
 function isPdfAttachment(data: Record<string, any>): boolean {
-  return String(data.itemType ?? '') === 'attachment'
-    && String(data.contentType ?? '').toLowerCase().split(';')[0] === 'application/pdf';
+  return String(data.itemType ?? '') === 'attachment' && isPdfContentType(data.contentType);
 }
 
 function attachmentProjection(item: any): Record<string, unknown> {
@@ -50,7 +50,7 @@ function attachmentProjection(item: any): Record<string, unknown> {
 function attachmentState(children: any[]): { state: AttachmentState; existing: Record<string, unknown>[] } {
   const attachments = children.filter((item) => String(dataOf(item).itemType ?? '') === 'attachment');
   const pdfs = attachments.filter((item) => isPdfAttachment(dataOf(item)));
-  const filePdfs = pdfs.filter((item) => ['imported_file', 'linked_file'].includes(String(dataOf(item).linkMode ?? '')));
+  const filePdfs = pdfs.filter((item) => isStoredFilePdf(dataOf(item)));
   if (filePdfs.length > 1) return { state: 'multiple_pdf_files', existing: filePdfs.map(attachmentProjection) };
   if (filePdfs.length === 1) return { state: 'existing_file_pdf', existing: filePdfs.map(attachmentProjection) };
   const linkedPdfUrls = pdfs.filter((item) => String(dataOf(item).linkMode ?? '') === 'linked_url');
