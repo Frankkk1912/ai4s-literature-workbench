@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, normalize, resolve } from 'node:path';
 
 export interface DetectedZoteroDataDir {
   zotero_data_dir: string;
@@ -124,7 +124,8 @@ export function dataDirFromFileLocation(location: string, attachmentKey: string)
   const at = norm.indexOf(marker);
   if (at <= 0) return undefined;
   const dir = norm.slice(0, at);
-  return isAbsolute(dir) || /^[A-Za-z]:\//.test(dir) ? dir : undefined;
+  if (!(isAbsolute(dir) || /^[A-Za-z]:\//.test(dir))) return undefined;
+  return normalize(dir);
 }
 
 async function dataDirFromLocalApi(fetchImpl: typeof fetch, port: number): Promise<string | undefined> {

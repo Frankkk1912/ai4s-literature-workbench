@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localOptions } from '../../../src/features/review/corpus.js';
 import {
@@ -35,8 +35,12 @@ describe('Zotero data directory detection', () => {
   });
 
   it('turns a local API file redirect into the data directory', () => {
-    expect(dataDirFromFileLocation('file:///home/me/Zotero/storage/ABCD1234/paper.pdf', 'ABCD1234')).toBe('/home/me/Zotero');
-    expect(dataDirFromFileLocation('file:///C:/Users/me/Zotero/storage/ABCD1234/paper.pdf', 'ABCD1234')).toBe('C:/Users/me/Zotero');
+    if (process.platform === 'win32') {
+      expect(dataDirFromFileLocation('file:///C:/Users/me/Zotero/storage/ABCD1234/paper.pdf', 'ABCD1234')).toBe(normalize('C:/Users/me/Zotero'));
+    } else {
+      expect(dataDirFromFileLocation('file:///home/me/Zotero/storage/ABCD1234/paper.pdf', 'ABCD1234')).toBe('/home/me/Zotero');
+      expect(dataDirFromFileLocation('file:///C:/Users/me/Zotero/storage/ABCD1234/paper.pdf', 'ABCD1234')).toBe('C:/Users/me/Zotero');
+    }
     expect(dataDirFromFileLocation('file:///home/me/Zotero/storage/OTHERKEY1/paper.pdf', 'ABCD1234')).toBeUndefined();
   });
 

@@ -191,8 +191,10 @@ describe('saving through the desktop connection (Zotero 10)', () => {
   it('saves an Always Allow key as mode 600 and a later process does not ask again', async () => {
     const { fake, port, keyFile, client } = await start();
     await client.writeItems(lib, [{ itemType: 'note' }]);
-    const mode = (await stat(keyFile)).mode & 0o777;
-    expect(mode).toBe(0o600);
+    // Windows reports no Unix mode bits (often 0o666). The 0600 chmod is the Unix guarantee.
+    if (process.platform !== 'win32') {
+      expect((await stat(keyFile)).mode & 0o777).toBe(0o600);
+    }
     const saved = JSON.parse(await readFile(keyFile, 'utf8')) as { key: string; serverId: string };
     expect(saved.serverId).toBe('server-1');
     expect(saved.key).toMatch(/^localkey/);
