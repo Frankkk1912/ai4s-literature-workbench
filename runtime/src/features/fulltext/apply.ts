@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import type { LibraryRef } from '../../api/web-client.js';
 import { resumeUploadFile } from '../../api/attachments.js';
 import type { ToolContext } from '../../registry/registry.js';
+import { zoteroAttachmentFilename } from './attachment-filename.js';
 import { attachmentReceiptSchema, validateFulltextHandoff, type AttachmentReceipt, type FulltextHandoff } from './handoff-contract.js';
 import { isStoredFilePdf } from './stored-pdf.js';
 
@@ -171,7 +172,16 @@ export async function executeFulltextHandoff(
         const created = await ctx.web.writeItems(library, [{
           itemType: 'attachment', parentItem: record.zotero_item_key, linkMode: 'imported_file',
           title: `Fulltext PDF — ${record.expected_parent.title}`,
-          filename: `${record.artifact.sha256}.pdf`, contentType: 'application/pdf',
+          // Readable name in Zotero. filePath above stays artifacts/<sha256>.pdf.
+          filename: zoteroAttachmentFilename({
+            creators: parentData.creators,
+            date: parentData.date,
+            title: parentData.title || record.expected_parent.title,
+            doi: parentData.DOI || record.expected_parent.doi,
+            itemKey: record.zotero_item_key,
+            sha256: record.artifact.sha256,
+          }),
+          contentType: 'application/pdf',
         }]);
         if (!created.successful.length) throw new Error(`Zotero did not create an attachment item: ${JSON.stringify(created.failed)}`);
         receiptResult.attachment_item_key = created.successful[0]!.key;

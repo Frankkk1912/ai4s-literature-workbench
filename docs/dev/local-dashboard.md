@@ -27,7 +27,7 @@ status data is filled in by script after a paired read.
 | Section | What it shows | What it does not show |
 | --- | --- | --- |
 | 凭证 | Zotero / PubMed / EasyScholar existence and source (`environment` / `private_config` / `none`) | Online validation history, connectivity |
-| 工作台核心 | `runtime/dist/index.js` and `fulltext-runtime/dist/index.js` existence | That an MCP is running or connected |
+| 工作台核心 | Build artifact for each runtime, checking `dist` then the committed bundle: `runtime/dist/index.js`, then `runtime/bundle/index.mjs` (and `fulltext-runtime/dist/index.js`, then `fulltext-runtime/bundle/index.mjs`). The reported path is the first file that exists, or the `dist` path when neither does. | That an MCP is running or connected |
 | Zotero 插件 | Manual install reminder; status **需要手动安装**, with a GitHub Releases download link | Installed / enabled in Zotero Desktop |
 | 客户端工具 | Observable Claude Code / Codex / WorkBuddy clues | Host installed, or MCP connected |
 | agent 连接 | Measured connection rows only | “已连接” without measured evidence |
@@ -46,7 +46,7 @@ weight on short evidence text so “exists” cannot be skimmed as “connected�
 | --- | --- | --- |
 | 存在 | A file or key was detected. Not validated, not connected. | 凭证 `configured: true` → UI **凭证存在** |
 | 校验 | An online verify succeeded. This round’s status view does **not** invent a “已校验” credential row; the current status payload has no stored validation timestamp. | Explained in copy, not faked as a success record |
-| 产物 | A build artifact exists. Existence is not connectivity. | Runtime / Fulltext → **构建文件存在** / **未找到构建文件** |
+| 产物 | A build artifact exists. Existence is not connectivity. The probe checks `dist/index.js`, then `bundle/index.mjs`. | Runtime / Fulltext → **构建文件存在** / **未找到构建文件** |
 | 连接 | A measured connection observation for that object only. | agent 连接 → **已连接（实测）** only when `level` is `verified` with evidence |
 
 `verified` on a host means host availability was measured. It must not be

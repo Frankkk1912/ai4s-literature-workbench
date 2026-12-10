@@ -5,7 +5,8 @@
 //
 // Steps:
 //   1. `git archive` the current HEAD into a temp folder (tracked files only)
-//   2. Read root mcp.json, expand ${CURSOR_PLUGIN_ROOT}, start each server
+//   2. Read root mcp.json, expand ${CURSOR_PLUGIN_ROOT} the way Cursor does
+//      (leave ${PLUGIN_ROOT} literal), start each server through that launcher
 //   3. Confirm tools/list matches the workbench profile (46 + 6 tools)
 //
 // The MCP client SDK is loaded from this checkout's runtime/node_modules; the
@@ -144,10 +145,10 @@ async function loadClient() {
   return { Client, StdioClientTransport };
 }
 
-async function listTools({ Client, StdioClientTransport }, name, entry, cwd, env) {
+async function listTools({ Client, StdioClientTransport }, name, args, cwd, env) {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [entry],
+    args,
     cwd,
     env,
     stderr: 'pipe',
@@ -166,8 +167,14 @@ async function listTools({ Client, StdioClientTransport }, name, entry, cwd, env
   }
 }
 
-function expand(value, pluginRoot) {
+function expandCursor(value, pluginRoot) {
   return value.replaceAll('${CURSOR_PLUGIN_ROOT}', pluginRoot);
+}
+
+function bundleArg(args) {
+  const relative = args.find((arg) => typeof arg === 'string' && /(^|\/)bundle\/index\.mjs$/.test(arg) && !arg.includes('${'));
+  if (!relative) throw new Error(`mcp.json args do not name a committed bundle: ${JSON.stringify(args)}`);
+  return relative;
 }
 
 const work = mkdtempSync(join(tmpdir(), 'ai4s-marketplace-install-'));
@@ -196,6 +203,7 @@ try {
 
   for (const rel of [
     'mcp.json',
+    'scripts/launch-plugin-mcp.mjs',
     'runtime/bundle/index.mjs',
     'fulltext-runtime/bundle/index.mjs',
     '.mcp.json',
@@ -209,8 +217,12 @@ try {
   const project = JSON.parse(readFileSync(join(pluginRoot, '.mcp.json'), 'utf8'));
   const codebuddy = JSON.parse(readFileSync(join(pluginRoot, '.codebuddy-plugin', 'plugin.json'), 'utf8'));
   for (const [name, server] of Object.entries(mcp.mcpServers)) {
-    const entry = expand(server.args[0], pluginRoot);
-    if (!entry.endsWith('/bundle/index.mjs')) throw new Error(`mcp.json ${name} does not launch a committed bundle: ${server.args[0]}`);
+    const relativeEntry = bundleArg(server.args);
+    const entry = join(pluginRoot, relativeEntry);
+    const rawArgs = JSON.stringify(server.args);
+    if (!rawArgs.includes('${CURSOR_PLUGIN_ROOT}') || !rawArgs.includes('${PLUGIN_ROOT}')) {
+      throw new Error(`mcp.json ${name} must keep both \${CURSOR_PLUGIN_ROOT} and \${PLUGIN_ROOT}`);
+    }
     if (!existsSync(entry)) throw new Error(`mcp.json ${name} entry missing after archive: ${entry}`);
     const projectEntry = project.mcpServers[name]?.args?.[0];
     if (projectEntry !== `./${name === 'ai4s-literature-zotero' ? 'runtime' : 'fulltext-runtime'}/bundle/index.mjs`) {
@@ -231,8 +243,8 @@ try {
     const tools = await listTools(
       driver,
       'ai4s-literature-zotero',
-      expand(zotero.args[0], pluginRoot),
-      expand(zotero.cwd, pluginRoot),
+      zotero.args.map((arg) => expandCursor(arg, pluginRoot)),
+      pluginRoot,
       cleanEnv({
         HOME: homeDir,
         USERPROFILE: homeDir,
@@ -260,8 +272,8 @@ try {
     const tools = await listTools(
       driver,
       'ai4s-literature-fulltext',
-      expand(fulltext.args[0], pluginRoot),
-      expand(fulltext.cwd, pluginRoot),
+      fulltext.args.map((arg) => expandCursor(arg, pluginRoot)),
+      pluginRoot,
       cleanEnv({
         HOME: homeDir,
         USERPROFILE: homeDir,

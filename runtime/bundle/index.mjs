@@ -73150,10 +73150,10 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
       clipBbox(graphics, x0, y0, x1, y1) {
         const bboxWidth = x1 - x0;
         const bboxHeight = y1 - y0;
-        const clip = new Path2D();
-        clip.rect(x0, y0, bboxWidth, bboxHeight);
+        const clip2 = new Path2D();
+        clip2.rect(x0, y0, bboxWidth, bboxHeight);
         Util.axialAlignedBoundingBox([x0, y0, x1, y1], getCurrentTransform(graphics.ctx), graphics.current.minMax);
-        graphics.ctx.clip(clip);
+        graphics.ctx.clip(clip2);
         graphics.current.updateClipFromPath();
       }
       setFillAndStrokeStyleToContext(graphics, paintType, color) {
@@ -74162,9 +74162,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
             layerCtx.save();
             layerCtx.globalAlpha = 1;
             layerCtx.setTransform(1, 0, 0, 1, 0, 0);
-            const clip = new Path2D();
-            clip.rect(clipX, clipY, clipW, clipH);
-            layerCtx.clip(clip);
+            const clip2 = new Path2D();
+            clip2.rect(clipX, clipY, clipW, clipH);
+            layerCtx.clip(clip2);
             layerCtx.globalCompositeOperation = "destination-in";
             layerCtx.drawImage(preparedEntry.canvas, srcX, srcY, clipW, clipH, clipX, clipY, clipW, clipH);
             layerCtx.restore();
@@ -74213,9 +74213,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         layerCtx.save();
         layerCtx.globalAlpha = 1;
         layerCtx.setTransform(1, 0, 0, 1, 0, 0);
-        const clip = new Path2D();
-        clip.rect(layerOffsetX, layerOffsetY, width, height);
-        layerCtx.clip(clip);
+        const clip2 = new Path2D();
+        clip2.rect(layerOffsetX, layerOffsetY, width, height);
+        layerCtx.clip(clip2);
         layerCtx.globalCompositeOperation = "destination-in";
         layerCtx.drawImage(maskCtx.canvas, layerOffsetX - maskOffsetX, layerOffsetY - maskOffsetY, width, height, layerOffsetX, layerOffsetY, width, height);
         layerCtx.restore();
@@ -74847,9 +74847,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
       setCharWidth(opIdx, xWidth, yWidth) {
       }
       setCharWidthAndBounds(opIdx, xWidth, yWidth, llx, lly, urx, ury) {
-        const clip = new Path2D();
-        clip.rect(llx, lly, urx - llx, ury - lly);
-        this.ctx.clip(clip);
+        const clip2 = new Path2D();
+        clip2.rect(llx, lly, urx - llx, ury - lly);
+        this.ctx.clip(clip2);
         this.dependencyTracker?.recordBBox(opIdx, this.ctx, llx, urx, lly, ury).recordClipBox(opIdx, this.ctx, llx, urx, lly, ury);
         this.endPath(opIdx);
       }
@@ -74960,9 +74960,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         if (bbox) {
           Util.axialAlignedBoundingBox(bbox, this.baseTransform, this.current.minMax);
           const [x0, y0, x1, y1] = bbox;
-          const clip = new Path2D();
-          clip.rect(x0, y0, x1 - x0, y1 - y0);
-          this.ctx.clip(clip);
+          const clip2 = new Path2D();
+          clip2.rect(x0, y0, x1 - x0, y1 - y0);
+          this.ctx.clip(clip2);
           this.dependencyTracker?.recordClipBox(opIdx, this.ctx, x0, x1, y0, y1);
           this.endPath(opIdx);
         }
@@ -74989,15 +74989,15 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         const currentCtx = this.ctx;
         if ((!group.needsIsolation || !group.isolated && !group.hasSoftMask) && !group.knockout && !group.isGray && this.#knockoutGroupLevel === 0 && currentCtx.globalAlpha === 1 && currentCtx.globalCompositeOperation === "source-over" && !inSMaskMode) {
           if (group.bbox) {
-            let clip = new Path2D();
+            let clip2 = new Path2D();
             const [x0, y0, x1, y1] = group.bbox;
-            clip.rect(x0, y0, x1 - x0, y1 - y0);
+            clip2.rect(x0, y0, x1 - x0, y1 - y0);
             if (group.matrix) {
               const path = new Path2D();
-              path.addPath(clip, new DOMMatrix(group.matrix));
-              clip = path;
+              path.addPath(clip2, new DOMMatrix(group.matrix));
+              clip2 = path;
             }
-            currentCtx.clip(clip);
+            currentCtx.clip(clip2);
           }
           this.groupStack.push(null);
           this.#groupStackMeta.push(null);
@@ -75050,15 +75050,15 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
           groupCtx.restore();
         }
         if (group.bbox) {
-          let clip = new Path2D();
+          let clip2 = new Path2D();
           const [x0, y0, x1, y1] = group.bbox;
-          clip.rect(x0, y0, x1 - x0, y1 - y0);
+          clip2.rect(x0, y0, x1 - x0, y1 - y0);
           if (group.matrix) {
             const path = new Path2D();
-            path.addPath(clip, new DOMMatrix(group.matrix));
-            clip = path;
+            path.addPath(clip2, new DOMMatrix(group.matrix));
+            clip2 = path;
           }
-          groupCtx.clip(clip);
+          groupCtx.clip(clip2);
         }
         if (group.smask) {
           this.smaskStack.push({
@@ -75181,9 +75181,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
             }
           } else {
             if (groupMeta.replaceBackdrop) {
-              const clip = new Path2D();
-              clip.rect(0, 0, groupCtx.canvas.width, groupCtx.canvas.height);
-              this.ctx.clip(clip);
+              const clip2 = new Path2D();
+              clip2.rect(0, 0, groupCtx.canvas.width, groupCtx.canvas.height);
+              this.ctx.clip(clip2);
               this.ctx.globalCompositeOperation = "copy";
             }
             this.ctx.drawImage(groupCtx.canvas, 0, 0);
@@ -75288,9 +75288,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
           } else {
             resetCtxToDefault(this.ctx);
             this.endPath(opIdx);
-            const clip = new Path2D();
-            clip.rect(rect[0], rect[1], width, height);
-            this.ctx.clip(clip);
+            const clip2 = new Path2D();
+            clip2.rect(rect[0], rect[1], width, height);
+            this.ctx.clip(clip2);
           }
         }
         this.current = new CanvasExtraState(this.ctx.canvas.width, this.ctx.canvas.height);
@@ -150017,19 +150017,19 @@ var init_pdf_worker = __esm({
         }
         return null;
       }
-      static #findClipAsset(clip, xref) {
-        if (!(clip instanceof Dict) || !isName(clip.get("S"), "MCD")) {
+      static #findClipAsset(clip2, xref) {
+        if (!(clip2 instanceof Dict) || !isName(clip2.get("S"), "MCD")) {
           return null;
         }
-        const rawData = clip.getRaw("D");
+        const rawData = clip2.getRaw("D");
         const data2 = xref.fetchIfRef(rawData);
-        const contentTypeHint = clip.get("CT");
+        const contentTypeHint = clip2.get("CT");
         let explicitType = typeof contentTypeHint === "string" ? contentTypeHint : null;
         let explicitTypeIsName = false;
         let assetDict, filename;
         if (data2 instanceof BaseStream) {
           assetDict = data2.dict;
-          const name = clip.get("N");
+          const name = clip2.get("N");
           filename = typeof name === "string" ? stringToPDFString(name) : "";
           if (!explicitType) {
             const subtype = data2.dict.get("Subtype");
@@ -200024,7 +200024,7 @@ async function openInBrowser(url2, options = {}) {
   }
   return new Promise((resolve8) => {
     let settled = false;
-    const finish = (value) => {
+    const finish2 = (value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -200037,9 +200037,9 @@ async function openInBrowser(url2, options = {}) {
       resolve8(false);
       return;
     }
-    const timer = setTimeout(() => finish(true), settleMs);
-    child.once("error", () => finish(false));
-    child.once("exit", (code) => finish(code === 0 || code === null));
+    const timer = setTimeout(() => finish2(true), settleMs);
+    child.once("error", () => finish2(false));
+    child.once("exit", (code) => finish2(code === 0 || code === null));
     child.unref();
   });
 }
@@ -201193,6 +201193,74 @@ async function downloadFile(web, lib, key, savePath) {
   return { savePath, bytes: bytes.byteLength, contentType: contentType3 };
 }
 
+// src/features/fulltext/attachment-filename.ts
+var MAX_FILENAME_LENGTH = 100;
+var EXTENSION = ".pdf";
+var MAX_STEM = MAX_FILENAME_LENGTH - EXTENSION.length;
+var MAX_AUTHOR = 40;
+var MAX_TITLE = 60;
+var WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+function sanitizeSegment(value) {
+  return String(value ?? "").normalize("NFKC").replace(/[\u0000-\u001f\u007f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+}
+function clip(value, max) {
+  if (max <= 0 || !value) return "";
+  if (value.length <= max) return value;
+  return value.slice(0, max).replace(/-+$/g, "");
+}
+function isWindowsReserved(stem) {
+  return WINDOWS_RESERVED.test(stem);
+}
+function yearFrom(date4) {
+  const match = String(date4 ?? "").match(/(?:^|[^0-9])([12]\d{3})(?![0-9])/);
+  return match?.[1] ?? "";
+}
+function creatorLabel(creator) {
+  const last = String(creator.lastName ?? creator.last_name ?? "").trim();
+  const name = String(creator.name ?? "").trim();
+  return sanitizeSegment(last || name);
+}
+function firstAuthorLastName(creators2) {
+  if (!Array.isArray(creators2)) return "";
+  const records = creators2.filter((value) => Boolean(value) && typeof value === "object");
+  const authors = records.filter((creator) => String(creator.creatorType ?? "author") === "author");
+  for (const creator of authors.length ? authors : records) {
+    const label = creatorLabel(creator);
+    if (label) return label;
+  }
+  return "";
+}
+function normalizeDoi3(value) {
+  return String(value ?? "").trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").replace(/[\s.]+$/u, "");
+}
+function fallbackStem(input) {
+  const doi = sanitizeSegment(normalizeDoi3(input.doi));
+  if (doi && !isWindowsReserved(doi)) return doi;
+  const itemKey4 = sanitizeSegment(input.itemKey);
+  if (itemKey4 && !isWindowsReserved(itemKey4)) return itemKey4;
+  const hash3 = String(input.sha256 ?? "").trim().toLowerCase();
+  if (/^[a-f0-9]{64}$/.test(hash3)) return hash3;
+  return "attachment";
+}
+function finish(stem, input) {
+  let safe = clip(stem, MAX_STEM);
+  if (!safe || isWindowsReserved(safe)) safe = clip(fallbackStem(input), MAX_STEM);
+  if (!safe || isWindowsReserved(safe)) safe = "attachment";
+  return `${safe}${EXTENSION}`;
+}
+function zoteroAttachmentFilename(input) {
+  const author = clip(firstAuthorLastName(input.creators), MAX_AUTHOR);
+  const year = yearFrom(input.date);
+  const title = sanitizeSegment(input.title);
+  const prefix = [author, year].filter(Boolean);
+  const prefixText = prefix.join("-");
+  const separator = prefixText && title ? 1 : 0;
+  const room = MAX_STEM - prefixText.length - separator;
+  const shortTitle = room > 0 ? clip(title, Math.min(MAX_TITLE, room)) : "";
+  const readable = [...prefix, shortTitle].filter(Boolean).join("-");
+  return finish(readable, input);
+}
+
 // src/features/fulltext/handoff-contract.ts
 import { createHash as createHash6 } from "node:crypto";
 var SHA256_HEX = /^[a-f0-9]{64}$/i;
@@ -201450,7 +201518,7 @@ function now() {
 function dataOf2(item) {
   return item?.data ?? item ?? {};
 }
-function normalizeDoi3(value) {
+function normalizeDoi4(value) {
   return String(value ?? "").trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").replace(/[\s.]+$/u, "").toLowerCase();
 }
 function normalizeTitle(value) {
@@ -201562,7 +201630,7 @@ async function executeFulltextHandoff(ctx, library, input) {
       if (receiptResult.status === "skip_existing" || receiptResult.status === "conflict") continue;
       const parent = await ctx.web.getItem(library, record2.zotero_item_key);
       const parentData = dataOf2(parent);
-      if (!regularBibliographicItem(parent) || normalizeDoi3(parentData.DOI) !== normalizeDoi3(record2.expected_parent.doi) || normalizeTitle(parentData.title) !== normalizeTitle(record2.expected_parent.title)) {
+      if (!regularBibliographicItem(parent) || normalizeDoi4(parentData.DOI) !== normalizeDoi4(record2.expected_parent.doi) || normalizeTitle(parentData.title) !== normalizeTitle(record2.expected_parent.title)) {
         receiptResult.status = "conflict";
         receiptResult.error_code = "ZOTERO_PARENT_CONFLICT";
         await saveReceipt(ctx.config.fulltextExchangeRoot, receipt);
@@ -201591,7 +201659,15 @@ async function executeFulltextHandoff(ctx, library, input) {
           parentItem: record2.zotero_item_key,
           linkMode: "imported_file",
           title: `Fulltext PDF \u2014 ${record2.expected_parent.title}`,
-          filename: `${record2.artifact.sha256}.pdf`,
+          // Readable name in Zotero. filePath above stays artifacts/<sha256>.pdf.
+          filename: zoteroAttachmentFilename({
+            creators: parentData.creators,
+            date: parentData.date,
+            title: parentData.title || record2.expected_parent.title,
+            doi: parentData.DOI || record2.expected_parent.doi,
+            itemKey: record2.zotero_item_key,
+            sha256: record2.artifact.sha256
+          }),
           contentType: "application/pdf"
         }]);
         if (!created.successful.length) throw new Error(`Zotero did not create an attachment item: ${JSON.stringify(created.failed)}`);
@@ -202391,7 +202467,7 @@ function dataOf3(item) {
 function normalizeText(value) {
   return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
-function normalizeDoi4(value) {
+function normalizeDoi5(value) {
   return String(value ?? "").trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "").replace(/^doi:\s*/, "").replace(/[\s.,;]+$/, "");
 }
 function extractPmid2(data2) {
@@ -202437,7 +202513,7 @@ function identity(item) {
     title,
     titleTokens: tokens2,
     titleBlock: titleBlock(tokens2),
-    doi: normalizeDoi4(data2.DOI),
+    doi: normalizeDoi5(data2.DOI),
     pmid: extractPmid2(data2),
     isbn: normalizeIsbn(data2.ISBN),
     year: yearOf(data2.date ?? data2.year),
@@ -209510,7 +209586,7 @@ function detectReviewLanguage(text2, fallback) {
   const hasLatin = new RegExp("\\p{Script=Latin}{3}", "u").test(text2);
   return hasCjk2 ? hasLatin ? "mixed" : "zh" : hasLatin ? "en" : fallback;
 }
-function normalizeDoi5(value) {
+function normalizeDoi6(value) {
   const doi = field(value)?.trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\/|^doi:\s*/i, "").replace(/[\s.]+$/u, "").toLowerCase();
   return doi && /^10\.\d{4,9}\/\S+$/u.test(doi) ? doi : null;
 }
@@ -209630,7 +209706,7 @@ async function buildEntry(directory, ctx, project4, item, options) {
     item_key,
     item_version: itemVersion(item),
     title: field(data2.title)?.trim() ?? item_key,
-    doi: normalizeDoi5(data2.DOI),
+    doi: normalizeDoi6(data2.DOI),
     pmid: pubmedId({}, data2) ?? null,
     attachment_key: null,
     text_status: "no_text",
@@ -215614,7 +215690,7 @@ var readBodyDirect = (request) => {
   const promise = new Promise((resolve8, reject) => {
     const chunks2 = [];
     let settled = false;
-    const finish = (callback) => {
+    const finish2 = (callback) => {
       if (settled) return;
       settled = true;
       cleanup();
@@ -215623,7 +215699,7 @@ var readBodyDirect = (request) => {
     const recoverCompleteBodyAfterDisconnect = (error2) => {
       const streamError = incoming.errored ?? error2;
       if (!isRecoverableDisconnectedIncoming(incoming) || streamError && streamError.code !== "ECONNRESET") return false;
-      finish(() => {
+      finish2(() => {
         const recovered = readBodyBufferedBeforeDisconnect(incoming, chunks2);
         if (recovered instanceof Error) reject(recovered);
         else if (recovered === void 0) reject(error2 ?? normalizeAbortError(request, incoming));
@@ -215638,7 +215714,7 @@ var readBodyDirect = (request) => {
       chunks2.push(toBufferChunk(chunk3, incoming.readableEncoding));
     };
     const onEnd = () => {
-      finish(() => {
+      finish2(() => {
         const buffer = chunks2.length === 1 ? chunks2[0] : Buffer.concat(chunks2);
         request[bodyBufferKey] = buffer;
         resolve8(buffer);
@@ -215646,7 +215722,7 @@ var readBodyDirect = (request) => {
     };
     const onError = (error2) => {
       if (recoverCompleteBodyAfterDisconnect(error2)) return;
-      finish(() => {
+      finish2(() => {
         reject(error2);
       });
     };
@@ -215656,7 +215732,7 @@ var readBodyDirect = (request) => {
         return;
       }
       if (recoverCompleteBodyAfterDisconnect()) return;
-      finish(() => {
+      finish2(() => {
         reject(normalizeAbortError(request, incoming));
       });
     };

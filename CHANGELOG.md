@@ -10,10 +10,17 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+- English-first documentation site (MkDocs Material, #84), with Simplified Chinese on the language switch. The landing page is written for the site. Install, Features, and Example prompts are generated from the READMEs, and the guides are copied from `docs/`. GitHub Actions builds the site and deploys it to GitHub Pages.
+
 ### Changed
+
+- The documentation site is named XPOLAR (eXplainable Platform Of Literature Analysis & Review), formerly AI4S Literature Workbench, and is published at <https://xpolar.figvela.com/> (#89).
+- Full-text PDFs attached in Zotero use a readable filename such as `Smith-2024-CRISPR-delivery-in-liver.pdf` (filesystem-safe, at most 100 characters). When author, year, and title are all missing, the name falls back to the DOI, then the item key, then the artifact hash. The private full-text store stays addressed by SHA-256.
+- Root `mcp.json` works for both the Cursor marketplace (`${CURSOR_PLUGIN_ROOT}`) and Agent Plugins hosts such as ChatGPT desktop (`${PLUGIN_ROOT}`). Each host expands only its own token.
 
 ### Fixed
 
+- Local dashboard doc: the workbench-core row checks `dist/index.js` and then `bundle/index.mjs` for both runtimes, matching the status probe.
 - `report.md` selected-papers table includes IF, JCR, and CAS when journal metrics or EasyScholar provide them. Blank cells stay blank.
 - `review --scope` / `--project-slug` writes that slug into `priority_recommendations.json`. A sidecar whose scope does not match `zotero_sync_literature_project` still imports the papers at Priority 1 and reports how to regenerate the sidecar, instead of failing the sync.
 - Selection ids `pmid:` and `doi:` (and a bare DOI, PMID, or record id) resolve for PubMed records whose stable id is the DOI.
