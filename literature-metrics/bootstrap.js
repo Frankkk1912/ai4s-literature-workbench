@@ -188,10 +188,14 @@ function startEvidencePane(data, scope) {
     try { Services.scriptloader.loadSubScript(data.rootURI + "src/data-dir.js", scope); }
     catch (error) { reportStartupProblem("Workbench data dir:", error); }
     Services.scriptloader.loadSubScript(data.rootURI + "src/evidence-trail.js", scope);
+    Services.scriptloader.loadSubScript(data.rootURI + "src/evidence-reader.js", scope);
     Services.scriptloader.loadSubScript(data.rootURI + "src/evidence-pane.js", scope);
     if (!scope.LiteratureEvidenceTrail || !scope.LiteratureEvidencePane) return;
     const io = channelIO();
     const timer = resolveChannelTimer();
+    const reader = scope.LiteratureEvidenceReader && typeof scope.LiteratureEvidenceReader.createDesktop === "function"
+      ? scope.LiteratureEvidenceReader.createDesktop({ Zotero })
+      : null;
     insertEvidenceFTL(Zotero.getMainWindow?.());
     EvidencePane = scope.LiteratureEvidencePane.register({
       Zotero,
@@ -199,6 +203,8 @@ function startEvidencePane(data, scope) {
       trail: scope.LiteratureEvidenceTrail.createDesktop({
         Zotero, Services, Components, IOUtils: io.IOUtils, PathUtils: io.PathUtils,
       }),
+      plan: reader ? (card) => reader.plan(card) : null,
+      openCard: reader ? (card, item) => reader.open(card, item) : null,
       schedule: timer.schedule,
       cancel: timer.cancel,
       log: (message) => reportStartupProblem("Workbench evidence:", { message: String(message) }),

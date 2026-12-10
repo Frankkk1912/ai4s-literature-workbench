@@ -132,6 +132,11 @@ AI4S evidence child note instead and marks it as coming from the note. Choose
 another item or when those files change. It never writes the data directory or
 the Zotero item.
 
+Click a full-text card to open its PDF attachment in Zotero Reader. An exact
+page jumps to that physical page. An approximate page, or a card with no page,
+opens the PDF without jumping. Abstract-only cards do not open a page; the
+tooltip says so.
+
 Zotero 7 and later provide the item-pane section API. If a build does not, the
 section stays hidden and the columns keep working.
 

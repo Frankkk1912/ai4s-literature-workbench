@@ -49,6 +49,11 @@ var LiteratureEvidencePane = (function () {
       page: "p. {page} ({label})",
       pageOnly: "p. {page}",
       pageLabel: "p. {label}",
+      openExact: "Open the PDF at this page.",
+      openAttachment: "Open the PDF without jumping to a page.",
+      abstractJump: "Abstract-only cards do not open a PDF page.",
+      noAttachment: "This card has no PDF attachment.",
+      readerUnavailable: "Zotero Reader could not open this attachment.",
     },
     zh: {
       loading: "正在读取证据…",
@@ -73,6 +78,11 @@ var LiteratureEvidencePane = (function () {
       page: "第 {page} 页（{label}）",
       pageOnly: "第 {page} 页",
       pageLabel: "第 {label} 页",
+      openExact: "在这一页打开 PDF。",
+      openAttachment: "打开 PDF，不跳转页码。",
+      abstractJump: "仅有摘要的卡片不能跳转到 PDF 页。",
+      noAttachment: "这张卡片没有 PDF 附件。",
+      readerUnavailable: "无法在 Zotero 阅读器中打开这个附件。",
     },
   };
 
@@ -85,6 +95,9 @@ var LiteratureEvidencePane = (function () {
     ".literature-metrics-evidence .meta { display: flex; flex-wrap: wrap; gap: 6px; }",
     ".literature-metrics-evidence .chip { border: 1px solid rgba(128, 128, 128, 0.45); border-radius: 3px; padding: 0 5px; }",
     ".literature-metrics-evidence .quote { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: CanvasText; }",
+    ".literature-metrics-evidence .card.openable { cursor: pointer; }",
+    ".literature-metrics-evidence .card.openable:hover { outline: 1px solid Highlight; }",
+    ".literature-metrics-evidence .card.disabled { cursor: default; }",
     "@media (prefers-color-scheme: dark) {",
     "  .literature-metrics-evidence .card, .literature-metrics-evidence button.refresh { border-color: rgba(255, 255, 255, 0.28); }",
     "  .literature-metrics-evidence .chip { border-color: rgba(255, 255, 255, 0.28); }",
@@ -216,12 +229,37 @@ var LiteratureEvidencePane = (function () {
     }
     if (skipped(safe)) root.appendChild(element(doc, "p", "warning", strings.skipped));
 
+    const plan = handlers && typeof handlers.plan === "function" ? handlers.plan : null;
     for (const card of safe.cards || []) {
-      const block = element(doc, "article", "card");
+      const decision = plan ? plan(card) : null;
+      const openable = !!(decision && decision.action === "open" && handlers && typeof handlers.onOpen === "function");
+      const block = element(doc, "article", "card" + (decision ? (openable ? " openable" : " disabled") : ""));
       if (typeof block.setAttribute === "function") {
         block.setAttribute("data-card-id", card.cardId || "");
         block.setAttribute("data-origin", card.origin || "");
         if (card.supportTier) block.setAttribute("data-support-tier", card.supportTier);
+        if (decision && !openable) block.setAttribute("aria-disabled", "true");
+        if (openable) {
+          block.setAttribute("role", "button");
+          block.setAttribute("tabindex", "0");
+        }
+      }
+      if (decision) {
+        const reason = decision.reason;
+        block.title = openable
+          ? (decision.pageIndex === null ? strings.openAttachment : strings.openExact)
+          : (reason === "abstract-only" ? strings.abstractJump
+            : reason === "unavailable" ? strings.readerUnavailable
+            : strings.noAttachment);
+      }
+      if (openable) {
+        const activate = () => handlers.onOpen(card, decision);
+        block.addEventListener("click", activate);
+        block.addEventListener("keydown", (event) => {
+          if (!event || (event.key !== "Enter" && event.key !== " ")) return;
+          if (typeof event.preventDefault === "function") event.preventDefault();
+          return activate();
+        });
       }
       const meta = element(doc, "div", "meta");
       if (card.slug) meta.appendChild(element(doc, "span", "chip project", card.slug));
@@ -272,6 +310,10 @@ var LiteratureEvidencePane = (function () {
         }
         const root = render(state.doc, model, localeOf(Zotero), {
           onRefresh: () => paint(body, state.doc, state.item),
+          plan: typeof deps.plan === "function" ? deps.plan : null,
+          onOpen: typeof deps.openCard === "function"
+            ? (card) => deps.openCard(card, state.item)
+            : null,
         });
         replaceChildren(body, root);
         try { state.token = state.item && deps.trail ? await deps.trail.fingerprint(state.item) : ""; }
