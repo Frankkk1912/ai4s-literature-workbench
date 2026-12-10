@@ -85,6 +85,14 @@ function resolveChannelTimer() {
 // that API can throw in Zotero plugin sandboxes and once killed the whole
 // startup, taking the metrics columns down with it.
 async function startJobsChannel(data, scope) {
+  // Resolves the workbench data directory for the jobs channel. A failure here
+  // must not block the channel: plugin-channel.js keeps an inline fallback.
+  try {
+    Services.scriptloader.loadSubScript(data.rootURI + "src/data-dir.js", scope);
+  }
+  catch (error) {
+    reportStartupProblem("Workbench data dir:", error);
+  }
   // native-merge.js should load first so plugin-channel.js can bind the same-scope
   // LiteratureNativeMerge var. It is isolated in its own try/catch: a load failure
   // must not take down the jobs channel, ping, or metrics columns. createDesktop

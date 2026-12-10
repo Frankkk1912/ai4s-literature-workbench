@@ -312,13 +312,22 @@ var LiteraturePluginChannel = (function () {
   function createDesktop({ Zotero, Services, Components, IOUtils, PathUtils, schedule, cancel, version }) {
     const env = (key) => Services.env.get(key);
     const home = Services.dirsvc.get("Home", Components.interfaces.nsIFile).path;
-    // Match runtime defaultDataDir precedence (LITERATURE_ZOTERO_MCP_DATA_DIR first);
-    // never use the Zotero profile.
-    let defaultDir;
-    if (Zotero.isWin) defaultDir = PathUtils.join(env("APPDATA").trim() || PathUtils.join(home, "AppData", "Roaming"), "literature-zotero-mcp");
-    else if (Zotero.isMac) defaultDir = PathUtils.join(home, "Library", "Application Support", "literature-zotero-mcp");
-    else defaultDir = PathUtils.join(env("XDG_DATA_HOME") || PathUtils.join(home, ".local", "share"), "literature-zotero-mcp");
-    const dataDir = env("LITERATURE_ZOTERO_MCP_DATA_DIR") || env("ZOTEUS_DATA_DIR") || defaultDir;
+    // Same directory as LiteratureDataDir.resolve when that script was loaded into
+    // this scope. The inline fallback matches it so a data-dir load failure cannot
+    // take down the jobs channel. Never use the Zotero profile.
+    let dataDir;
+    if (typeof LiteratureDataDir !== "undefined" && LiteratureDataDir && typeof LiteratureDataDir.resolve === "function") {
+      dataDir = LiteratureDataDir.resolve({
+        env, isWin: !!Zotero.isWin, isMac: !!Zotero.isMac, home, join: PathUtils.join,
+      });
+    }
+    else {
+      let defaultDir;
+      if (Zotero.isWin) defaultDir = PathUtils.join(env("APPDATA").trim() || PathUtils.join(home, "AppData", "Roaming"), "literature-zotero-mcp");
+      else if (Zotero.isMac) defaultDir = PathUtils.join(home, "Library", "Application Support", "literature-zotero-mcp");
+      else defaultDir = PathUtils.join(env("XDG_DATA_HOME") || PathUtils.join(home, ".local", "share"), "literature-zotero-mcp");
+      dataDir = env("LITERATURE_ZOTERO_MCP_DATA_DIR") || env("ZOTEUS_DATA_DIR") || defaultDir;
+    }
     const root = PathUtils.join(dataDir, "plugin-jobs");
     const path = (name) => {
       if (name !== "presence.json" && !/^[a-f0-9-]{36}\.(job|ack|claim|result)\.json$/.test(name)) throw new Error("Unsafe channel filename.");
