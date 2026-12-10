@@ -10,6 +10,16 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [0.11.0] - 2026-12-10
+
+Minor release since v0.10.0. The Zotero add-on (literature-metrics) moves to 0.11.0. The item pane gains a read-only Evidence section: each card shows the quote, page, whether support is full text or abstract only, and the verification status. Clicking a full-text card opens that PDF in Zotero Reader on the exact page; an approximate or missing page opens the PDF without jumping, and an abstract-only card stays in the pane. Attached full-text PDFs use a readable filename. Root `mcp.json` launches for both the Cursor marketplace (`${CURSOR_PLUGIN_ROOT}`) and Agent Plugins hosts (`${PLUGIN_ROOT}`). The documentation site is English-first, with Simplified Chinese on the language switch.
+
+### Added
+
 - English-first documentation site (MkDocs Material, #84), with Simplified Chinese on the language switch. The landing page is written for the site. Install, Features, and Example prompts are generated from the READMEs, and the guides are copied from `docs/`. GitHub Actions builds the site and deploys it to GitHub Pages.
 - The Zotero add-on can read one item's evidence cards from the workbench data directory (`reviews/<library>/<slug>/evidence.jsonl`, plus close-reading `reading.json`). Soft-deleted cards are skipped. Zotero evidence child notes are used only when that directory is missing or has no card for the item, and those cards are marked as coming from the note. Nothing is written.
 - The Zotero item pane has a read-only Evidence section: quote, page, full text or abstract only, verification status (exact / approximate / no page, and whether close reading has located the source), and the review project. It refreshes when the selected item changes, when those files change, or when you press Refresh. Chinese and English follow the Zotero locale. Zotero builds without item-pane sections keep the rest of the add-on and hide this section.
@@ -32,6 +42,7 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 - `zotero_fulltext_context` and fulltext attach treat a Zotero-downloaded PDF (`linkMode: imported_url`, `application/pdf`) as a stored file. An HTML snapshot with the same link mode stays a non-PDF attachment.
 - Zotero 10 local writes remember Always Allow in a mode-600 file under the workbench config directory and reuse it in later processes. The key is never logged. The permission wait defaults to 5 minutes (`ZOTEUS_LOCAL_AUTHORIZE_TIMEOUT_MS`). A second save waits on an open dialog instead of stacking another one.
 - `review_corpus_build` and `close_reading_prepare` find the Zotero data directory from `ZOTERO_DATA_DIR`, the running local API, Zotero prefs, or `~/Zotero` when `zotero_data_dir` is omitted, so local PDFs are read instead of staying abstract-only.
+- The add-on update feed offers 0.11.0 with the hash of the XPI the v0.11.0 release publishes. It no longer lists 0.10.0 with a hash of an unreleased rebuild, which failed Zotero's integrity check against the published v0.10.0 file.
 
 ## [0.10.0] - 2026-12-07
 

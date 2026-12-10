@@ -1,6 +1,6 @@
 {
   "name": "literature-zotero-mcp",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "An evidence-workflow Zotero MCP with auditable, read-only duplicate candidate detection.",
   "keywords": [
