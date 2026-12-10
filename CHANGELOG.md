@@ -12,6 +12,7 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 
 - English-first documentation site (MkDocs Material, #84), with Simplified Chinese on the language switch. The landing page is written for the site. Install, Features, and Example prompts are generated from the READMEs, and the guides are copied from `docs/`. GitHub Actions builds the site and deploys it to GitHub Pages.
 - The Zotero add-on can read one item's evidence cards from the workbench data directory (`reviews/<library>/<slug>/evidence.jsonl`, plus close-reading `reading.json`). Soft-deleted cards are skipped. Zotero evidence child notes are used only when that directory is missing or has no card for the item, and those cards are marked as coming from the note. Nothing is written.
+- The Zotero item pane has a read-only Evidence section: quote, page, full text or abstract only, verification status (exact / approximate / no page, and whether close reading has located the source), and the review project. It refreshes when the selected item changes, when those files change, or when you press Refresh. Chinese and English follow the Zotero locale. Zotero builds without item-pane sections keep the rest of the add-on and hide this section.
 
 ### Changed
 
@@ -22,6 +23,7 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 ### Fixed
 
 - Local dashboard doc: the workbench-core row checks `dist/index.js` and then `bundle/index.mjs` for both runtimes, matching the status probe.
+- The Zotero item-pane Evidence section stays blank, and the sidenav shows a clipped “Evic” label, when its Fluent messages have a text value: Zotero copies that value over the section and the sidenav button, which deletes the section body. Those messages are attributes only (`.label` / `.tooltiptext`). The body is HTML inside the XUL item pane, the icon is shipped in the add-on, and a failed read still shows Refresh plus the unavailable state. Zotero 10 no longer imports `Services.sys.mjs`; the bootstrap uses the Services global instead.
 - `report.md` selected-papers table includes IF, JCR, and CAS when journal metrics or EasyScholar provide them. Blank cells stay blank.
 - `review --scope` / `--project-slug` writes that slug into `priority_recommendations.json`. A sidecar whose scope does not match `zotero_sync_literature_project` still imports the papers at Priority 1 and reports how to regenerate the sidecar, instead of failing the sync.
 - Selection ids `pmid:` and `doi:` (and a bare DOI, PMID, or record id) resolve for PubMed records whose stable id is the DOI.

@@ -3,6 +3,14 @@
 The add-on adds the AI4S columns (IF / JCR / CAS, citations), Agent Tags, AI Summary
 and the interactive Priority control to Zotero Desktop. It is one file.
 
+Selecting an item also shows a read-only **Evidence** section in the item pane
+(证据 when Zotero’s language is Chinese). It lists quotes, pages, whether the
+support is full text or abstract only, and which review project each card belongs
+to. The cards come from the workbench data directory; Zotero notes are used only
+when that directory has nothing for the item. Refresh updates the section. The
+section does not edit items or evidence files. Zotero 7 and later are required
+for the section; older builds keep the columns and hide it.
+
 ## Install (beginners)
 
 1. Download the newest add-on:

@@ -116,6 +116,25 @@ held. The item context menu provides the same commands under **Set Priority**.
 After each batch, a progress popup reports updated, unchanged, read-only
 skipped, and failed counts.
 
+## Evidence trail (read-only)
+
+The item pane’s **Evidence** section (Chinese UI: **证据**) lists evidence cards
+for the selected item. Each card shows the quote, the page and whether that page
+is exact, approximate, or absent, full text or abstract only, and the review
+project it belongs to. Close reading adds “source located” or “still needs
+evidence” when `reading.json` exists.
+
+Cards are read from the workbench data directory (`reviews/<library>/<slug>/evidence.jsonl`),
+the same directory the jobs channel uses. Soft-deleted cards are hidden. If that
+directory is missing or has no card for the item, the section can show the
+AI4S evidence child note instead and marks it as coming from the note. Choose
+**Refresh** to read the files again; the section also reloads when you select
+another item or when those files change. It never writes the data directory or
+the Zotero item.
+
+Zotero 7 and later provide the item-pane section API. If a build does not, the
+section stays hidden and the columns keep working.
+
 ## Workbench job channel (ping, native-merge, and metrics-backfill requests)
 
 The add-on polls `<dataDir>/plugin-jobs/` every two seconds for workbench jobs,

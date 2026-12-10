@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Literature Metrics",
   "version": "0.10.0",
-  "description": "Interactive Priority rating plus read-only AI Summary, Agent Tags, Article Type, IF, JCR, CAS, citation, and journal metrics columns for Zotero.",
+  "description": "Interactive Priority rating plus read-only AI Summary, Agent Tags, Article Type, IF, JCR, CAS, citation, and journal metrics columns, and a read-only evidence trail, for Zotero.",
   "homepage_url": "https://github.com/Frankkk1912/ai4s-literature-workbench",
   "author": "Frank AI4S",
   "applications": {
