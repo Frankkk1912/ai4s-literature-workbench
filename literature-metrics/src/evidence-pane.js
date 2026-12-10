@@ -19,10 +19,11 @@ var LiteratureEvidencePane = (function () {
   const PLUGIN_ID = "literature-metrics@frank-ai4s.local";
   const HEADER_L10N_ID = "literature-metrics-evidence-header";
   const SIDENAV_L10N_ID = "literature-metrics-evidence-sidenav";
-  const HEADER_ICON = "chrome://zotero/skin/16/universal/book.svg";
-  const SIDENAV_ICON = "chrome://zotero/skin/20/universal/book.svg";
+  // Shipped in the XPI. chrome://zotero/skin/*/universal/book.svg is not in Zotero 10.
+  const HEADER_ICON = "icons/16/evidence.svg";
+  const SIDENAV_ICON = "icons/20/evidence.svg";
+  const XHTML_NS = "http://www.w3.org/1999/xhtml";
   const POLL_MS = 2000;
-  const STYLE_ID = "literature-metrics-evidence-style";
 
   const STRINGS = {
     en: {
@@ -76,14 +77,14 @@ var LiteratureEvidencePane = (function () {
   };
 
   const CSS = [
-    ".literature-metrics-evidence { color: CanvasText; background: transparent; font-size: 12px; line-height: 1.45; }",
+    ".literature-metrics-evidence { color: CanvasText; background: transparent; font-size: 12px; line-height: 1.45; min-width: 0; max-width: 100%; box-sizing: border-box; }",
     ".literature-metrics-evidence .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 6px; }",
     ".literature-metrics-evidence .status, .literature-metrics-evidence .banner, .literature-metrics-evidence .support { margin: 0 0 6px; }",
     ".literature-metrics-evidence button.refresh { color: CanvasText; background: Canvas; border: 1px solid rgba(128, 128, 128, 0.55); border-radius: 3px; padding: 1px 8px; }",
     ".literature-metrics-evidence .card { border: 1px solid rgba(128, 128, 128, 0.45); background: Canvas; border-radius: 4px; padding: 6px 8px; margin: 0 0 6px; }",
     ".literature-metrics-evidence .meta { display: flex; flex-wrap: wrap; gap: 6px; }",
     ".literature-metrics-evidence .chip { border: 1px solid rgba(128, 128, 128, 0.45); border-radius: 3px; padding: 0 5px; }",
-    ".literature-metrics-evidence .quote { margin: 4px 0 0; white-space: pre-wrap; color: CanvasText; }",
+    ".literature-metrics-evidence .quote { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: CanvasText; }",
     "@media (prefers-color-scheme: dark) {",
     "  .literature-metrics-evidence .card, .literature-metrics-evidence button.refresh { border-color: rgba(255, 255, 255, 0.28); }",
     "  .literature-metrics-evidence .chip { border-color: rgba(255, 255, 255, 0.28); }",
@@ -133,11 +134,26 @@ var LiteratureEvidencePane = (function () {
     return "";
   }
 
+  // The item pane is a XUL document. document.createElement() builds a XUL
+  // element, which does not render inside the section's html:div. HTML nodes
+  // have to be created in the XHTML namespace. A document without createElementNS
+  // (unit tests) falls back to createElement.
   function element(doc, tag, className, text) {
-    const node = doc.createElement(tag);
-    if (className) node.className = className;
+    const node = typeof doc.createElementNS === "function"
+      ? doc.createElementNS(XHTML_NS, tag)
+      : doc.createElement(tag);
+    if (className) {
+      node.className = className;
+      if (typeof node.setAttribute === "function") node.setAttribute("class", className);
+    }
     if (text != null) node.textContent = text;
     return node;
+  }
+
+  function iconURI(rootURI, path) {
+    const root = typeof rootURI === "string" ? rootURI : "";
+    if (!root) return path;
+    return (root.endsWith("/") ? root : root + "/") + path;
   }
 
   function replaceChildren(body, node) {
@@ -147,17 +163,6 @@ var LiteratureEvidencePane = (function () {
     }
     while (body.firstChild) body.removeChild(body.firstChild);
     body.appendChild(node);
-  }
-
-  function ensureStyle(doc) {
-    if (!doc || typeof doc.createElement !== "function" || typeof doc.getElementById !== "function") return;
-    if (doc.getElementById(STYLE_ID)) return;
-    const style = doc.createElement("style");
-    if (style.id !== undefined) style.id = STYLE_ID;
-    if (typeof style.setAttribute === "function") style.setAttribute("id", STYLE_ID);
-    style.textContent = CSS;
-    const parent = doc.head || doc.documentElement;
-    if (parent && typeof parent.appendChild === "function") parent.appendChild(style);
   }
 
   function abstractOnly(model) {
@@ -175,6 +180,10 @@ var LiteratureEvidencePane = (function () {
     const strings = stringsFor(locale);
     const safe = model || { status: "unavailable", cards: [] };
     const root = element(doc, "div", "literature-metrics-evidence");
+    // The style lives in the HTML subtree. A XUL window has no document.head,
+    // and a XUL <style> does not apply to these nodes.
+    const style = element(doc, "style", "", CSS);
+    root.appendChild(style);
     const toolbar = element(doc, "div", "toolbar");
     const refresh = element(doc, "button", "refresh", strings.refresh);
     if (typeof refresh.setAttribute === "function") refresh.setAttribute("type", "button");
@@ -184,7 +193,10 @@ var LiteratureEvidencePane = (function () {
     toolbar.appendChild(refresh);
     root.appendChild(toolbar);
 
-    if (safe.status === "unavailable") {
+    if (safe.status === "loading") {
+      root.appendChild(element(doc, "p", "status", strings.loading));
+    }
+    else if (safe.status === "unavailable") {
       const message = safe.unavailableReason === "missing" ? strings.missing : strings.unavailable;
       root.appendChild(element(doc, "p", "status", message));
     }
@@ -249,22 +261,30 @@ var LiteratureEvidencePane = (function () {
       state.painting = true;
       if (item) state.item = item;
       if (doc) state.doc = doc;
+      const fallback = { status: "unavailable", unavailableReason: "unreadable", source: "none", cards: [], warnings: [] };
       try {
-        let model;
+        let model = fallback;
         try {
-          model = state.item ? await deps.trail.loadItem(state.item) : { status: "empty", cards: [], warnings: [] };
+          model = state.item && deps.trail ? await deps.trail.loadItem(state.item) : { status: "empty", cards: [], warnings: [] };
         }
         catch (error) {
           log(error && error.message ? error.message : error);
-          model = { status: "unavailable", unavailableReason: "unreadable", source: "none", cards: [], warnings: [] };
         }
-        ensureStyle(state.doc);
         const root = render(state.doc, model, localeOf(Zotero), {
           onRefresh: () => paint(body, state.doc, state.item),
         });
         replaceChildren(body, root);
-        try { state.token = state.item ? await deps.trail.fingerprint(state.item) : ""; }
+        try { state.token = state.item && deps.trail ? await deps.trail.fingerprint(state.item) : ""; }
         catch { state.token = "unreadable"; }
+      }
+      catch (error) {
+        log(error && error.message ? error.message : error);
+        try {
+          replaceChildren(body, render(state.doc, fallback, localeOf(Zotero), {
+            onRefresh: () => paint(body, state.doc, state.item),
+          }));
+        }
+        catch { /* the section must stay registered even if painting fails */ }
       }
       finally {
         state.painting = false;
@@ -275,8 +295,8 @@ var LiteratureEvidencePane = (function () {
       registeredID = manager.registerSection({
         paneID: PANE_ID,
         pluginID: PLUGIN_ID,
-        header: { l10nID: HEADER_L10N_ID, icon: HEADER_ICON },
-        sidenav: { l10nID: SIDENAV_L10N_ID, icon: SIDENAV_ICON },
+        header: { l10nID: HEADER_L10N_ID, icon: iconURI(deps.rootURI, HEADER_ICON) },
+        sidenav: { l10nID: SIDENAV_L10N_ID, icon: iconURI(deps.rootURI, SIDENAV_ICON) },
         onInit(props) {
           const state = stateFor(props.body);
           state.doc = props.doc;
@@ -305,10 +325,16 @@ var LiteratureEvidencePane = (function () {
           return enabled;
         },
         onRender(props) {
-          ensureStyle(props.doc);
           const state = stateFor(props.body);
           state.doc = props.doc;
-          replaceChildren(props.body, element(props.doc, "div", "literature-metrics-evidence pending", stringsFor(localeOf(Zotero)).loading));
+          try {
+            replaceChildren(props.body, render(props.doc, { status: "loading", cards: [] }, localeOf(Zotero), {
+              onRefresh: () => paint(props.body, props.doc, state.item),
+            }));
+          }
+          catch (error) {
+            log(error && error.message ? error.message : error);
+          }
         },
         onAsyncRender(props) {
           const regular = props.item && typeof props.item.isRegularItem === "function" && props.item.isRegularItem();

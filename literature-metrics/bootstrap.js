@@ -5,7 +5,16 @@
  * Zotero’s Find Available PDF after explicit confirmation.
  */
 
-var { Services } = ChromeUtils.importESModule("resource://gre/modules/Services.sys.mjs");
+// Zotero 10 (Firefox 140) already has Services in the bootstrap scope and no
+// longer ships resource://gre/modules/Services.sys.mjs. Importing it throws
+// and would abort startup. Zotero 7 still needs the module when the global
+// is absent. Do not declare `var Services`: that would shadow the Zotero 10 global.
+if (typeof Services === "undefined") {
+  try {
+    Services = ChromeUtils.importESModule("resource://gre/modules/Services.sys.mjs").Services;
+  }
+  catch (_error) { /* a later startup report covers a genuinely missing Services */ }
+}
 var LiteratureMetricsRuntime = null;
 var WorkbenchPluginChannel = null;
 var MetricsBackfillMenu = null;

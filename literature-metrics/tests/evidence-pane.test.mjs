@@ -60,6 +60,10 @@ function text(node, selector) {
   return walkAll(node, selector).map((entry) => entry.textContent);
 }
 
+function flatText(node) {
+  return (node.textContent || "") + (node.children || []).map(flatText).join("");
+}
+
 function model(overrides = {}) {
   return {
     status: "ready",
@@ -163,6 +167,7 @@ test("registers an item-pane section, refreshes on file changes and the button, 
   };
   const registration = pane.register({
     Zotero,
+    rootURI: "jar:fake.xpi!/",
     trail: {
       loadItem: async () => modelState,
       fingerprint: async () => token,
@@ -176,8 +181,9 @@ test("registers an item-pane section, refreshes on file changes and the button, 
   assert.equal(section.pluginID, pane.PLUGIN_ID);
   assert.equal(section.header.l10nID, pane.HEADER_L10N_ID);
   assert.equal(section.sidenav.l10nID, pane.SIDENAV_L10N_ID);
-  assert.ok(section.header.icon);
-  assert.ok(section.sidenav.icon);
+  assert.equal(section.header.icon, "jar:fake.xpi!/icons/16/evidence.svg");
+  assert.equal(section.sidenav.icon, "jar:fake.xpi!/icons/20/evidence.svg");
+  assert.equal(section.header.icon.includes("book.svg"), false);
 
   const doc = createDocument();
   const body = createElement("section");
@@ -189,10 +195,12 @@ test("registers an item-pane section, refreshes on file changes and the button, 
   assert.equal(section.onItemChange({ body, doc, item, setEnabled: (value) => { enabled = value; } }), true);
   section.onInit({ body, doc, item });
   section.onRender({ body, doc, item });
-  assert.match(body.children[0].textContent, /Loading evidence/);
+  assert.match(flatText(body), /Loading evidence/);
+  assert.match(flatText(body), /Refresh/);
   await section.onAsyncRender({ body, doc, item });
   assert.equal(text(body, ".quote")[0], "The measured effect was stable.");
-  assert.ok(doc.getElementById("literature-metrics-evidence-style"));
+  assert.equal(walkAll(body, "style").length > 0, true);
+  assert.match(walkAll(body, "style")[0].textContent, /CanvasText/);
 
   modelState = model({ cards: [{ ...model().cards[0], quote: "Updated from disk." }] });
   token = "v1";
@@ -228,4 +236,79 @@ test("registers an item-pane section, refreshes on file changes and the button, 
   assert.match(logs.join("\n"), /rejected/);
   assert.match(logs.join("\n"), /zotero 6/);
   assert.equal(native(modelState.cards.map((card) => card.quote))[0], "Manual refresh.");
+});
+
+function ftlMessageValues(sourceText) {
+  const values = [];
+  for (const line of sourceText.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith(".")) continue;
+    const match = trimmed.match(/^([A-Za-z0-9_-]+)\s*=\s*(.*)$/);
+    if (match && match[2].trim()) values.push(match[1] + " = " + match[2].trim());
+  }
+  return values;
+}
+
+test("item-pane fluent messages are attributes only, so they cannot erase the section body", () => {
+  for (const file of ["locale/en-US/literature-metrics.ftl", "locale/zh-CN/literature-metrics.ftl"]) {
+    const sourceText = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.deepEqual(ftlMessageValues(sourceText), [], file);
+    assert.match(sourceText, /\.label\s*=/);
+    assert.match(sourceText, /\.tooltiptext\s*=/);
+  }
+});
+
+test("a XUL document with no head still shows Refresh and the empty state as HTML", async () => {
+  const pane = loadPane();
+  const xhtml = "http://www.w3.org/1999/xhtml";
+  const made = [];
+  function node(namespaceURI, tag) {
+    const element = {
+      namespaceURI, tag, className: "", textContent: "", title: "", children: [], attributes: {}, listeners: {},
+      setAttribute(name, value) { this.attributes[name] = String(value); },
+      appendChild(child) { this.children.push(child); child.parent = this; return child; },
+      replaceChildren(...kids) {
+        this.children = [];
+        for (const child of kids) this.appendChild(child);
+      },
+      addEventListener(type, listener) { this.listeners[type] = listener; },
+    };
+    made.push(element);
+    return element;
+  }
+  const doc = {
+    documentElement: node("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul", "window"),
+    createElement(tag) { throw new Error("XUL createElement(" + tag + ") is invisible in the item pane"); },
+    createElementNS(namespace, tag) {
+      assert.equal(namespace, xhtml);
+      return node(namespace, tag);
+    },
+    getElementById() { return null; },
+  };
+  const body = node(xhtml, "div");
+  const logs = [];
+  let section;
+  const registration = pane.register({
+    Zotero: {
+      locale: "en-US",
+      ItemPaneManager: { registerSection(options) { section = options; return "pane"; } },
+    },
+    rootURI: "jar:fake.xpi!/",
+    trail: { loadItem: async () => { throw new Error("disk exploded"); }, fingerprint: async () => "x" },
+    schedule() { return 1; },
+    cancel() {},
+    log: (message) => logs.push(String(message)),
+  });
+  const item = { key: "ABCD1234", isRegularItem: () => true };
+  section.onRender({ body, doc, item });
+  await section.onAsyncRender({ body, doc, item });
+  const root = body.children[0];
+  assert.equal(root.namespaceURI, xhtml);
+  assert.equal(root.tag, "div");
+  assert.equal(root.children.some((child) => child.tag === "style" && child.namespaceURI === xhtml), true);
+  assert.match(flatText(root), /Refresh/);
+  assert.match(flatText(root), /could not be read/);
+  assert.match(logs.join("\n"), /disk exploded/);
+  assert.equal(made.every((entry) => entry.namespaceURI === xhtml || entry.tag === "window"), true);
+  registration.unregister();
 });
