@@ -3,7 +3,7 @@
 // an https URL in plugin.json `mcpServers`, so a marketplace install from GitHub
 // works without building dist/. The URL must name the same version as the
 // manifest; package-release and the tests check that.
-export const RELEASE_DOWNLOAD_BASE = 'https://github.com/Frankkk1912/ai4s-literature-workbench/releases/download';
+export const RELEASE_DOWNLOAD_BASE = 'https://github.com/Frankkk1912/xpolar/releases/download';
 
 export const MCPB_SERVERS = ['ai4s-literature-zotero', 'ai4s-literature-fulltext'];
 

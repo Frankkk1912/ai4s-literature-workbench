@@ -69,7 +69,7 @@ const ctx = (overrides: Record<string, unknown> = {}) =>
 
 beforeEach(() => {
   // Point every settings location at an empty folder so the machine's real keys are never read.
-  const home = mkdtempSync(join(tmpdir(), 'ai4s-setup-tools-'));
+  const home = mkdtempSync(join(tmpdir(), 'xpolar-setup-tools-'));
   for (const name of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME']) {
     vi.stubEnv(name, home);
   }

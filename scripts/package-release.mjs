@@ -7,7 +7,7 @@
 //             npm ci && npm run package   (in literature-metrics/)
 //
 // Writes into <dir>:
-//   ai4s-literature-workbench-<version>.zip   plugin archive: skills, manifests, prebuilt
+//   xpolar-<version>.zip   plugin archive: skills, manifests, prebuilt
 //                                             bundles, and a .mcp.json that points at them
 //   ai4s-literature-zotero-<version>.mcpb     Claude Desktop bundle (validated and packed
 //                                             with the official mcpb CLI)
@@ -105,7 +105,7 @@ const assets = [];
 
 // --- Plugin archive ---
 
-const pluginName = `ai4s-literature-workbench-${version}`;
+const pluginName = `xpolar-${version}`;
 const pluginRoot = join(staging, pluginName);
 mkdirSync(pluginRoot, { recursive: true });
 
@@ -117,10 +117,10 @@ copyTree(join(repoRoot, 'runtime', 'bundle'), join(pluginRoot, 'runtime', 'bundl
 copyTree(join(repoRoot, 'fulltext-runtime', 'bundle'), join(pluginRoot, 'fulltext-runtime', 'bundle'));
 // Double-click setup for hosts whose sandbox cannot start a server or a browser. Each runs
 // the bundle with --setup. The .command needs its execute bit to open from Finder.
-for (const name of ['Setup AI4S.bat', 'Setup AI4S.command']) {
+for (const name of ['Setup XPOLAR.bat', 'Setup XPOLAR.command']) {
   cpSync(join(repoRoot, 'release', 'launchers', name), join(pluginRoot, name));
 }
-chmodSync(join(pluginRoot, 'Setup AI4S.command'), 0o755);
+chmodSync(join(pluginRoot, 'Setup XPOLAR.command'), 0o755);
 mkdirSync(join(pluginRoot, 'scripts'), { recursive: true });
 cpSync(join(repoRoot, 'scripts', 'install-host.mjs'), join(pluginRoot, 'scripts', 'install-host.mjs'));
 for (const file of [

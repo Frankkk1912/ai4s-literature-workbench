@@ -11,7 +11,7 @@ This file is the only source of install steps. A step that is not here does not 
 5. Do not approve a prompt for the user (for example Claude Desktop's Install screen), and do not unpack or edit anything this file does not name.
 6. Do not say anything works until "Check at the end" has passed. Report what works now and what needs the user; do not say "runtime not built" or "not configured" (`setup_status` words these).
 7. A fetch tool that returns only a summary of a page is not enough. Download the raw file, or clone the repository.
-8. The `ai4s-setup` skill runs this whole file for the user. Use it when it is available.
+8. The `xpolar-setup` skill runs this whole file for the user. Use it when it is available.
 
 ## Pick the route
 
@@ -32,12 +32,12 @@ Needed by every route except the Claude Desktop `.mcpb`. `<plugin-root>` is the 
 
 **1. Choose archive or source.** Use the archive when its release is the same or newer than `main`, and the zip is listed. Otherwise use source and say which condition failed.
 
-- `main` version: `version` in https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/.codex-plugin/plugin.json
-- Release version: the tag of https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest without the leading `v`. If the page or the API will not load, the redirect gives the tag: `curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest`
+- `main` version: `version` in https://raw.githubusercontent.com/Frankkk1912/xpolar/main/.codex-plugin/plugin.json
+- Release version: the tag of https://github.com/Frankkk1912/xpolar/releases/latest without the leading `v`. If the page or the API will not load, the redirect gives the tag: `curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/Frankkk1912/xpolar/releases/latest`
 - Compare as dotted numbers from the left (`0.2.0` is newer than `0.1.9`; equal is current). Never use the `plugin.json` inside an archive for this check.
-- The zip is listed when `ai4s-literature-workbench-<version>.zip` appears in `SHA256SUMS.txt`.
+- The zip is listed when `xpolar-<version>.zip` appears in `SHA256SUMS.txt`.
 
-**2a. Archive (no build).** Download from `https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/<file>`: the zip and `SHA256SUMS.txt`. Check the zip (`shasum -a 256 <file>` on Mac, `Get-FileHash <file>` in PowerShell) and do not use it if the checksum differs. Extract it; that folder is `<plugin-root>`. It already holds `runtime/bundle/` and `fulltext-runtime/bundle/`.
+**2a. Archive (no build).** Download from `https://github.com/Frankkk1912/xpolar/releases/latest/download/<file>`: the zip and `SHA256SUMS.txt`. Check the zip (`shasum -a 256 <file>` on Mac, `Get-FileHash <file>` in PowerShell) and do not use it if the checksum differs. Extract it; that folder is `<plugin-root>`. It already holds `runtime/bundle/` and `fulltext-runtime/bundle/`.
 
 **2b. Source (only when bundles are missing).** Marketplace and git installs ship committed `runtime/bundle/` and `fulltext-runtime/bundle/` entries, so MCP hosts start with only Node—no `npm install` and no bootstrap. Run bootstrap only when those bundles are absent (or when you need a local `dist/` / `node_modules` developer checkout):
 
@@ -58,21 +58,21 @@ Where a route names the GitHub address, an extracted archive folder can stand in
 ### Claude Code terminal
 
 ```text
-claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
-claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
+claude plugin marketplace add Frankkk1912/xpolar
+claude plugin install xpolar@xpolar
 ```
 
 On Claude Code v2.1.292 or later, this one command does both (use it only when `claude --version` shows that version or later):
 
 ```text
-claude plugin install ai4s-literature-workbench --marketplace Frankkk1912/ai4s-literature-workbench
+claude plugin install xpolar --marketplace Frankkk1912/xpolar
 ```
 
 If the `claude` command is not found or is blocked, ask the user to type these in the terminal Claude Code prompt, one at a time. These `/plugin` install commands are for the terminal, not the desktop Code tab. Do not switch to the Claude Desktop `.mcpb`, which has no skills.
 
 ```text
-/plugin marketplace add Frankkk1912/ai4s-literature-workbench
-/plugin install ai4s-literature-workbench@ai4s-literature-workbench
+/plugin marketplace add Frankkk1912/xpolar
+/plugin install xpolar@xpolar
 ```
 
 No build is needed on this route: `.claude-plugin/plugin.json` names the two tool servers as this release's `.mcpb` files, and Claude Code downloads and unpacks them the first time the plugin loads. They start with `node` from PATH, so Node.js 22.13 or later must be installed. Restart Claude Code or run `/reload-plugins`, then run "Check at the end".
@@ -81,15 +81,15 @@ No build is needed on this route: `.claude-plugin/plugin.json` names the two too
 
 In this tab, `/plugin` opens Settings → Plugins; it does not execute the terminal install commands. Plugins from added marketplaces also install from the **+** button next to the prompt box (**Add plugins**, or **Plugins → Browse plugins**).
 
-1. Prefer the release zip from "Get the files": download `ai4s-literature-workbench-<version>.zip` and check its checksum. In Settings → Plugins, choose Add → Upload plugin and select the zip. Upload and recognition of both local servers and all four skills are verified on Mac with v0.2.0. Release zips from v0.2.1 on carry the MCP path fix, but MCP startup from the zip is not yet verified live in the desktop app, so run "Check at the end" before saying the tools work.
-2. Alternative (unverified): choose Add → Add marketplace and enter `Frankkk1912/ai4s-literature-workbench`, then install the plugin. No build is needed: the plugin downloads its two tool servers from the release, as on the terminal route.
+1. Prefer the release zip from "Get the files": download `xpolar-<version>.zip` and check its checksum. In Settings → Plugins, choose Add → Upload plugin and select the zip. Upload and recognition of both local servers and all four skills are verified on Mac with v0.2.0. Release zips from v0.2.1 on carry the MCP path fix, but MCP startup from the zip is not yet verified live in the desktop app, so run "Check at the end" before saying the tools work.
+2. Alternative (unverified): choose Add → Add marketplace and enter `Frankkk1912/xpolar`, then install the plugin. No build is needed: the plugin downloads its two tool servers from the release, as on the terminal route.
 3. Run `/reload-plugins` or start a new session, then run "Check at the end". The plugin uses `${CLAUDE_PLUGIN_ROOT}` for both servers, so the session's working folder need not be the plugin folder.
 
 ### Codex
 
 ```text
-codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git
-codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
+codex plugin marketplace add https://github.com/Frankkk1912/xpolar.git
+codex plugin add xpolar@xpolar
 ```
 
 The text after `@` is the marketplace name Codex registered. It registered `ai4s-literature-workbench`, not `personal` (the name in `.codex-plugin/marketplace.json` has no effect). If `plugin add` says the plugin is not found, read the name from `codex plugin marketplace list` and use that. If it still fails, use the `config.toml` route under ChatGPT desktop (same file, no skills). Then restart Codex (committed bundles need no build). Codex may block GitHub until the user approves.
@@ -127,13 +127,13 @@ cwd = "<plugin-root>"
 
 Add no other `env` keys, and no `env` table for the full-text server.
 
-Ask the user to restart ChatGPT desktop. Skills are not loaded by this route. Say so: `ai4s-setup`, `literature-research`, `literature-manager` and `literature-writing` do not appear.
+Ask the user to restart ChatGPT desktop. Skills are not loaded by this route. Say so: `xpolar-setup`, `literature-research`, `literature-manager` and `literature-writing` do not appear.
 
 ### WorkBuddy
 
 Try in order and say which you used.
 
-**1. Plugin marketplace (unverified).** Add `https://github.com/Frankkk1912/ai4s-literature-workbench` as a plugin marketplace in the app and install `ai4s-literature-workbench`. Then restart (committed bundles need no build).
+**1. Plugin marketplace (unverified).** Add `https://github.com/Frankkk1912/xpolar` as a plugin marketplace in the app and install `ai4s-literature-workbench`. Then restart (committed bundles need no build).
 
 **2. MCP config file (verified on Windows 11 for the source shape; Mac and archive paths unverified).**
 
@@ -168,8 +168,8 @@ If `setup_status` is still missing after the restart, WorkBuddy may not have swi
 Unverified.
 
 ```text
-/plugin marketplace add Frankkk1912/ai4s-literature-workbench
-/plugin install ai4s-literature-workbench@ai4s-literature-workbench
+/plugin marketplace add Frankkk1912/xpolar
+/plugin install xpolar@xpolar
 ```
 
 Then restart (committed bundles need no build).
@@ -185,7 +185,7 @@ node scripts/install-host.mjs --host qoder --target <project-folder>
 
 ### Claude desktop Chat
 
-**1. Upload the plugin for skills.** Download and check the release zip as above, then choose Settings → Plugins → Add → Upload plugin. Verified on Mac with v0.2.0: all four skills (`literature-research`, `literature-manager`, `literature-writing`, `ai4s-setup`) appear in Chat's `/` menu, but no MCP tools appear. Plugin uploads are stored on the claude.ai account and sync across Chat, Cowork and Code. Chat ignores plugin-local MCP servers, including plugin-declared `.mcpb` bundles; Code loads them. See the official platform matrix:
+**1. Upload the plugin for skills.** Download and check the release zip as above, then choose Settings → Plugins → Add → Upload plugin. Verified on Mac with v0.2.0: all four skills (`literature-research`, `literature-manager`, `literature-writing`, `xpolar-setup`) appear in Chat's `/` menu, but no MCP tools appear. Plugin uploads are stored on the claude.ai account and sync across Chat, Cowork and Code. Chat ignores plugin-local MCP servers, including plugin-declared `.mcpb` bundles; Code loads them. See the official platform matrix:
 
 https://claude.com/docs/plugins/platform-support
 
@@ -245,7 +245,7 @@ call `fulltext_capabilities` to check `institutional_resolver_configured`,
 An OpenURL template can look like `https://example.edu/openurl?{openurl_query}`.
 For a gateway that accepts a nested article URL, use a template like
 `https://example.edu/login?url={url_encoded}`. See the full list of
-placeholders in the [Fulltext README](https://github.com/Frankkk1912/ai4s-literature-workbench/tree/main/fulltext-runtime#institutional-configuration).
+placeholders in the [Fulltext README](https://github.com/Frankkk1912/xpolar/tree/main/fulltext-runtime#institutional-configuration).
 
 `fulltext_session_open` opens the gateway in your default browser. Browser
 cookies stay in that browser. For cookie-only access, download in the browser
@@ -302,7 +302,7 @@ that host's tool or server list, keep the ones named `ai4s-literature-*`.
 2. Run one real search so the user sees a result. From the folder that holds `literature-research/`, in a private temporary folder, with `uv run` replaced by `search_helper.run` from `setup_status` (`run.posix` or `run.powershell`):
 
    ```text
-   uv run literature-research/scripts/literature_search.py review --question "setup check" --pubmed-query "CRISPR base editing[Title]" --limit 3 --top-n 3 --output <private-temp>/ai4s-setup-check
+   uv run literature-research/scripts/literature_search.py review --question "setup check" --pubmed-query "CRISPR base editing[Title]" --limit 3 --top-n 3 --output <private-temp>/xpolar-setup-check
    ```
 
    Show the first titles from the selected-paper table in `report.md`. If it fails, say the search did not run and give the one reason in plain words.
@@ -348,7 +348,7 @@ Both parts are optional. Mention them once after the check, because a user who i
 
 1. Call `open_setup` with only the wanted key in `keys`. It opens the user's browser on a local page that is already signed in. The user follows the link to get the key and pastes it into a masked field. Tell them you cannot see it.
 2. If `open_setup` reports `opened: false`, give the user `url` and `fallback_code`: they open the address and type the code.
-3. If the tool is missing or fails, tell them to double-click `Setup AI4S.bat` (Windows) or `Setup AI4S.command` (Mac) in the archive's top folder. On a Mac the first double-click may be blocked: right-click the file, choose Open, then Open.
+3. If the tool is missing or fails, tell them to double-click `Setup XPOLAR.bat` (Windows) or `Setup XPOLAR.command` (Mac) in the archive's top folder. On a Mac the first double-click may be blocked: right-click the file, choose Open, then Open.
 4. Only if that also fails, give this one line and say how to open a terminal in the plugin folder (Windows: open the folder in File Explorer, click the address bar, type `cmd`, press Enter; Mac: right-click the folder, choose New Terminal at Folder):
 
    ```text
@@ -360,6 +360,6 @@ Both parts are optional. Mention them once after the check, because a user who i
 
 `scripts/onboard.mjs` is for developers. Do not use it, or mention it, on a beginner's computer.
 
-**Zotero add-on (journal partition columns).** A separate file the user installs by hand: https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi. Offer to download it if the host allows downloads; otherwise give the link. In Zotero: Tools, Add-ons, the gear menu, Install Add-on From File, pick the file, restart Zotero. The columns need an EasyScholar key to fill in, so mention that. Do not build it, and do not say it works until the columns appear after the restart.
+**Zotero add-on (journal partition columns).** A separate file the user installs by hand: https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi. Offer to download it if the host allows downloads; otherwise give the link. In Zotero: Tools, Add-ons, the gear menu, Install Add-on From File, pick the file, restart Zotero. The columns need an EasyScholar key to fill in, so mention that. Do not build it, and do not say it works until the columns appear after the restart.
 
 If the user wants none of it, say they can ask for "the key page" later and you will call `open_setup`.

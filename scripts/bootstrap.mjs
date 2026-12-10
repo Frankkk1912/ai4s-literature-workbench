@@ -125,7 +125,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`\nAI4S Literature Workbench runtime bootstrap completed with status: ${overall}`);
+  console.log(`\nXPOLAR runtime bootstrap completed with status: ${overall}`);
   console.log("\nSearch, ranking and writing work without any keys.");
   console.log("To add a Zotero, PubMed or EasyScholar key, ask your agent to start setup; keys are entered in a masked page, never in chat.");
 }

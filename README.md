@@ -1,4 +1,6 @@
-<h1 align="center">📚 AI4S Literature Workbench</h1>
+<h1 align="center">📚 XPOLAR</h1>
+
+<p align="center"><b>eXplainable Platform Of Literature Analysis &amp; Review</b> · <em>Find your bearing in the literature.</em><br><sub>Formerly AI4S Literature Workbench · <a href="https://xpolar.figvela.com">xpolar.figvela.com</a></sub></p>
 
 <p align="center">
   <strong>An all-in-one, evidence-traced literature workbench powered by Zotero and AI Agents</strong><br>
@@ -9,7 +11,7 @@
   🔎 Natural-Language Search · 📚 Zotero Integration · ✍️ Traceable Citations
 </p>
 <p align="center">
-  <a href="https://github.com/Frankkk1912/ai4s-literature-workbench/releases">📥 Releases</a> ·
+  <a href="https://github.com/Frankkk1912/xpolar/releases">📥 Releases</a> ·
   <a href="README_CN.md">🇨🇳 中文文档</a> ·
   <a href="#-quick-start">🚀 Quick Start</a> ·
   <a href="docs/getting-started.md">📖 Getting Started</a>
@@ -23,7 +25,7 @@
 >
 > **What if a single prompt to your AI agent could return a curated reading list with journal metrics, sync and tag everything into Zotero, and produce an initial draft with traceable citations already attached?**
 
-**AI4S Literature Workbench** plugs directly into the AI agent client you already use. Describe your research question in plain language, and the workbench runs a deduplicated search across PubMed and OpenAlex, logs the exact queries and counts, and syncs the selected papers alongside the search record into a single Zotero collection. When you move to drafting, inline `[EV:n]` markers tie every claim back to saved evidence so you can focus on reading and critical review. Because retrieval is capped and initial screening relies primarily on abstracts, both constraints are explicitly logged in the search record for you to inspect before drawing conclusions.
+**XPOLAR** plugs directly into the AI agent client you already use. Describe your research question in plain language, and the workbench runs a deduplicated search across PubMed and OpenAlex, logs the exact queries and counts, and syncs the selected papers alongside the search record into a single Zotero collection. When you move to drafting, inline `[EV:n]` markers tie every claim back to saved evidence so you can focus on reading and critical review. Because retrieval is capped and initial screening relies primarily on abstracts, both constraints are explicitly logged in the search record for you to inspect before drawing conclusions.
 
 ### 😩 Traditional Workflow Pain Points
 
@@ -48,7 +50,7 @@
 
 ## ⚔️ How It Compares
 
-| | AI4S Literature Workbench | Manual Workflow | General Chatbots |
+| | XPOLAR | Manual Workflow | General Chatbots |
 | --- | --- | --- | --- |
 | 📄 **Source of Papers** | Live queries against PubMed and OpenAlex, merged by DOI or PMID | Manual browsing across database websites | Generated from model memory; prone to hallucinated or non-existent citations |
 | 📝 **Search Audit Trail** | Automatically generates `report.md` with the question, date, databases, exact queries, and hit/dedup/selected counts | Ad-hoc personal notes, easy to lose or keep inconsistent | Leaves no reproducible query log in your project directory |
@@ -60,7 +62,7 @@
 
 ## 🧰 Core Modules & Architecture
 
-Three specialized skills handle the pipeline: `literature-research` runs retrieval and ranking, `literature-manager` manages Zotero syncing and cleanup, and `literature-writing` handles evidence-traced drafting. On first run, `ai4s-setup` inspects your environment and reports what is ready. Under the hood, the Zotero MCP workbench profile exposes 46 tools—30 of which remain active in read-only mode without modifying your library (two of those solely launch the local key setup page or download the search helper).
+Three specialized skills handle the pipeline: `literature-research` runs retrieval and ranking, `literature-manager` manages Zotero syncing and cleanup, and `literature-writing` handles evidence-traced drafting. On first run, `xpolar-setup` inspects your environment and reports what is ready. Under the hood, the Zotero MCP workbench profile exposes 46 tools—30 of which remain active in read-only mode without modifying your library (two of those solely launch the local key setup page or download the search helper).
 
 ### 🔎 Retrieval & Ranking
 
@@ -102,7 +104,7 @@ An optional one-sentence Chinese summary can be generated from titles and abstra
 
 ### 📊 The `literature-metrics` Zotero Add-on
 
-`literature-metrics` is a standalone companion plugin for Zotero Desktop. Download [`literature-metrics.xpi`](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi), open Zotero, go to **Tools → Add-ons → Gear icon → Install Add-on From File…**, and restart. Full installation and upgrade instructions are in `docs/zotero-xpi.md`.
+`literature-metrics` is a standalone companion plugin for Zotero Desktop. Download [`literature-metrics.xpi`](https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi), open Zotero, go to **Tools → Add-ons → Gear icon → Install Add-on From File…**, and restart. Full installation and upgrade instructions are in `docs/zotero-xpi.md`.
 
 The add-on introduces color-coded **IF / JCR / CAS** columns, **Priority** stars (synced to the 1–3 reading scale), **Article Type**, **Agent Tags**, and a one-line **AI Summary** column. The item pane also has a read-only **Evidence** section for quotes saved by a review; a full-text card opens its PDF at that page. Clicking the stars, pressing `1` / `2` / `3`, or using the **Set Priority** context menu are the only write actions the add-on performs, touching only Priority tags.
 
@@ -158,8 +160,8 @@ Nothing else needs manual installation. On your first search, the workbench asks
 
 **Claude desktop Code tab:** Choose one method, then run `/reload-plugins` or start a new session.
 
-- **Upload release zip:** Download `ai4s-literature-workbench-<version>.zip` from [Latest Release](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest), check `SHA256SUMS.txt`, and choose **Settings → Plugins → Add → Upload plugin**.
-- **Alternative:** Choose **Add → Add marketplace**, and enter `Frankkk1912/ai4s-literature-workbench`. No build is needed: the plugin downloads its two tool servers from the release.
+- **Upload release zip:** Download `xpolar-<version>.zip` from [Latest Release](https://github.com/Frankkk1912/xpolar/releases/latest), check `SHA256SUMS.txt`, and choose **Settings → Plugins → Add → Upload plugin**.
+- **Alternative:** Choose **Add → Add marketplace**, and enter `Frankkk1912/xpolar`. No build is needed: the plugin downloads its two tool servers from the release.
 
 **Claude desktop Chat:**
 1. **Install skills:** Upload the same zip via **Settings → Plugins → Add → Upload plugin**.
@@ -170,9 +172,9 @@ Nothing else needs manual installation. On your first search, the workbench asks
 
 ```text
 Please install the plugin from
-https://github.com/Frankkk1912/ai4s-literature-workbench.git
+https://github.com/Frankkk1912/xpolar.git
 into this app. Follow INSTALL.md exactly, and if you cannot open the repository read
-https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md
+https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md
 Do not add steps of your own. When it's done, tell me in plain language what works now and what I need to do myself.
 ```
 
@@ -193,12 +195,12 @@ If prompted for permission to access GitHub or the network, select **Allow**.
 
 ### 2. First Run
 
-Where tools are connected, the agent runs `ai4s-setup`, reports what works and offers only missing keys plus the Zotero add-on. If all keys are set, it says you can ask for the key page to change one. All are optional. In skills-only Claude Chat, setup explains the limitation and guides the two separate extension installs instead of claiming search works.
+Where tools are connected, the agent runs `xpolar-setup`, reports what works and offers only missing keys plus the Zotero add-on. If all keys are set, it says you can ask for the key page to change one. All are optional. In skills-only Claude Chat, setup explains the limitation and guides the two separate extension installs instead of claiming search works.
 
 - **API keys are optional:** Search, ranking, and drafting work with zero keys. Add keys only through the local setup page, never in chat.
 - **Local Zotero read (keyless):** Enable **Settings → Advanced → Allow other applications on this computer to communicate with Zotero**.
 - **Zotero write:** Configure a Zotero API key on the setup page, or use Zotero 10+ and choose **Always Allow** when prompted.
-- **IF / JCR / CAS columns:** Install [`literature-metrics.xpi`](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi) via **Tools → Add-ons → Gear icon → Install Add-on From File…**, restart Zotero, and ask your agent to sync or refresh a collection to populate the data.
+- **IF / JCR / CAS columns:** Install [`literature-metrics.xpi`](https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi) via **Tools → Add-ons → Gear icon → Install Add-on From File…**, restart Zotero, and ask your agent to sync or refresh a collection to populate the data.
 
 ### 3. Run Your First Search
 
@@ -208,8 +210,8 @@ Start with the **Search and Rank Literature** prompt above. Your first search ty
 
 | Symptom | Resolution |
 | --- | --- |
-| `"My search tools are not connected yet"` | Restart your client and ask it to run `ai4s-setup`. |
-| Local setup page does not open automatically | Open the URL provided by the agent and enter the short code, or double-click `Setup AI4S.bat` (Windows) / `Setup AI4S.command` (macOS) in the extracted release folder. On macOS, if Gatekeeper blocks it, right-click → **Open** → **Open**. |
+| `"My search tools are not connected yet"` | Restart your client and ask it to run `xpolar-setup`. |
+| Local setup page does not open automatically | Open the URL provided by the agent and enter the short code, or double-click `Setup XPOLAR.bat` (Windows) / `Setup XPOLAR.command` (macOS) in the extracted release folder. On macOS, if Gatekeeper blocks it, right-click → **Open** → **Open**. |
 | Cannot read local Zotero library | Verify **Settings → Advanced → Allow other applications on this computer to communicate with Zotero** is checked. |
 | Cannot save items to Zotero | Add a Zotero API key on the local setup page, or use Zotero 10+ and select **Always Allow** on the permission dialog. |
 | IF / JCR / CAS columns are missing or empty | Confirm `literature-metrics.xpi` is installed, restart Zotero, and ask the agent to sync or refresh the collection. |
@@ -229,8 +231,8 @@ For a full walkthrough, see `docs/getting-started.md`.
 Requires Git and Node.js ≥ 22.13 (with npm). Clone the repository and run the bootstrap script once.
 
 ```bash
-git clone https://github.com/Frankkk1912/ai4s-literature-workbench.git
-cd ai4s-literature-workbench
+git clone https://github.com/Frankkk1912/xpolar.git
+cd xpolar
 node scripts/bootstrap.mjs
 ```
 
@@ -239,8 +241,8 @@ Use the exact same three commands on Windows.
 **Claude Code terminal**
 
 ```bash
-claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
-claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
+claude plugin marketplace add Frankkk1912/xpolar
+claude plugin install xpolar@xpolar
 ```
 
 Claude Code needs no clone or build: the plugin downloads its two tool servers (the release `.mcpb` files) on first load. Node.js 22.13 or later must be installed.
@@ -248,14 +250,14 @@ Claude Code needs no clone or build: the plugin downloads its two tool servers (
 On Claude Code v2.1.292 or later, one command does both:
 
 ```bash
-claude plugin install ai4s-literature-workbench --marketplace Frankkk1912/ai4s-literature-workbench
+claude plugin install xpolar --marketplace Frankkk1912/xpolar
 ```
 
 **Codex**
 
 ```bash
-codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git
-codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
+codex plugin marketplace add https://github.com/Frankkk1912/xpolar.git
+codex plugin add xpolar@xpolar
 ```
 
 **ChatGPT desktop:** Prefer the installation prompt above. For manual setup, use the Codex commands above if the `codex` CLI is installed; otherwise follow the MCP configuration file route in [INSTALL.md](INSTALL.md). The repo root also ships a portable Agent Plugins `plugin.json` alongside `mcp.json` and `skills/` for desktop packaging—this is not an official marketplace listing.
@@ -263,8 +265,8 @@ codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
 **CodeBuddy:** Run inside the application:
 
 ```bash
-/plugin marketplace add Frankkk1912/ai4s-literature-workbench
-/plugin install ai4s-literature-workbench@ai4s-literature-workbench
+/plugin marketplace add Frankkk1912/xpolar
+/plugin install xpolar@xpolar
 ```
 
 **Trae / Qoder:** Run from the repository root, replacing `/path/to/project` with your target workspace path:
@@ -293,7 +295,7 @@ The ChatGPT MCP file route connects tools without loading skills. ChatGPT deskto
 ### Project structure
 
 ```text
-ai4s-literature-workbench/
+xpolar/
 ├── .claude-plugin/            # Claude Code marketplace and plugin manifest
 ├── .codebuddy-plugin/         # CodeBuddy marketplace and plugin manifest
 ├── .codex-plugin/             # Codex manifest and marketplace
@@ -303,9 +305,9 @@ ai4s-literature-workbench/
 ├── .mcp.json                  # Claude-oriented MCP server paths
 ├── assets/                    # Marketplace logos and shared static assets
 ├── docs/                      # Setup and component guides
-├── release/launchers/         # Setup AI4S.bat and Setup AI4S.command
+├── release/launchers/         # Setup XPOLAR.bat and Setup XPOLAR.command
 ├── scripts/                   # Install, build, and verification
-├── skills/                    # ai4s-setup, research, Zotero, writing
+├── skills/                    # xpolar-setup, research, Zotero, writing
 ├── runtime/                   # Zotero tools and the local key page
 ├── fulltext-runtime/          # Open-access full text and PDF checks
 ├── literature-metrics/        # Zotero Desktop add-on
@@ -363,5 +365,5 @@ The Zotero layer credits Oscar Devos's Zoteus (`https://github.com/oscardvs/zote
 ---
 
 <p align="center">
-  <sub>📚 AI4S Literature Workbench · Which sentence came from which paper.</sub>
+  <sub>📚 XPOLAR · Which sentence came from which paper.</sub>
 </p>

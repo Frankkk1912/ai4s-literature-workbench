@@ -16,7 +16,7 @@ server) with `language` (`zh` or `en`) to match the user. If it is not in your
 tool list, stop. Do not claim that basic features work and do not invent setup
 steps. Tell the user, in the language they write in and without component
 names: "My search tools are not connected yet." Then give one next action: use
-the `ai4s-setup` skill, which connects them (and if that skill is missing too,
+the `xpolar-setup` skill, which connects them (and if that skill is missing too,
 follow the route for their app in `INSTALL.md` in the plugin root). Continue
 only once `setup_status` answers.
 

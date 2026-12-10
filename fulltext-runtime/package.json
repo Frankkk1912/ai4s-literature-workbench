@@ -2,7 +2,7 @@
   "name": "literature-fulltext-runtime",
   "version": "0.11.0",
   "private": true,
-  "description": "An OA-first, verified-PDF MCP runtime for the AI4S Literature Workbench.",
+  "description": "An OA-first, verified-PDF MCP runtime for XPOLAR.",
   "keywords": [
     "literature",
     "fulltext",
@@ -13,10 +13,10 @@
   "type": "module",
   "license": "MIT",
   "author": "Frank AI4S Skill contributors",
-  "homepage": "https://github.com/Frankkk1912/ai4s-literature-workbench",
+  "homepage": "https://github.com/Frankkk1912/xpolar",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Frankkk1912/ai4s-literature-workbench.git",
+    "url": "git+https://github.com/Frankkk1912/xpolar.git",
     "directory": "literature-fulltext-mcp"
   },
   "bin": {

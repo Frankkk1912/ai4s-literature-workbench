@@ -12,7 +12,7 @@ hide: [navigation, toc]
 
 [安装 :material-download:](install.md){ .md-button .md-button--primary }
 [入门](getting-started.md){ .md-button }
-[GitHub :fontawesome-brands-github:](https://github.com/Frankkk1912/ai4s-literature-workbench){ .md-button }
+[GitHub :fontawesome-brands-github:](https://github.com/Frankkk1912/xpolar){ .md-button }
 
 ![Zotero 里的 IF、JCR、CAS 列和 Priority 星标](assets/metrics-columns.gif){ .xs-shot width="720" }
 

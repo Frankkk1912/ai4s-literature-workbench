@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the standalone AI4S Literature Workbench repository are
+All notable changes to the XPOLAR repository (formerly AI4S Literature Workbench) are
 documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/).
@@ -11,6 +11,9 @@ Versioning follows [Semantic Versioning](https://semver.org/lang/zh-CN/).
 ### Added
 
 ### Changed
+
+- Renamed to XPOLAR (eXplainable Platform Of Literature Analysis & Review). The repository is now `Frankkk1912/xpolar`; GitHub redirects the old `ai4s-literature-workbench` URLs, including release downloads and the Zotero add-on update feed. The plugin and marketplace are named `xpolar` (install with `xpolar@xpolar`), the release archive is `xpolar-<version>.zip`, the setup skill is `xpolar-setup`, and the launchers are `Setup XPOLAR.bat` / `Setup XPOLAR.command`. To move an existing install, remove the old `ai4s-literature-workbench` plugin and marketplace and install `xpolar`.
+- Unchanged on purpose, so existing setups and libraries keep working: the private config, cache and data folders (still named `ai4s-literature-workbench`), the MCP server names `ai4s-literature-zotero` and `ai4s-literature-fulltext`, `AI4S_*` environment variables, Zotero tags and note markers (`AI4S-Evidence-Card` and the rest), and the Zotero add-on id. The Zotero add-on folder (`literature-metrics/`) still names the old repository in its manifest and update feed until its next release, because its update feed carries the hash of the published 0.11.0 XPI; those URLs redirect.
 
 ### Fixed
 

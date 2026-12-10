@@ -48,9 +48,9 @@ const PROVIDER_NAMES = {
   easyscholar: 'EasyScholar',
   openalex: 'OpenAlex',
 };
-const XPI_RELEASES_HREF = 'https://github.com/Frankkk1912/ai4s-literature-workbench/releases';
+const XPI_RELEASES_HREF = 'https://github.com/Frankkk1912/xpolar/releases';
 // Always the newest add-on: every release carries it under this fixed name.
-const XPI_DOWNLOAD_HREF = 'https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi';
+const XPI_DOWNLOAD_HREF = 'https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi';
 const xpiEvidence = () =>
   t(
     '下载后，在 Zotero 中选择 工具 → 插件，点齿轮 → 从文件安装插件（Install Add-on From File…），选下载的 .xpi 文件，再重启 Zotero。',
@@ -781,7 +781,7 @@ export function applyStaticText(documentRef) {
     if (node) node.textContent = t(zh, en);
   }
   if (documentRef.title !== undefined) {
-    documentRef.title = t('AI4S Literature Workbench 配置向导', 'AI4S Literature Workbench setup');
+    documentRef.title = t('XPOLAR 配置向导', 'XPOLAR setup');
   }
 }
 

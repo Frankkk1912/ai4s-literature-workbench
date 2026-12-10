@@ -4,7 +4,7 @@
   "description": "A Zotero MCP for evidence workflows with auditable duplicate candidate detection.",
   "version": "0.11.0",
   "repository": {
-    "url": "https://github.com/Frankkk1912/ai4s-literature-workbench",
+    "url": "https://github.com/Frankkk1912/xpolar",
     "source": "github"
   },
   "packages": [

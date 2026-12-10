@@ -16,8 +16,8 @@ for the section; older builds keep the columns and hide it.
 ## Install (beginners)
 
 1. Download the newest add-on:
-   <https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi>
-   (if nothing downloads, open the [releases page](https://github.com/Frankkk1912/ai4s-literature-workbench/releases)
+   <https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi>
+   (if nothing downloads, open the [releases page](https://github.com/Frankkk1912/xpolar/releases)
    and pick the `.xpi` file).
 2. Open **Zotero Desktop** and choose **Tools → Add-ons** (中文界面：工具 → 插件).
 3. Click the gear at the top right → **Install Add-on From File…**, and pick the file you downloaded.

@@ -17,10 +17,10 @@
   "type": "module",
   "license": "MIT",
   "author": "Frank AI4S Skill contributors",
-  "homepage": "https://github.com/Frankkk1912/ai4s-literature-workbench",
+  "homepage": "https://github.com/Frankkk1912/xpolar",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Frankkk1912/ai4s-literature-workbench.git",
+    "url": "git+https://github.com/Frankkk1912/xpolar.git",
     "directory": "literature-zotero-mcp"
   },
   "bin": {

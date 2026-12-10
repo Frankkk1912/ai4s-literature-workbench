@@ -20,7 +20,7 @@ If `setup_status` is not in your tool list, stop. Do not claim that search
 works, do not try to build or install anything, and do not improvise another
 retrieval route. Tell the user, in the language they write in and without
 component names: "My search tools are not connected yet." Then give one next
-action: use the `ai4s-setup` skill, which connects them (and if that skill is
+action: use the `xpolar-setup` skill, which connects them (and if that skill is
 missing too, follow the route for their app in `INSTALL.md` in the plugin root).
 Re-check afterwards and continue only if `setup_status` answers.
 
@@ -64,7 +64,7 @@ failed, say search is not available right now and give the fix line from the
 status; do not fall back to claiming basics work.
 
 Never ask for a key in chat. If the user wants PubMed speed or journal ratings
-and has no key, use the `ai4s-setup` skill to open the masked page; missing keys
+and has no key, use the `xpolar-setup` skill to open the masked page; missing keys
 never block a search.
 
 ## Overview

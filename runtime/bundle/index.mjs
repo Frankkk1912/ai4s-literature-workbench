@@ -194549,7 +194549,7 @@ function createLocalWriteFetch(opts = {}) {
   const root = `http://127.0.0.1:${opts.port ?? 23119}`;
   const base = `${root}/api`;
   const raw = opts.fetchImpl ?? globalThis.fetch;
-  const appName = opts.appName ?? "AI4S Literature Workbench";
+  const appName = opts.appName ?? "XPOLAR";
   const authorizeTimeoutMs = opts.authorizeTimeoutMs ?? defaultAuthorizeTimeoutMs(opts.env);
   const requestTimeoutMs = opts.requestTimeoutMs ?? 25e3;
   const keyFile = opts.keyFile === false ? void 0 : opts.keyFile ?? (opts.fetchImpl ? void 0 : defaultLocalWriteKeyFile(opts.env));
@@ -198069,7 +198069,7 @@ import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:f
 import { homedir as homedir5 } from "node:os";
 import { dirname as dirname6, isAbsolute, join as join6, resolve } from "node:path";
 var ADDON_ID = "literature-metrics@frank-ai4s.local";
-var RELEASE_SOURCE_MARKER = "ai4s-literature-workbench";
+var RELEASE_SOURCE_MARKERS = ["/Frankkk1912/xpolar/", "ai4s-literature-workbench"];
 function zoteroRoots(env = process.env, platform = process.platform, home = homedir5()) {
   if (platform === "darwin") return [join6(home, "Library", "Application Support", "Zotero")];
   if (platform === "win32") {
@@ -198103,7 +198103,7 @@ function listProfiles(root) {
 }
 function sourceLooksReleased(addon) {
   return [addon.updateURL, addon.sourceURI].some(
-    (uri) => typeof uri === "string" && uri.includes(RELEASE_SOURCE_MARKER)
+    (uri) => typeof uri === "string" && RELEASE_SOURCE_MARKERS.some((marker) => uri.includes(marker))
   );
 }
 function inspectProfile(profile) {
@@ -198145,7 +198145,7 @@ var ZOTERO_XPI_ONBOARDING = {
   status: "manual_install_required",
   purpose: "Display AI4S literature metrics, Agent Tags, AI Summary, and the interactive Priority control in Zotero Desktop.",
   artifact: "literature-metrics/dist/literature-metrics-<version>.xpi",
-  install: "Download literature-metrics.xpi from the latest release (https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi). In Zotero Desktop, open Tools \u2192 Add-ons, choose the gear menu, then Install Add-on From File\u2026 and select that file, then restart Zotero.",
+  install: "Download literature-metrics.xpi from the latest release (https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi). In Zotero Desktop, open Tools \u2192 Add-ons, choose the gear menu, then Install Add-on From File\u2026 and select that file, then restart Zotero.",
   note: "The credential wizard and MCP never install or modify Zotero Desktop add-ons automatically.",
   verification: {
     level: "pending_manual",
@@ -198523,7 +198523,7 @@ async function verifyPubmedKey(key, fetchImpl = fetch) {
   });
   const data2 = await fetchJson(
     `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/einfo.fcgi?${params}`,
-    { headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+    { headers: { "User-Agent": "XPOLAR/onboarding" } },
     "PubMed",
     fetchImpl
   );
@@ -198539,7 +198539,7 @@ async function verifyEasyScholarKey(key, fetchImpl = fetch) {
   });
   const data2 = await fetchJson(
     `https://www.easyscholar.cc/open/getPublicationRank?${params}`,
-    { headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+    { headers: { "User-Agent": "XPOLAR/onboarding" } },
     "EasyScholar",
     fetchImpl
   );
@@ -198555,7 +198555,7 @@ async function verifyOpenAlexKey(key, fetchImpl = fetch) {
   });
   const data2 = await fetchJson(
     `https://api.openalex.org/works?${params}`,
-    { headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+    { headers: { "User-Agent": "XPOLAR/onboarding" } },
     "OpenAlex",
     fetchImpl
   );
@@ -199233,8 +199233,8 @@ var CAPABILITY_IDS = [
 var LINKS = {
   zoteroKeys: "https://www.zotero.org/settings/keys",
   // Every release carries the add-on under this fixed name, so the link is always the newest one.
-  addon: "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi",
-  addonReleases: "https://github.com/Frankkk1912/ai4s-literature-workbench/releases",
+  addon: "https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi",
+  addonReleases: "https://github.com/Frankkk1912/xpolar/releases",
   uv: "https://docs.astral.sh/uv/getting-started/installation/"
 };
 var text = (zh, en) => ({ zh, en });
@@ -204684,7 +204684,7 @@ import { homedir as homedir7 } from "node:os";
 import { dirname as dirname15, posix as posix4, win32 as win324 } from "node:path";
 var EASYSCHOLAR_BASE = "https://www.easyscholar.cc/open/getPublicationRank";
 var RANK_TEXT_FIELDS = ["oneRankText", "twoRankText", "threeRankText", "fourRankText", "fiveRankText"];
-var USER_AGENT = "AI4S-Literature-Workbench/zotero-backfill-metrics";
+var USER_AGENT = "XPOLAR/zotero-backfill-metrics";
 function normalizeJournalKey(value) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }

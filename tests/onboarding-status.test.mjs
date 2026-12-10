@@ -250,7 +250,7 @@ test("XPI is a download action with a one-line install hint", () => {
   assert.equal(xpi.action.variant, "action-pill");
   assert.equal(
     xpi.action.href,
-    "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi",
+    "https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi",
   );
   assert.equal(xpi.action.target, "_blank");
   assert.equal(xpi.action.rel, "noreferrer");

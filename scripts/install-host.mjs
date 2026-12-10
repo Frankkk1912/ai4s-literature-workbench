@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Multi-host installer for the AI4S Literature Workbench.
+// Multi-host installer for XPOLAR.
 //
 // Behaviour is deliberately narrow. For each host it either:
 //   - runs that host's OFFICIAL CLI (never edits host config files by guesswork),
@@ -18,9 +18,9 @@ import { fileURLToPath } from "node:url";
 import { spawnCommand } from "./spawn-command.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MARKETPLACE = "Frankkk1912/ai4s-literature-workbench";
-const PLUGIN_ID = "ai4s-literature-workbench@ai4s-literature-workbench";
-const CODEX_PLUGIN_ID = "ai4s-literature-workbench@personal";
+const MARKETPLACE = "Frankkk1912/xpolar";
+const PLUGIN_ID = "xpolar@xpolar";
+const CODEX_PLUGIN_ID = "xpolar@personal";
 
 // status vocabulary:
 //   installed       the official CLI reported success in this run
@@ -83,12 +83,12 @@ const HOSTS = {
       const mcpDest = join(base, "mcp.json");
       const manifestDest = join(base, ".qoder-plugin", "plugin.json");
       const manifest = {
-        name: "ai4s-literature-workbench",
+        name: "xpolar",
         version: "0.11.0",
         description: "Auditable literature retrieval, Zotero workflows, and evidence-traced writing.",
-        displayName: "AI4S Literature Workbench",
-        homepage: "https://github.com/Frankkk1912/ai4s-literature-workbench",
-        repository: "https://github.com/Frankkk1912/ai4s-literature-workbench",
+        displayName: "XPOLAR",
+        homepage: "https://github.com/Frankkk1912/xpolar",
+        repository: "https://github.com/Frankkk1912/xpolar",
         license: "MIT",
         mcpServers: "./mcp.json",
       };

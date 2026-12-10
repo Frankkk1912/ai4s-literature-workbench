@@ -111,7 +111,7 @@ try {
     if (problems.length > 0) throw new Error(problems.join(' '));
   });
 
-  const pluginArchive = find(/^ai4s-literature-workbench-.*\.zip$/);
+  const pluginArchive = find(/^xpolar-.*\.zip$/);
   const pluginParent = join(work, 'plugin');
   extract(pluginArchive, pluginParent);
   const pluginDir = join(pluginParent, readdirSync(pluginParent)[0]);
