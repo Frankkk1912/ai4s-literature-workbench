@@ -22,14 +22,14 @@ If `setup_status` is not in your tool list, stop. Do not claim that basic
 features work, do not try to build or install anything, and do not invent setup
 steps. Tell the user, in the language they write in and without component
 names: "My search tools are not connected yet." Then give one next action: use
-the `ai4s-setup` skill, which connects them (and if that skill is missing too,
+the `xpolar-setup` skill, which connects them (and if that skill is missing too,
 follow the route for their app in `INSTALL.md` in the plugin root). Re-check
 afterwards and continue only if `setup_status` answers.
 
 If it answers, read the `zotero_read` and `zotero_save` items. Reading the
 library works through the Zotero desktop app without a key; saving needs a
 Zotero Key. When the task writes and `zotero_save` is under Needs you, say so in
-plain words and use the `ai4s-setup` skill to open the masked key page; never
+plain words and use the `xpolar-setup` skill to open the masked key page; never
 ask for the key in chat. A key saved after the app started takes effect after a
 restart. Never say "not configured". Do not write to Zotero until
 `zotero_save` is under Works now.

@@ -19,7 +19,7 @@ export const MCP_BOOTSTRAP = [
   "const fs=require('node:fs');const path=require('node:path');const {pathToFileURL}=require('node:url');",
   "function directory(value){if(typeof value!=='string'||value.length===0||value.includes('${'))return false;try{return fs.statSync(value).isDirectory();}catch{return false;}}",
   "const root=[process.argv[2],process.argv[3],process.env.PLUGIN_ROOT,process.env.CURSOR_PLUGIN_ROOT,process.env.CLAUDE_PLUGIN_ROOT].find(directory);",
-  "if(!root){console.error('ai4s-literature-workbench: plugin root was not resolved from PLUGIN_ROOT or CURSOR_PLUGIN_ROOT.');process.exit(1);}",
+  "if(!root){console.error('xpolar: plugin root was not resolved from PLUGIN_ROOT or CURSOR_PLUGIN_ROOT.');process.exit(1);}",
   "import(pathToFileURL(path.join(root,'scripts/launch-plugin-mcp.mjs')).href).then((mod)=>mod.launch(process.argv[1])).catch((error)=>{console.error(error instanceof Error?error.message:String(error));process.exit(1);});",
 ].join('');
 
@@ -68,12 +68,12 @@ function candidatesFromProcess() {
 export function launch(entryRelative) {
   const root = pluginRootFrom(candidatesFromProcess());
   if (!root) {
-    console.error('ai4s-literature-workbench: plugin root was not resolved from PLUGIN_ROOT or CURSOR_PLUGIN_ROOT.');
+    console.error('xpolar: plugin root was not resolved from PLUGIN_ROOT or CURSOR_PLUGIN_ROOT.');
     process.exit(1);
   }
   const entry = resolveBundleEntry(root, entryRelative);
   if (!entry) {
-    console.error(`ai4s-literature-workbench: bundle entry is missing or outside the plugin root (${entryRelative}).`);
+    console.error(`xpolar: bundle entry is missing or outside the plugin root (${entryRelative}).`);
     process.exit(1);
   }
   const child = spawn(process.execPath, [entry], {

@@ -8,7 +8,9 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 export const ADDON_ID = "literature-metrics@frank-ai4s.local";
 // Source the published release is built from. An install whose sourceURI points
 // anywhere else (for example the retired parent tree) is flagged, not trusted.
-export const RELEASE_SOURCE_MARKER = "ai4s-literature-workbench";
+// The repository was renamed from ai4s-literature-workbench to xpolar; add-ons
+// installed before the rename still carry the old name in their URLs.
+export const RELEASE_SOURCE_MARKERS = ["/Frankkk1912/xpolar/", "ai4s-literature-workbench"];
 
 export function zoteroRoots(env = process.env, platform = process.platform, home = homedir()) {
   if (platform === "darwin") return [join(home, "Library", "Application Support", "Zotero")];
@@ -51,7 +53,7 @@ export function listProfiles(root) {
 // Zotero fetched it from when it updated itself.
 function sourceLooksReleased(addon) {
   return [addon.updateURL, addon.sourceURI].some(
-    (uri) => typeof uri === "string" && uri.includes(RELEASE_SOURCE_MARKER),
+    (uri) => typeof uri === "string" && RELEASE_SOURCE_MARKERS.some((marker) => uri.includes(marker)),
   );
 }
 

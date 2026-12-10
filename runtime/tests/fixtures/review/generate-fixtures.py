@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 def pdf(name, title):
     document = canvas.Canvas(str(ROOT / name), pagesize=letter, invariant=1, pageCompression=1)
     document.setTitle(title)
-    document.setAuthor("AI4S Literature Workbench synthetic fixtures")
+    document.setAuthor("XPOLAR synthetic fixtures")
     return document
 
 

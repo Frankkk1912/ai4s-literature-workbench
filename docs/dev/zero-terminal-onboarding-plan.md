@@ -1,4 +1,4 @@
-# AI4S Literature Workbench: Zero-Terminal Onboarding Plan
+# XPOLAR: Zero-Terminal Onboarding Plan
 
 Oct 18, 2026 · @Frank · updated Oct 20, 2026: DeepSeek Harness Desktop added as a host · Oct 21, 2026: Phase 3 findings (Zotero 10 local writes, update feed) · Oct 22, 2026: DeepSeek Harness package and route built · Nov 18, 2026: checkboxes brought up to date, "What is next" added, the search helper download built
 
@@ -27,13 +27,13 @@ On Codex, the README's install prompt leaves a half-installed plugin, and the re
 | # | Problem | Evidence | Fixed by |
 | --- | --- | --- | --- |
 | 1 | The agent installed only the three skills, not the MCP tools or runtime, yet said basic features worked | Transcript: skills installed, `runtime/dist` not built | A, C |
-| 2 | The agent described setup steps that do not exist for this project (model API key, Windows installer, SmartScreen) | Not in [README\_CN](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/README_CN.md) or [Releases](https://github.com/Frankkk1912/ai4s-literature-workbench/releases) | C, E |
-| 3 | Credential setup needs an interactive terminal, so the agent cannot do it | Transcript; [onboarding.md](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/docs/onboarding.md) | B |
+| 2 | The agent described setup steps that do not exist for this project (model API key, Windows installer, SmartScreen) | Not in [README\_CN](https://github.com/Frankkk1912/xpolar/blob/main/README_CN.md) or [Releases](https://github.com/Frankkk1912/xpolar/releases) | C, E |
+| 3 | Credential setup needs an interactive terminal, so the agent cannot do it | Transcript; [onboarding.md](https://github.com/Frankkk1912/xpolar/blob/main/docs/onboarding.md) | B |
 | 4 | Node.js 22.13+ was missing, so the add-on build failed | Transcript | A, D |
 | 5 | The agent gave `node .\scripts\bootstrap-runtime.ps1`, which cannot run a PowerShell script, and never named the folder | Transcript; README says to run it in PowerShell | A, B |
 | 6 | Status mixed "installed", "not built", "not configured" and "optional"; the user asked whether anything was installed | Transcript | C |
-| 7 | The partition columns the user wanted need the add-on; a prebuilt one exists, but its release note says "Private repo; download requires repo access" | [Releases](https://github.com/Frankkk1912/ai4s-literature-workbench/releases) | D, E |
-| 8 | User docs carry internal IDs (D12, R12, M4) and mix Chinese and English | [local-dashboard.md](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/docs/local-dashboard.md) | E |
+| 7 | The partition columns the user wanted need the add-on; a prebuilt one exists, but its release note says "Private repo; download requires repo access" | [Releases](https://github.com/Frankkk1912/xpolar/releases) | D, E |
+| 8 | User docs carry internal IDs (D12, R12, M4) and mix Chinese and English | [local-dashboard.md](https://github.com/Frankkk1912/xpolar/blob/main/docs/local-dashboard.md) | E |
 
 ## Design principles
 
@@ -141,7 +141,7 @@ Sources: [MCPB docs](https://claude.com/docs/connectors/building/mcpb), [Claude 
 - [x] Runtime reads credentials in this order: host-injected environment variables, then the private config file. Existing native and legacy files keep working.
 - [x] Add MCP tools `setup_status` and `open_setup`. `open_setup` starts the loopback wizard if it is not running and opens the user's default browser.
 - [x] Start the wizard from the MCP process itself, so the agent no longer launches `--http` and relays a code from stderr.
-- [x] Add double-click launchers (`Setup AI4S.bat`, `Setup AI4S.command`) that run `bootstrap.mjs` and open the wizard. They cover agent sandboxes that cannot start a server or a browser.
+- [x] Add double-click launchers (`Setup XPOLAR.bat`, `Setup XPOLAR.command`) that run `bootstrap.mjs` and open the wizard. They cover agent sandboxes that cannot start a server or a browser.
 - [x] Keep `onboard.mjs` for developers; the beginner path never mentions it.
 - [x] Ask only for keys that unlock something the user asked for. Search needs none; the wizard offers the Zotero, PubMed and EasyScholar keys one at a time, each with a plain-language reason and a link to where to get it.
 
@@ -152,7 +152,7 @@ Sources: [MCPB docs](https://claude.com/docs/connectors/building/mcpb), [Claude 
 The agent should never guess what is installed or improvise setup steps. The skills and the status output tell it exactly what to say.
 
 - [x] Add a first step to all three skills: call `setup_status`. If the MCP tools are missing, stop and say "My search tools are not connected yet" plus one next action. No silent fallback and no "basic features work" claim.
-- [x] Add a fourth skill, `ai4s-setup`, that owns first-run. It detects the host, follows the install route for that host, calls `setup_status`, opens the wizard if a key is wanted, and re-checks at the end.
+- [x] Add a fourth skill, `xpolar-setup`, that owns first-run. It detects the host, follows the install route for that host, calls `setup_status`, opens the wizard if a key is wanted, and re-checks at the end.
 - [x] Add `INSTALL.md` (and a small `install-manifest.json`) listing the exact install route per host. The README prompt tells the agent to follow it, which prevents invented steps like problem 2.
 - [x] Make `setup_status` return capabilities, not components, and have the skill render them in three groups.
 - [x] Reply in the language the user writes in; ship status strings in Chinese and English, Chinese by default.
@@ -174,7 +174,7 @@ The existing dashboard keeps the detailed component evidence under its collapsed
 
 ## Workstream D: Zotero add-on and Zotero connection
 
-The partition columns are what this user wanted first, so the add-on stops being an "optional extra" and becomes the recommended second step. A prebuilt XPI already exists in the [v0.1.13 release](https://github.com/Frankkk1912/ai4s-literature-workbench/releases), so nobody needs Node to get it.
+The partition columns are what this user wanted first, so the add-on stops being an "optional extra" and becomes the recommended second step. A prebuilt XPI already exists in the [v0.1.13 release](https://github.com/Frankkk1912/xpolar/releases), so nobody needs Node to get it.
 
 **Add-on tasks**
 
@@ -238,7 +238,7 @@ Effort figures are my rough estimates for one developer; re-plan them after the 
 | --- | --- | --- | --- |
 | 0 Quick wins | A: `bootstrap.mjs`. E: Codex and WorkBuddy install prompts, CodeBuddy marketplace file, `INSTALL.md`, release-note fix. C: tools check at the start of each skill | 1 to 2 days | None |
 | 1 Package | A: bundles, `.mcpb`, release assets, binary-versus-portable-Node spike, `uv` fetch-versus-ship spike. F: validation jobs in CI | About 1 week | Gate 1: bundles start on Windows and macOS |
-| 2 Setup flow | B: `setup_status`, `open_setup`, wizard that opens itself, launchers. C: `ai4s-setup` skill and status template | 1 to 2 weeks | Gate 2: no typed commands, first search works |
+| 2 Setup flow | B: `setup_status`, `open_setup`, wizard that opens itself, launchers. C: `xpolar-setup` skill and status template | 1 to 2 weeks | Gate 2: no typed commands, first search works |
 | 3 Zotero | D: XPI in every release, local-API reads, add-on update route. Spike: key-free writes through the add-on (replaced by Zotero 10's own local writes; see the finding) | About 1 week, spike open-ended | None |
 | 4 Prove it | F: clean-machine runs, WorkBuddy first, then each other host. E: getting-started pages in both languages, screenshots | About 1 week | Gate 3: first search in 10 minutes or less for three beginners |
 
@@ -288,7 +288,7 @@ Host and Zotero documentation checked on 2026-10-18. The Codex transcript is the
 - [Build a desktop extension with MCPB](https://claude.com/docs/connectors/building/mcpb)
 - [Claude Code plugin manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference.md)
 - [Zotero local HTTP API announcement, zotero-dev, June 2024](https://groups.google.com/g/zotero-dev/c/ElvHhIFAXrY/m/fA7SKKwsAgAJ)
-- Repo: [README](https://github.com/Frankkk1912/ai4s-literature-workbench), [README\_CN](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/README_CN.md), [Releases](https://github.com/Frankkk1912/ai4s-literature-workbench/releases), [onboarding.md](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/docs/onboarding.md), [local-dashboard.md](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/docs/local-dashboard.md), [zotero-xpi.md](https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/docs/zotero-xpi.md)
+- Repo: [README](https://github.com/Frankkk1912/xpolar), [README\_CN](https://github.com/Frankkk1912/xpolar/blob/main/README_CN.md), [Releases](https://github.com/Frankkk1912/xpolar/releases), [onboarding.md](https://github.com/Frankkk1912/xpolar/blob/main/docs/onboarding.md), [local-dashboard.md](https://github.com/Frankkk1912/xpolar/blob/main/docs/local-dashboard.md), [zotero-xpi.md](https://github.com/Frankkk1912/xpolar/blob/main/docs/zotero-xpi.md)
 
 **Seen in search results only, not opened; verify before relying on them**
 

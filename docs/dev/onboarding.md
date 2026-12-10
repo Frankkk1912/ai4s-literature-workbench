@@ -1,10 +1,10 @@
 # API onboarding
 
 > This page is for developers. A beginner never opens it: the agent follows
-> [`INSTALL.md`](../../INSTALL.md) and the `ai4s-setup` skill, which use the
+> [`INSTALL.md`](../../INSTALL.md) and the `xpolar-setup` skill, which use the
 > `setup_status` and `open_setup` tools described below.
 
-AI4S Literature Workbench can run its basic literature workflow without API
+XPOLAR can run its basic literature workflow without API
 credentials. The first Agent interaction reports the local configuration
 status and offers three optional enhancements:
 

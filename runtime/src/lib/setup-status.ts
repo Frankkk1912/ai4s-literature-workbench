@@ -122,8 +122,8 @@ export interface SetupStatus {
 const LINKS = {
   zoteroKeys: 'https://www.zotero.org/settings/keys',
   // Every release carries the add-on under this fixed name, so the link is always the newest one.
-  addon: 'https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi',
-  addonReleases: 'https://github.com/Frankkk1912/ai4s-literature-workbench/releases',
+  addon: 'https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi',
+  addonReleases: 'https://github.com/Frankkk1912/xpolar/releases',
   uv: 'https://docs.astral.sh/uv/getting-started/installation/',
 };
 

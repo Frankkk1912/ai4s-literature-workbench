@@ -44,5 +44,5 @@ test("every skill description stays under DeepSeek's 500-character limit", () =>
 		assert.match(description, /Use /, `${skill} description dropped its trigger clause`);
 	}
 	assert.ok(lengths["literature-manager"] < 500);
-	assert.ok(lengths["ai4s-setup"] < 460, "ai4s-setup should keep a margin under the limit");
+	assert.ok(lengths["xpolar-setup"] < 460, "xpolar-setup should keep a margin under the limit");
 });

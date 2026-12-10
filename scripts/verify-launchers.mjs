@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the double-click launchers (Setup AI4S.bat on Windows, Setup AI4S.command elsewhere)
+// Runs the double-click launchers (Setup XPOLAR.bat on Windows, Setup XPOLAR.command elsewhere)
 // the way a user's double-click would, from a folder with no node_modules above it.
 // Run `npm run bundle` in runtime/ first.
 //
@@ -66,14 +66,14 @@ try {
   }
 
   const isWindows = process.platform === 'win32';
-  const launcherName = isWindows ? 'Setup AI4S.bat' : 'Setup AI4S.command';
+  const launcherName = isWindows ? 'Setup XPOLAR.bat' : 'Setup XPOLAR.command';
 
   // No developer settings, no browser, no waiting for a key press.
   function runLauncher(extraEnv) {
     const env = { ...process.env, AI4S_NO_BROWSER: '1', AI4S_NO_PAUSE: '1', ...extraEnv };
     for (const key of Object.keys(env)) if (/^(ZOTERO_|ZOTEUS_|LITERATURE_|NODE_PATH$|NODE_OPTIONS$)/.test(key)) delete env[key];
     const file = join(pluginDir, launcherName);
-    // The Windows launcher is `Setup AI4S.bat` (a space in the file name) and
+    // The Windows launcher is `Setup XPOLAR.bat` (a space in the file name) and
     // the folder it is opened from may contain a space or a non-ASCII character.
     return spawnCommand(file, ['--check'], {
       cwd: isWindows ? pluginDir : tmpdir(),
@@ -84,11 +84,11 @@ try {
   }
 
   check('both launchers are present, and the .command can be opened from Finder', () => {
-    for (const name of ['Setup AI4S.bat', 'Setup AI4S.command']) {
+    for (const name of ['Setup XPOLAR.bat', 'Setup XPOLAR.command']) {
       if (!existsSync(join(pluginDir, name))) throw new Error(`${name} is missing.`);
     }
-    if (!isWindows && (statSync(join(pluginDir, 'Setup AI4S.command')).mode & 0o111) === 0) {
-      throw new Error('Setup AI4S.command has no execute bit, so double-clicking it in Finder would not run it.');
+    if (!isWindows && (statSync(join(pluginDir, 'Setup XPOLAR.command')).mode & 0o111) === 0) {
+      throw new Error('Setup XPOLAR.command has no execute bit, so double-clicking it in Finder would not run it.');
     }
   });
 

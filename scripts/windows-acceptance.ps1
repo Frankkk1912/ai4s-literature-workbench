@@ -82,8 +82,8 @@ Invoke-Check -Name "codex-plugin-visible" -Action {
     if ($LASTEXITCODE -ne 0) {
         throw "codex plugin list exited with code $LASTEXITCODE."
     }
-    if (($pluginList -join "`n") -notmatch "ai4s-literature-workbench") {
-        throw "ai4s-literature-workbench is not visible in the configured Codex marketplaces."
+    if (($pluginList -join "`n") -notmatch "xpolar") {
+        throw "xpolar is not visible in the configured Codex marketplaces."
     }
 }
 

@@ -1,7 +1,7 @@
 ---
-name: ai4s-setup
+name: xpolar-setup
 description: >-
-  First-run setup for the AI4S Literature Workbench: connect search tools, show
+  First-run setup for XPOLAR: connect search tools, show
   what works and what needs the user, add optional Zotero, PubMed, or EasyScholar
   keys on a masked page (never in chat), then run a real search. Use for set up,
   install, configure, or add a key; when a skill says "My search tools are not
@@ -55,7 +55,7 @@ If the tool is not in your tool list, go to Step 2. Otherwise go to Step 3.
 2. Open `INSTALL.md` in the plugin root (the folder with `INSTALL.md` and
    `install-manifest.json`; search for it, do not guess). If this install has
    only the skills and no `INSTALL.md`, say so and read
-   https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md
+   https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md
 3. Follow the route for that app, in order. Prefer the release archive when
    the latest release version is the same or newer than `version` in
    `.codex-plugin/plugin.json` on main, and the zip is listed. If the release
@@ -194,7 +194,7 @@ One key at a time. For each key the user wants:
    again afterwards.
 
 If `open_setup` is missing or fails, or the app cannot open a page: tell the
-user to double-click `Setup AI4S.bat` (Windows) or `Setup AI4S.command` (Mac) in
+user to double-click `Setup XPOLAR.bat` (Windows) or `Setup XPOLAR.command` (Mac) in
 the plugin folder. On a Mac the first double-click may be blocked: right-click
 the file, choose Open, then Open. Say where the folder is and offer to open it
 for them.
@@ -219,7 +219,7 @@ folder for the output (never the user's project folder). Replace `uv run` with
 `run.powershell` in PowerShell):
 
 ```text
-uv run literature-research/scripts/literature_search.py review --question "setup check" --pubmed-query "CRISPR base editing[Title]" --limit 3 --top-n 3 --output <private-temp>/ai4s-setup-check
+uv run literature-research/scripts/literature_search.py review --question "setup check" --pubmed-query "CRISPR base editing[Title]" --limit 3 --top-n 3 --output <private-temp>/xpolar-setup-check
 ```
 
 Read the selected-paper table in `report.md` there and show the user the first one to three titles. That is
@@ -237,6 +237,6 @@ onboarding mention: offer only missing keys and the add-on as the last thing
 users read. When all keys are set, use the all-keys sentence in Step 4 and ask
 only about the add-on. For the add-on, one file to download (use the
 link in the status text, or
-https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi), then in Zotero choose Tools, Add-ons, the gear menu, Install
+https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi), then in Zotero choose Tools, Add-ons, the gear menu, Install
 Add-on From File, pick the file, and restart Zotero. Do not offer to build it.
 Do not claim it works; say it was found or not.

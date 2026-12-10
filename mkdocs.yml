@@ -1,8 +1,8 @@
 site_name: XPOLAR
 site_description: "Find your bearing in the literature. XPOLAR (formerly AI4S Literature Workbench): evidence-traced literature search, Zotero sync and review drafting for your AI agent."
 site_url: https://xpolar.figvela.com/
-repo_url: https://github.com/Frankkk1912/ai4s-literature-workbench
-repo_name: Frankkk1912/ai4s-literature-workbench
+repo_url: https://github.com/Frankkk1912/xpolar
+repo_name: Frankkk1912/xpolar
 edit_uri: ""
 docs_dir: website
 exclude_docs: build.py
@@ -61,7 +61,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/Frankkk1912/ai4s-literature-workbench
+      link: https://github.com/Frankkk1912/xpolar
 
 extra_css:
   - stylesheets/extra.css
@@ -87,4 +87,4 @@ nav:
   - Guides:
       - Zotero add-on: zotero-addon.md
       - Traceable reviews: traceable-reviews.md
-  - Releases: https://github.com/Frankkk1912/ai4s-literature-workbench/releases
+  - Releases: https://github.com/Frankkk1912/xpolar/releases

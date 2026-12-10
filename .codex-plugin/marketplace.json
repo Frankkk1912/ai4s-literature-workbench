@@ -2,7 +2,7 @@
   "name": "personal",
   "plugins": [
     {
-      "name": "ai4s-literature-workbench",
+      "name": "xpolar",
       "source": "./"
     }
   ]

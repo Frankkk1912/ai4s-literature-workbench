@@ -59,7 +59,7 @@ export function createLocalWriteFetch(opts: LocalWriteOptions = {}): FetchLike {
   const root = `http://127.0.0.1:${opts.port ?? 23119}`;
   const base = `${root}/api`;
   const raw: FetchLike = opts.fetchImpl ?? (globalThis.fetch as FetchLike);
-  const appName = opts.appName ?? 'AI4S Literature Workbench';
+  const appName = opts.appName ?? 'XPOLAR';
   const authorizeTimeoutMs = opts.authorizeTimeoutMs ?? defaultAuthorizeTimeoutMs(opts.env);
   const requestTimeoutMs = opts.requestTimeoutMs ?? 25_000;
   const keyFile = opts.keyFile === false

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * First-run credential onboarding for AI4S Literature Workbench.
+ * First-run credential onboarding for XPOLAR.
  *
  * Secrets are accepted only through a masked local TTY prompt. Reports and
  * onboarding state contain capability/status metadata only. Shared status,

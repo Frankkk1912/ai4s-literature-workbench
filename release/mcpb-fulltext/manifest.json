@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "ai4s-literature-fulltext",
-  "display_name": "AI4S Literature Workbench: OA-first full-text fetch and PDF verification",
+  "display_name": "XPOLAR: OA-first full-text fetch and PDF verification",
   "version": "__VERSION__",
   "description": "OA-first full-text fetch and PDF verification with optional institutional HTTP and browser access.",
   "long_description": "Fetches and verifies main-article PDFs via open access and an optional institution-configured HTTP resolver, then creates private hashed handoffs. The system browser handles sign-in separately from HTTP jobs and shares no cookies. All settings are optional.",
@@ -11,9 +11,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Frankkk1912/ai4s-literature-workbench"
+    "url": "https://github.com/Frankkk1912/xpolar"
   },
-  "homepage": "https://github.com/Frankkk1912/ai4s-literature-workbench",
+  "homepage": "https://github.com/Frankkk1912/xpolar",
   "license": "MIT",
   "keywords": ["fulltext", "open-access", "pdf", "literature", "research"],
   "icon": "icon.png",

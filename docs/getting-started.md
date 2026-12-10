@@ -19,7 +19,7 @@ them, the journal columns (IF / JCR / CAS) in Zotero.
 
 | Your app | What to do |
 | --- | --- |
-| **Claude desktop Code tab** | Download the release zip, check its checksum, then choose **Settings → Plugins → Add → Upload plugin**. Mac upload is verified; fixed MCP startup is not yet desktop-verified, and the published v0.2.0 zip has broken relative MCP paths. **Add → Add marketplace** with `Frankkk1912/ai4s-literature-workbench` is an unverified source alternative that needs a build. Then `/reload-plugins` or start a new session. `/plugin` opens settings here. See [INSTALL.md](../INSTALL.md#claude-desktop-code-tab). |
+| **Claude desktop Code tab** | Download the release zip, check its checksum, then choose **Settings → Plugins → Add → Upload plugin**. Mac upload is verified; fixed MCP startup is not yet desktop-verified, and the published v0.2.0 zip has broken relative MCP paths. **Add → Add marketplace** with `Frankkk1912/xpolar` is an unverified source alternative that needs a build. Then `/reload-plugins` or start a new session. `/plugin` opens settings here. See [INSTALL.md](../INSTALL.md#claude-desktop-code-tab). |
 | **Claude desktop Chat** | Upload the same zip for four skills only (verified on Mac with v0.2.0). Chat ignores plugin-local MCP, including plugin-declared `.mcpb` bundles; Code loads them. Then download both `ai4s-literature-zotero-<version>.mcpb` and `ai4s-literature-fulltext-<version>.mcpb`, check each against `SHA256SUMS.txt`, and stop if either is missing or fails the check. Open each (`open <file>` on Mac, `start "" <file>` on Windows), or hand each to the user to double-click. Leave Zotero's optional settings default and click Install; fulltext has no required settings or keys, so just click Install. Nothing works until the user installs them. Both are CI-built/validated, not live-verified; they use Desktop's bundled Node (version unconfirmed; requires 22.13+). Fulltext provides OA-first fetch and PDF verification, with no Zotero credentials or institutional login. Never let an agent edit `~/Library/Application Support/Claude/`; manual config is a user-only last resort. See [INSTALL.md](../INSTALL.md#claude-desktop-chat). |
 | **Terminal Claude Code, Codex, ChatGPT desktop, WorkBuddy, CodeBuddy** | Paste the install prompt from the [README](../README.md#1-install-pick-your-app) into the app. The agent follows [INSTALL.md](../INSTALL.md) and tells you what works and what needs you. |
 | **Trae, Qoder** | Follow "Other agents & manual install" in the [README](../README.md). |
@@ -28,9 +28,9 @@ Tested on a real Windows 11 PC: WorkBuddy through its MCP file, and ChatGPT desk
 
 ## Step 2: See what works
 
-In skills-only Claude Chat, `ai4s-setup` explains the limitation and the two separate extension installs; restarting alone will not add plugin-local tools. The search steps below require a host that can run tools and commands.
+In skills-only Claude Chat, `xpolar-setup` explains the limitation and the two separate extension installs; restarting alone will not add plugin-local tools. The search steps below require a host that can run tools and commands.
 
-Ask the agent to run the `ai4s-setup` skill, or just start. It calls a status check and shows three
+Ask the agent to run the `xpolar-setup` skill, or just start. It calls a status check and shows three
 groups: **Works now**, **Needs you**, **Optional**. If it says "My search tools are not connected
 yet", restart the app and ask again.
 
@@ -52,14 +52,14 @@ there. The agent cannot see it, and it is never printed in chat.
 A Zotero key takes effect after you restart the app; the agent tells you when.
 
 If the page does not open, the agent gives you an address and a short code: open the address and
-type the code. If that fails too, double-click `Setup AI4S.bat` (Windows) or `Setup AI4S.command`
+type the code. If that fails too, double-click `Setup XPOLAR.bat` (Windows) or `Setup XPOLAR.command`
 (Mac) in the extracted release folder. On a Mac, if it is blocked, right-click it, choose **Open**,
 then **Open** again.
 
 ### The Zotero add-on (journal columns)
 
-1. [Download the add-on](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi).
-   If nothing downloads, open the [releases page](https://github.com/Frankkk1912/ai4s-literature-workbench/releases)
+1. [Download the add-on](https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi).
+   If nothing downloads, open the [releases page](https://github.com/Frankkk1912/xpolar/releases)
    and pick the `.xpi` file.
 2. In Zotero choose **Tools → Add-ons**.
 3. Click the gear → **Install Add-on From File…** and pick the file.
@@ -81,8 +81,8 @@ You get a deduplicated reading list, ranking reasons and a saved report you can 
 
 | What you see | What to do |
 | --- | --- |
-| The agent says "My search tools are not connected yet" | Restart the app, then ask: "run the ai4s-setup skill". |
-| The setup page did not open | Use the address and code the agent gives you, or double-click the `Setup AI4S` file (see Step 3). |
+| The agent says "My search tools are not connected yet" | Restart the app, then ask: "run the xpolar-setup skill". |
+| The setup page did not open | Use the address and code the agent gives you, or double-click the `Setup XPOLAR` file (see Step 3). |
 | The agent cannot read my Zotero library | Open Zotero and tick **Allow other applications on this computer to communicate with Zotero** in Settings → Advanced. |
 | It cannot save to Zotero | Add a Zotero key on the setup page, or use Zotero 10 or later and choose Always Allow when Zotero asks. |
 | No journal columns in Zotero | Install the add-on (Step 3), restart Zotero, then ask the agent to sync or refresh a collection. |

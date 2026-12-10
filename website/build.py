@@ -106,7 +106,7 @@ def build(pages, page_sources, assets, blob, drop=()):
         dest.write_text(GENERATED.format(src=source) + body.rstrip() + "\n", encoding="utf-8")
         print("wrote", dest.relative_to(ROOT))
 
-BLOB = "https://github.com/Frankkk1912/ai4s-literature-workbench/blob/main/"
+BLOB = "https://github.com/Frankkk1912/xpolar/blob/main/"
 ASSETS = {"docs/assets/": "assets/", "assets/": "assets/"}
 
 # Source file -> page it became, so links between them stay on the site.

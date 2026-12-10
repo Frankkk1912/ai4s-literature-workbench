@@ -41,19 +41,19 @@ test("the bootstrap line in the README exists in INSTALL.md, and its script exis
 });
 
 const PROMPT_URLS = [
-	"https://github.com/Frankkk1912/ai4s-literature-workbench.git",
-	"https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md",
+	"https://github.com/Frankkk1912/xpolar.git",
+	"https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md",
 ];
 const INSTALL_PROMPTS = {
 	"README.md": `Please install the plugin from
-https://github.com/Frankkk1912/ai4s-literature-workbench.git
+https://github.com/Frankkk1912/xpolar.git
 into this app. Follow INSTALL.md exactly, and if you cannot open the repository read
-https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md
+https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md
 Do not add steps of your own. When it's done, tell me in plain language what works now and what I need to do myself.`,
 	"README_CN.md": `请帮我从
-https://github.com/Frankkk1912/ai4s-literature-workbench.git
+https://github.com/Frankkk1912/xpolar.git
 安装这个插件到当前应用。严格按 INSTALL.md 操作；如果打不开仓库，就读
-https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md
+https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md
 不要自己添加步骤。装好后，用通俗的话告诉我现在能用什么、我自己还需要做什么。`,
 };
 
@@ -82,8 +82,8 @@ test("the install prompt is the same in both languages' sources of truth", () =>
 			assert.ok(prompt.split("\n").includes(url), `${name}: ${url} is not on its own line`);
 		}
 	}
-	const setup = read("skills/ai4s-setup/SKILL.md");
-	assert.ok(setup.split("\n").some((line) => line.trim() === raw), "ai4s-setup: raw INSTALL.md URL is not alone on its line");
+	const setup = read("skills/xpolar-setup/SKILL.md");
+	assert.ok(setup.split("\n").some((line) => line.trim() === raw), "xpolar-setup: raw INSTALL.md URL is not alone on its line");
 	assert.match(read("docs/getting-started.md"), /ChatGPT desktop/);
 	assert.match(read("docs/getting-started_CN.md"), /ChatGPT/);
 	for (const name of [...READMES, "docs/getting-started.md", "docs/getting-started_CN.md"]) {
@@ -96,9 +96,9 @@ test("the install prompt is the same in both languages' sources of truth", () =>
 });
 
 test("negative control: a URL glued to full-width punctuation is caught", () => {
-	const glued = "https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md。不要";
+	const glued = "https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md。不要";
 	assert.deepEqual(nonAsciiRightAfterUrl(glued), [
-		"https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md。",
+		"https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md。",
 	]);
 	assert.deepEqual(nonAsciiRightAfterUrl(`${glued.split("。")[0]}\n不要`), []);
 });

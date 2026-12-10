@@ -21,7 +21,7 @@ export const ZOTERO_XPI_ONBOARDING = {
 		"Display AI4S literature metrics, Agent Tags, AI Summary, and the interactive Priority control in Zotero Desktop.",
 	artifact: "literature-metrics/dist/literature-metrics-<version>.xpi",
 	install:
-		"Download literature-metrics.xpi from the latest release (https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi). In Zotero Desktop, open Tools → Add-ons, choose the gear menu, then Install Add-on From File… and select that file, then restart Zotero.",
+		"Download literature-metrics.xpi from the latest release (https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi). In Zotero Desktop, open Tools → Add-ons, choose the gear menu, then Install Add-on From File… and select that file, then restart Zotero.",
 	note: "The credential wizard and MCP never install or modify Zotero Desktop add-ons automatically.",
 	verification: {
 		level: "pending_manual",
@@ -467,7 +467,7 @@ export async function verifyPubmedKey(key, fetchImpl = fetch) {
 	});
 	const data = await fetchJson(
 		`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/einfo.fcgi?${params}`,
-		{ headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+		{ headers: { "User-Agent": "XPOLAR/onboarding" } },
 		"PubMed",
 		fetchImpl,
 	);
@@ -484,7 +484,7 @@ export async function verifyEasyScholarKey(key, fetchImpl = fetch) {
 	});
 	const data = await fetchJson(
 		`https://www.easyscholar.cc/open/getPublicationRank?${params}`,
-		{ headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+		{ headers: { "User-Agent": "XPOLAR/onboarding" } },
 		"EasyScholar",
 		fetchImpl,
 	);
@@ -501,7 +501,7 @@ export async function verifyOpenAlexKey(key, fetchImpl = fetch) {
 	});
 	const data = await fetchJson(
 		`https://api.openalex.org/works?${params}`,
-		{ headers: { "User-Agent": "AI4S-Literature-Workbench/onboarding" } },
+		{ headers: { "User-Agent": "XPOLAR/onboarding" } },
 		"OpenAlex",
 		fetchImpl,
 	);

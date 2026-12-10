@@ -210,7 +210,7 @@ describe('setup status text', () => {
 
 describe('setup status reads settings without leaking them', () => {
   it('sees keys in files and the environment, and returns none of their values', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ai4s-setup-status-'));
+    const dir = mkdtempSync(join(tmpdir(), 'xpolar-setup-status-'));
     const secrets = ['zotero-secret-value-123456', 'pubmed-secret-value-123456', 'easyscholar-secret-value-123456'];
     const paths = {
       zoteroEnv: join(dir, 'zotero.env'),

@@ -27,7 +27,7 @@ const ZOTERO_OK = JSON.stringify({ userID: 7, username: "someone", access: { use
 const fetchImpl = async () => new Response(ZOTERO_OK, { status: 200 });
 
 function sandbox() {
-  const dir = mkdtempSync(join(tmpdir(), "ai4s-setup-session-"));
+  const dir = mkdtempSync(join(tmpdir(), "xpolar-setup-session-"));
   return {
     dir,
     paths: {

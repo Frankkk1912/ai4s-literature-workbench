@@ -1,4 +1,6 @@
-<h1 align="center">📚 AI4S Literature Workbench</h1>
+<h1 align="center">📚 XPOLAR</h1>
+
+<p align="center"><b>eXplainable Platform Of Literature Analysis &amp; Review</b>（可解释的文献分析与综述平台）· <em>Find your bearing in the literature.</em><br><sub>原名 AI4S Literature Workbench · <a href="https://xpolar.figvela.com">xpolar.figvela.com</a></sub></p>
 
 <p align="center">
   <strong>基于 Zotero 和 Agent 驱动的一站式可溯源文献管理工作台</strong><br>
@@ -9,7 +11,7 @@
   🔎 自然语言检索 · 📚 Zotero 文献工作台 · ✍️ 可溯源引文插入
 </p>
 <p align="center">
-  <a href="https://github.com/Frankkk1912/ai4s-literature-workbench/releases">📥 发布页</a> ·
+  <a href="https://github.com/Frankkk1912/xpolar/releases">📥 发布页</a> ·
   <a href="README.md">🇬🇧 English</a> ·
   <a href="#-快速开始">🚀 快速开始</a> ·
   <a href="docs/getting-started_CN.md">📖 入门</a>
@@ -48,7 +50,7 @@
 
 ## ⚔️ 方案对比
 
-| | AI4S Literature Workbench | 纯手动整理 | 直接问通用聊天机器人 |
+| | XPOLAR | 纯手动整理 | 直接问通用聊天机器人 |
 | --- | --- | --- | --- |
 | 📄 **文献来源** | 实时检索 PubMed 与 OpenAlex，按 DOI / PMID 合并去重 | 人工在各数据库网页逐页筛选 | 依赖模型记忆生成，容易出现幻觉和虚构文献 |
 | 📝 **检索记录** | 自动生成 `report.md`，记录研究问题、日期、数据库、原始检索式及命中/去重/入选数量 | 依赖个人笔记，难以保持格式统一与完整 | 对话结束后不留存可复现的课题检索记录 |
@@ -60,7 +62,7 @@
 
 ## 🧰 核心模块与机制
 
-工作台由三个核心 Skill 分工协作：`literature-research` 负责检索与排序，`literature-manager` 负责 Zotero 入库与整理，`literature-writing` 负责基于证据起草；首次运行通过 `ai4s-setup` 检查环境与可用能力。底层工作台配置共封装了 46 个 Zotero MCP 工具（只读模式下开放 30 个不修改文献库的工具，其中 2 个分别用于打开本地配置页和下载检索辅助程序），直接通过自然语言即可调用。
+工作台由三个核心 Skill 分工协作：`literature-research` 负责检索与排序，`literature-manager` 负责 Zotero 入库与整理，`literature-writing` 负责基于证据起草；首次运行通过 `xpolar-setup` 检查环境与可用能力。底层工作台配置共封装了 46 个 Zotero MCP 工具（只读模式下开放 30 个不修改文献库的工具，其中 2 个分别用于打开本地配置页和下载检索辅助程序），直接通过自然语言即可调用。
 
 ### 🔎 文献检索与排序
 
@@ -102,7 +104,7 @@
 
 ### 📊 Zotero 期刊指标列插件
 
-`literature-metrics` 是独立安装于 Zotero 桌面端的配套插件。下载 [`literature-metrics.xpi`](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi) 后，在 Zotero 中依次点击 **工具 → 插件 → 右上角齿轮 → 从文件安装插件**，安装完成后重启即可。更新方式与详细说明见 `docs/zotero-xpi.md`。
+`literature-metrics` 是独立安装于 Zotero 桌面端的配套插件。下载 [`literature-metrics.xpi`](https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi) 后，在 Zotero 中依次点击 **工具 → 插件 → 右上角齿轮 → 从文件安装插件**，安装完成后重启即可。更新方式与详细说明见 `docs/zotero-xpi.md`。
 
 插件会在条目列表中新增带颜色标记的 **IF / JCR / 中科院分区** 列、**Priority** 星级列（对应检索时的 1–3 级），以及 **Article Type**、**Agent Tags** 和一句话 **AI Summary** 列。条目详情里还有只读的 **证据** 区，用来查看综述保存的引文；全文卡片可以打开 PDF 并跳到对应页。点击星级、按快捷键 `1` / `2` / `3` 或右键 **Set Priority**，是该插件唯一会写入条目的操作（仅修改 Priority 相关标签）。
 
@@ -135,8 +137,8 @@
 
 **Claude 桌面版 Code 标签**：任选一种方式安装，然后执行 `/reload-plugins` 或新开会话。
 
-- **上传发布包**：从 [Latest Release](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest) 下载 `ai4s-literature-workbench-<版本号>.zip`，核对 `SHA256SUMS.txt`，在 **设置 → Plugins → Add → Upload plugin** 中上传。
-- **备选方式**：选择 **Add → Add marketplace**，填入 `Frankkk1912/ai4s-literature-workbench`。无需构建：插件会从 Release 下载两个工具服务。
+- **上传发布包**：从 [Latest Release](https://github.com/Frankkk1912/xpolar/releases/latest) 下载 `ai4s-literature-workbench-<版本号>.zip`，核对 `SHA256SUMS.txt`，在 **设置 → Plugins → Add → Upload plugin** 中上传。
+- **备选方式**：选择 **Add → Add marketplace**，填入 `Frankkk1912/xpolar`。无需构建：插件会从 Release 下载两个工具服务。
 
 **Claude 桌面版 Chat**：
 1. **安装技能**：在 **设置 → Plugins → Add → Upload plugin** 上传上述同一个 zip。
@@ -147,9 +149,9 @@
 
 ```text
 请帮我从
-https://github.com/Frankkk1912/ai4s-literature-workbench.git
+https://github.com/Frankkk1912/xpolar.git
 安装这个插件到当前应用。严格按 INSTALL.md 操作；如果打不开仓库，就读
-https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INSTALL.md
+https://raw.githubusercontent.com/Frankkk1912/xpolar/main/INSTALL.md
 不要自己添加步骤。装好后，用通俗的话告诉我现在能用什么、我自己还需要做什么。
 ```
 
@@ -170,19 +172,19 @@ https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INS
 
 ### 2. 首次初始化
 
-工具已连上时，Agent 会运行 `ai4s-setup`，汇报当前可用功能，只询问尚未配置的密钥及 Zotero 插件；三把密钥都已配置时，会提醒随时可以要求打开密钥页修改。全部可选。只有技能的 Claude Chat 会先说明限制并引导安装两个独立扩展，不会声称检索可用：
+工具已连上时，Agent 会运行 `xpolar-setup`，汇报当前可用功能，只询问尚未配置的密钥及 Zotero 插件；三把密钥都已配置时，会提醒随时可以要求打开密钥页修改。全部可选。只有技能的 Claude Chat 会先说明限制并引导安装两个独立扩展，不会声称检索可用：
 
 - **API 密钥非必需**：文献检索、排序和起草均可零配置使用。如需补充密钥，请在本地配置页填写，切勿直接发到聊天框。
 - **开启本地 Zotero 读取（免密钥）**：在 Zotero 中打开 **设置 → 高级**，勾选 **允许这台电脑上的其他应用与 Zotero 通信**。
 - **开启 Zotero 写入**：在本地设置页填入 Zotero API Key，或使用 Zotero 10+ 并在弹窗中选择「始终允许」。
-- **安装指标列插件**：下载 [`literature-metrics.xpi`](https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi)，通过 **工具 → 插件 → 齿轮 → 从文件安装插件** 安装并重启 Zotero；随后让 Agent 同步或刷新一次目标分类即可显示 IF / JCR / 中科院分区数据。
+- **安装指标列插件**：下载 [`literature-metrics.xpi`](https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi)，通过 **工具 → 插件 → 齿轮 → 从文件安装插件** 安装并重启 Zotero；随后让 Agent 同步或刷新一次目标分类即可显示 IF / JCR / 中科院分区数据。
 
 ### 常见问题排查
 
 | 现象 | 解决方法 |
 | --- | --- |
-| Agent 提示 `My search tools are not connected yet` | 重启客户端，再次让它运行 `ai4s-setup`。 |
-| 本地设置页未自动弹出 | 访问 Agent 返回的本地链接并输入短码；或直接在解压后的发布目录中双击 `Setup AI4S.bat`（Windows）/ `Setup AI4S.command`（macOS，若被系统拦截请右键选择「打开」）。 |
+| Agent 提示 `My search tools are not connected yet` | 重启客户端，再次让它运行 `xpolar-setup`。 |
+| 本地设置页未自动弹出 | 访问 Agent 返回的本地链接并输入短码；或直接在解压后的发布目录中双击 `Setup XPOLAR.bat`（Windows）/ `Setup XPOLAR.command`（macOS，若被系统拦截请右键选择「打开」）。 |
 | 无法读取本地 Zotero 文献库 | 检查 Zotero **设置 → 高级**，确认已勾选「允许这台电脑上的其他应用与 Zotero 通信」。 |
 | 无法写入 Zotero | 在本地设置页配置 Zotero API Key，或升级至 Zotero 10+ 并在授权弹窗选择「始终允许」。 |
 | 列表中不显示 IF / JCR / 分区列 | 确认已安装 `literature-metrics.xpi` 并重启 Zotero，再让 Agent 对该分类执行一次同步或刷新。 |
@@ -206,8 +208,8 @@ https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/INS
 前置要求：Git，以及包含 npm 的 Node.js ≥ 22.13。克隆仓库并运行一次构建脚本即可。
 
 ```bash
-git clone https://github.com/Frankkk1912/ai4s-literature-workbench.git
-cd ai4s-literature-workbench
+git clone https://github.com/Frankkk1912/xpolar.git
+cd xpolar
 node scripts/bootstrap.mjs
 ```
 
@@ -216,8 +218,8 @@ Windows 环境同样执行上述三条命令。
 **终端 Claude Code**
 
 ```bash
-claude plugin marketplace add Frankkk1912/ai4s-literature-workbench
-claude plugin install ai4s-literature-workbench@ai4s-literature-workbench
+claude plugin marketplace add Frankkk1912/xpolar
+claude plugin install xpolar@xpolar
 ```
 
 Claude Code 无需克隆或构建：插件首次加载时会自动下载两个工具服务（Release 里的 `.mcpb` 文件）。需要已安装 Node.js 22.13 及以上。
@@ -225,14 +227,14 @@ Claude Code 无需克隆或构建：插件首次加载时会自动下载两个�
 Claude Code v2.1.292 及以上可一条命令完成：
 
 ```bash
-claude plugin install ai4s-literature-workbench --marketplace Frankkk1912/ai4s-literature-workbench
+claude plugin install xpolar --marketplace Frankkk1912/xpolar
 ```
 
 **Codex**
 
 ```bash
-codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git
-codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
+codex plugin marketplace add https://github.com/Frankkk1912/xpolar.git
+codex plugin add xpolar@xpolar
 ```
 
 **ChatGPT 桌面版**：优先使用上方的安装指令。如需手动配置，已安装 `codex` CLI 时可直接执行上述 Codex 命令；否则请参照 [INSTALL.md](INSTALL.md) 配置 MCP 文件。仓库根目录另有可移植 Agent Plugins 的 `plugin.json`（配合 `mcp.json` 与 `skills/`），便于桌面端包装；这不是官方插件市场已上架声明。
@@ -240,8 +242,8 @@ codex plugin add ai4s-literature-workbench@ai4s-literature-workbench
 **CodeBuddy**：在应用内执行：
 
 ```bash
-/plugin marketplace add Frankkk1912/ai4s-literature-workbench
-/plugin install ai4s-literature-workbench@ai4s-literature-workbench
+/plugin marketplace add Frankkk1912/xpolar
+/plugin install xpolar@xpolar
 ```
 
 **Trae / Qoder**：在仓库根目录执行（将 `/path/to/project` 替换为目标工作区路径）：
@@ -270,7 +272,7 @@ ChatGPT 的 MCP 配置文件方式仅连接工具，不加载技能。ChatGPT �
 ### 项目结构
 
 ```text
-ai4s-literature-workbench/
+xpolar/
 ├── .claude-plugin/            # Claude Code 插件市场与清单配置
 ├── .codebuddy-plugin/         # CodeBuddy 插件市场与插件清单
 ├── .codex-plugin/             # Codex 清单与插件市场配置
@@ -280,9 +282,9 @@ ai4s-literature-workbench/
 ├── .mcp.json                  # Claude 路径风格的 MCP 配置
 ├── assets/                    # 市场图标与共享静态资源
 ├── docs/                      # 安装指南与各模块说明文档
-├── release/launchers/         # Setup AI4S.bat 与 Setup AI4S.command 启动器
+├── release/launchers/         # Setup XPOLAR.bat 与 Setup XPOLAR.command 启动器
 ├── scripts/                   # 安装、构建与环境校验脚本
-├── skills/                    # ai4s-setup、文献检索、Zotero 管理与写作 Skills
+├── skills/                    # xpolar-setup、文献检索、Zotero 管理与写作 Skills
 ├── runtime/                   # Zotero MCP 运行时与本地配置面板
 ├── fulltext-runtime/          # 开放获取全文拉取与 PDF 校验模块
 ├── literature-metrics/        # Zotero 桌面端指标列插件源码
@@ -327,5 +329,5 @@ node --import ./runtime/node_modules/tsx/dist/loader.mjs --test "tests/*.test.mj
 ---
 
 <p align="center">
-  <sub>📚 AI4S Literature Workbench · 让综述里的每一句引文都有据可查</sub>
+  <sub>📚 XPOLAR · 让综述里的每一句引文都有据可查</sub>
 </p>

@@ -17,7 +17,7 @@ import { defaultAcademicResearchConfigFile, legacyAcademicResearchConfigFiles } 
  */
 export const EASYSCHOLAR_BASE = 'https://www.easyscholar.cc/open/getPublicationRank';
 const RANK_TEXT_FIELDS = ['oneRankText', 'twoRankText', 'threeRankText', 'fourRankText', 'fiveRankText'];
-const USER_AGENT = 'AI4S-Literature-Workbench/zotero-backfill-metrics';
+const USER_AGENT = 'XPOLAR/zotero-backfill-metrics';
 
 export interface EasyScholarRankEntry {
   publication_name: string;

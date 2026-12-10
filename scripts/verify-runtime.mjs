@@ -24,7 +24,7 @@ const transport = new StdioClientTransport({
     ZOTEUS_EMBEDDINGS: 'off',
   },
 });
-const client = new Client({ name: 'ai4s-literature-workbench-verify', version: '0.1.0' });
+const client = new Client({ name: 'xpolar-verify', version: '0.1.0' });
 await client.connect(transport);
 const { tools } = await client.listTools();
 await client.close();

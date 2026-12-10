@@ -8,13 +8,13 @@
     "locate_plugin_root": "The folder that contains scripts/bootstrap.mjs and .mcp.json. Search for it; do not guess."
   },
   "first_run": {
-    "skill": "ai4s-setup",
+    "skill": "xpolar-setup",
     "description": "Owns first-run: detects the app, follows the route for it in this file, calls setup_status, opens the key page only when a key is wanted, re-checks, and ends with a tiny real search.",
     "status_tool": "setup_status",
     "status_shape": "Three groups, works_now, needs_you and optional, each item with Chinese and English text. rendered.zh and rendered.en hold the text to show. Chinese is the default.",
     "smoke_test_runner": "search_helper.run from setup_status (run.posix or run.powershell) replaces uv run; install_search_helper downloads the pinned helper when setup_status lists search under Needs you",
-    "smoke_test": "uv run literature-research/scripts/literature_search.py review --question \"setup check\" --pubmed-query \"CRISPR base editing[Title]\" --limit 3 --top-n 3 --output <private-temp>/ai4s-setup-check",
-    "finish": "After the end check, mention key onboarding once and offer the Zotero add-on at https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/literature-metrics.xpi (install by hand: Tools, Add-ons, gear menu, Install Add-on From File, restart Zotero). List only missing keys using setup_status.diagnostics.zotero_key_present, pubmed_key_present, openalex_key_present and easyscholar_key_present; never print diagnostics or key values. If all four are set, say: All keys are set; ask for the key page any time to change one. This counts as mentioning key onboarding. Do not guess when setup_status is unavailable. Ask once about missing keys and the add-on, not keys already set. The partition columns need an EasyScholar key to fill in."
+    "smoke_test": "uv run literature-research/scripts/literature_search.py review --question \"setup check\" --pubmed-query \"CRISPR base editing[Title]\" --limit 3 --top-n 3 --output <private-temp>/xpolar-setup-check",
+    "finish": "After the end check, mention key onboarding once and offer the Zotero add-on at https://github.com/Frankkk1912/xpolar/releases/latest/download/literature-metrics.xpi (install by hand: Tools, Add-ons, gear menu, Install Add-on From File, restart Zotero). List only missing keys using setup_status.diagnostics.zotero_key_present, pubmed_key_present, openalex_key_present and easyscholar_key_present; never print diagnostics or key values. If all four are set, say: All keys are set; ask for the key page any time to change one. This counts as mentioning key onboarding. Do not guess when setup_status is unavailable. Ask once about missing keys and the add-on, not keys already set. The partition columns need an EasyScholar key to fill in."
   },
   "keys": {
     "rule": "Never in chat and never in a command or tool argument. Optional: search needs no key. Ask only for a key that unlocks something the user asked for.",
@@ -28,7 +28,7 @@
     "tool_arguments": "keys: the keys to offer, in order (omit for all four); language: zh or en",
     "tool_result": "opened (whether the browser was launched), url (no code in it), keys, message; fallback_code only when opened is false",
     "if_browser_not_opened": "Give the user url and fallback_code to type into the page.",
-    "if_tool_missing_or_failing": "Double-click Setup AI4S.bat (Windows) or Setup AI4S.command (Mac) in the archive folder. Only if that fails, give one line: node runtime/bundle/index.mjs --setup (or runtime/dist/index.js on a local developer dist build), after saying how to open a terminal in the plugin folder.",
+    "if_tool_missing_or_failing": "Double-click Setup XPOLAR.bat (Windows) or Setup XPOLAR.command (Mac) in the archive folder. Only if that fails, give one line: node runtime/bundle/index.mjs --setup (or runtime/dist/index.js on a local developer dist build), after saying how to open a terminal in the plugin folder.",
     "takes_effect": "PubMed, OpenAlex, and EasyScholar keys are read on the next search. A Zotero key takes effect after the app restarts; setup_status says so.",
     "developer_only": "scripts/onboard.mjs. Never mention it to a beginner."
   },
@@ -37,11 +37,11 @@
       "label": "Claude Code terminal",
       "status": "documented",
       "steps": [
-        "claude plugin marketplace add Frankkk1912/ai4s-literature-workbench",
-        "claude plugin install ai4s-literature-workbench@ai4s-literature-workbench",
+        "claude plugin marketplace add Frankkk1912/xpolar",
+        "claude plugin install xpolar@xpolar",
         "restart Claude Code"
       ],
-      "note": "Terminal only. This route loads the skills; do not replace it with the Claude Desktop .mcpb. If the claude command is not found or is blocked, ask the user to type /plugin marketplace add Frankkk1912/ai4s-literature-workbench and /plugin install ai4s-literature-workbench@ai4s-literature-workbench in the terminal Claude Code prompt. The desktop Code tab uses a separate route. Tool servers come from the release .mcpb URLs in .claude-plugin/plugin.json (no local build)."
+      "note": "Terminal only. This route loads the skills; do not replace it with the Claude Desktop .mcpb. If the claude command is not found or is blocked, ask the user to type /plugin marketplace add Frankkk1912/xpolar and /plugin install xpolar@xpolar in the terminal Claude Code prompt. The desktop Code tab uses a separate route. Tool servers come from the release .mcpb URLs in .claude-plugin/plugin.json (no local build)."
     },
     "claude-desktop-code": {
       "label": "Claude desktop Code tab",
@@ -52,7 +52,7 @@
         "upload_plugin": {
           "status": "verified",
           "verified_on": "Mac, v0.2.0: upload and recognition only, not MCP startup",
-          "asset": "ai4s-literature-workbench-<version>.zip",
+          "asset": "xpolar-<version>.zip",
           "steps": [
             "download the release zip and check SHA256SUMS.txt",
             "Settings, Plugins, Add, Upload plugin; select the zip",
@@ -64,8 +64,8 @@
         "marketplace": {
           "status": "unverified",
           "steps": [
-            "Settings, Plugins, Add, Add marketplace: Frankkk1912/ai4s-literature-workbench",
-            "install ai4s-literature-workbench",
+            "Settings, Plugins, Add, Add marketplace: Frankkk1912/xpolar",
+            "install xpolar",
             "/reload-plugins or start a new session",
             "Check at the end"
           ]
@@ -76,8 +76,8 @@
       "label": "Codex",
       "status": "documented",
       "steps": [
-        "codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git",
-        "codex plugin add ai4s-literature-workbench@ai4s-literature-workbench",
+        "codex plugin marketplace add https://github.com/Frankkk1912/xpolar.git",
+        "codex plugin add xpolar@xpolar",
         "restart Codex"
       ],
       "note": "The text after @ is the marketplace name Codex registered. In a ChatGPT desktop run it was ai4s-literature-workbench (from .claude-plugin/marketplace.json); @personal, the name in .codex-plugin/marketplace.json, was not found. If plugin add says not found, read the name from codex plugin marketplace list. If it still fails, use the config.toml route (~/.codex/config.toml)."
@@ -91,11 +91,11 @@
         "codex_plugin": {
           "status": "unverified",
           "steps": [
-            "codex plugin marketplace add https://github.com/Frankkk1912/ai4s-literature-workbench.git",
-            "codex plugin add ai4s-literature-workbench@ai4s-literature-workbench",
+            "codex plugin marketplace add https://github.com/Frankkk1912/xpolar.git",
+            "codex plugin add xpolar@xpolar",
             "restart ChatGPT desktop"
           ],
-          "note": "marketplace add worked in one ChatGPT desktop run; plugin add failed under @personal. Use @ai4s-literature-workbench. The full install is not confirmed. On any failure go straight to routes.mcp_config."
+          "note": "marketplace add worked in one ChatGPT desktop run; plugin add failed under @personal. Use @xpolar. The full install is not confirmed. On any failure go straight to routes.mcp_config."
         },
         "mcp_config": {
           "status": "verified",
@@ -130,7 +130,7 @@
       "note": "Marketplace route is unverified. The ~/.workbuddy/mcp.json fallback (no leading dot; %USERPROFILE%\\.workbuddy\\mcp.json on Windows) was verified on Windows 11: both servers load, setup_status works, install_search_helper installs uv 0.13.7, and a real PubMed search wrote report.md. Mac paths were not part of that test. Prefer committed bundle/index.mjs paths.",
       "steps": [
         "add the GitHub repository as a plugin marketplace through the WorkBuddy interface (unverified)",
-        "install ai4s-literature-workbench (unverified)",
+        "install xpolar (unverified)",
         "restart WorkBuddy"
       ],
       "fallback": "Add the two MCP servers from .mcp.json to ~/.workbuddy/mcp.json (no leading dot before workbuddy; %USERPROFILE%\\.workbuddy\\mcp.json on Windows), using absolute paths. Keep existing servers and do not duplicate names. Use runtime/bundle/index.mjs and fulltext-runtime/bundle/index.mjs (committed in git and in the release archive).",
@@ -149,8 +149,8 @@
       "label": "CodeBuddy",
       "status": "unverified",
       "steps": [
-        "/plugin marketplace add Frankkk1912/ai4s-literature-workbench",
-        "/plugin install ai4s-literature-workbench@ai4s-literature-workbench",
+        "/plugin marketplace add Frankkk1912/xpolar",
+        "/plugin install xpolar@xpolar",
         "restart CodeBuddy"
       ]
     },
@@ -181,12 +181,12 @@
         "upload_plugin": {
           "status": "verified",
           "verified_on": "Mac, v0.2.0",
-          "asset": "ai4s-literature-workbench-<version>.zip",
+          "asset": "xpolar-<version>.zip",
           "steps": [
             "download the release zip and check SHA256SUMS.txt",
             "Settings, Plugins, Add, Upload plugin; select the zip"
           ],
-          "covers": "literature-research, literature-manager, literature-writing, ai4s-setup appear in the Chat / menu; no MCP tools"
+          "covers": "literature-research, literature-manager, literature-writing, xpolar-setup appear in the Chat / menu; no MCP tools"
         },
         "mcpb": {
           "status": "unverified",
@@ -223,17 +223,17 @@
   "get_files": {
     "release_archive": {
       "status": "published",
-      "asset": "ai4s-literature-workbench-<version>.zip",
-      "from": "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest",
-      "version_check": "Read version from https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/.codex-plugin/plugin.json. The release version is the latest release tag without a leading v. Compare dotted numbers from the left; equal counts as current. Use this archive only when the release version is the same or newer and the zip is listed. If the release is older than main, or the zip is missing, use the source route and say which. Do not compare the archive's own plugin.json to the release. If the release page or API will not load, the tag is the redirect target of https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest, and the zip is listed when its name appears in SHA256SUMS.txt.",
+      "asset": "xpolar-<version>.zip",
+      "from": "https://github.com/Frankkk1912/xpolar/releases/latest",
+      "version_check": "Read version from https://raw.githubusercontent.com/Frankkk1912/xpolar/main/.codex-plugin/plugin.json. The release version is the latest release tag without a leading v. Compare dotted numbers from the left; equal counts as current. Use this archive only when the release version is the same or newer and the zip is listed. If the release is older than main, or the zip is missing, use the source route and say which. Do not compare the archive's own plugin.json to the release. If the release page or API will not load, the tag is the redirect target of https://github.com/Frankkk1912/xpolar/releases/latest, and the zip is listed when its name appears in SHA256SUMS.txt.",
       "checksums": "SHA256SUMS.txt on the same page",
       "build_needed": false,
       "requires": "Node.js 22.13 or newer to run archive tools; not needed for skills-only Chat upload or the separate Claude Desktop .mcpb",
       "detect": "<plugin-root>/runtime/bundle/index.mjs exists",
-      "keys": "Keys are entered through open_setup, or by double-clicking Setup AI4S.bat or Setup AI4S.command in the archive folder. scripts/onboard.mjs is not in the archive.",
-      "note": "Use the extracted folder wherever a host route names the GitHub address. Read version from https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/.codex-plugin/plugin.json on main. CI builds and checks the archive. If the latest release's version is older than version in .codex-plugin/plugin.json on main, or the zip is not listed, use the source route and say so.",
-      "launchers": "Setup AI4S.bat (Windows) and Setup AI4S.command (Mac) in the archive folder. Each runs: node runtime/bundle/index.mjs --setup. They need Node.js 22.13 or newer. On a Mac the first double-click may need right-click, Open.",
-      "direct_download": "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/latest/download/<file>, for when the release page or API will not load. Check the file against SHA256SUMS.txt before use."
+      "keys": "Keys are entered through open_setup, or by double-clicking Setup XPOLAR.bat or Setup XPOLAR.command in the archive folder. scripts/onboard.mjs is not in the archive.",
+      "note": "Use the extracted folder wherever a host route names the GitHub address. Read version from https://raw.githubusercontent.com/Frankkk1912/xpolar/main/.codex-plugin/plugin.json on main. CI builds and checks the archive. If the latest release's version is older than version in .codex-plugin/plugin.json on main, or the zip is not listed, use the source route and say so.",
+      "launchers": "Setup XPOLAR.bat (Windows) and Setup XPOLAR.command (Mac) in the archive folder. Each runs: node runtime/bundle/index.mjs --setup. They need Node.js 22.13 or newer. On a Mac the first double-click may need right-click, Open.",
+      "direct_download": "https://github.com/Frankkk1912/xpolar/releases/latest/download/<file>, for when the release page or API will not load. Check the file against SHA256SUMS.txt before use."
     },
     "source": {
       "status": "documented",

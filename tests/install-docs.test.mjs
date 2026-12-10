@@ -51,11 +51,11 @@ test("the tools the docs and skills name exist", () => {
 
 test("INSTALL.md and install-manifest.json describe the setup tools and the launchers", () => {
 	for (const text of [install, JSON.stringify(manifest)]) {
-		for (const word of ["setup_status", "open_setup", "Setup AI4S.bat", "Setup AI4S.command", "--setup", "ai4s-setup"]) {
+		for (const word of ["setup_status", "open_setup", "Setup XPOLAR.bat", "Setup XPOLAR.command", "--setup", "xpolar-setup"]) {
 			assert.ok(text.includes(word), `${word} is missing`);
 		}
 	}
-	assert.equal(manifest.first_run.skill, "ai4s-setup");
+	assert.equal(manifest.first_run.skill, "xpolar-setup");
 	assert.equal(manifest.first_run.status_tool, "setup_status");
 	assert.equal(manifest.keys.tool, "open_setup");
 	assert.deepEqual(manifest.keys.available_keys, ["zotero", "pubmed", "easyscholar", "openalex"]);
@@ -76,13 +76,13 @@ test("every skill starts by calling setup_status and stops with the agreed words
 		assert.match(text, /## Step 0/, `${name} has no Step 0`);
 		assert.ok(text.includes("setup_status"), `${name} does not call setup_status`);
 		assert.ok(text.includes("My search tools are not connected yet"), `${name} has no stop message`);
-		assert.ok(text.includes("ai4s-setup"), `${name} gives no next action`);
+		assert.ok(text.includes("xpolar-setup"), `${name} gives no next action`);
 		assert.ok(text.indexOf("setup_status") < text.indexOf("## Overview"), `${name}: the check must come before the work`);
 	}
 });
 
 test("no skill sends a beginner to onboard.mjs, and none names an internal ID", () => {
-	for (const name of [...SKILLS, "ai4s-setup"]) {
+	for (const name of [...SKILLS, "xpolar-setup"]) {
 		const text = skill(name);
 		assert.doesNotMatch(text, /onboard\.mjs/, `${name} mentions onboard.mjs`);
 		assert.doesNotMatch(text, /\b(D12|R12|M4|T5\.2)\b/, `${name} names an internal ID`);
@@ -94,7 +94,7 @@ test("INSTALL.md and install-manifest.json agree on the archive check and the Wi
 	assert.equal(manifest.get_files.release_archive.status, "published");
 	assert.match(manifest.get_files.release_archive.note, /\.codex-plugin\/plugin\.json/);
 	for (const phrase of [
-		"https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/.codex-plugin/plugin.json",
+		"https://raw.githubusercontent.com/Frankkk1912/xpolar/main/.codex-plugin/plugin.json",
 		"ChatGPT desktop",
 		"config.toml",
 		"Skills are not loaded by this route",
@@ -111,24 +111,24 @@ test("INSTALL.md and install-manifest.json agree on the archive check and the Wi
 	assert.equal(manifest.hosts.workbuddy.routes.mcp_json.status, "verified");
 	assert.equal(manifest.hosts.workbuddy.routes.mcp_json.verified_on, "Windows 11");
 	assert.equal(manifest.hosts.codebuddy.status, "unverified");
-	const setup = read("skills/ai4s-setup/SKILL.md");
+	const setup = read("skills/xpolar-setup/SKILL.md");
 	assert.match(setup, /ChatGPT desktop/);
 	assert.match(setup, /\.codex-plugin\/plugin\.json/);
 	assert.match(setup, /config\.toml/);
-	assert.match(setup, /https:\/\/raw\.githubusercontent\.com\/Frankkk1912\/ai4s-literature-workbench\/main\/INSTALL\.md/);
+	assert.match(setup, /https:\/\/raw\.githubusercontent\.com\/Frankkk1912\/xpolar\/main\/INSTALL\.md/);
 	assert.doesNotMatch(setup, /blob\/main\/INSTALL\.md/);
 	assert.doesNotMatch(install, /Use the release archive whenever the releases page lists one/);
 });
 
 test("the setup skill follows the plan: INSTALL.md, setup_status, open_setup, launchers, a real search", () => {
-	const text = skill("ai4s-setup");
-	assert.match(text, /^name: ai4s-setup$/m);
+	const text = skill("xpolar-setup");
+	assert.match(text, /^name: xpolar-setup$/m);
 	for (const word of [
 		"INSTALL.md",
 		"setup_status",
 		"open_setup",
-		"Setup AI4S.bat",
-		"Setup AI4S.command",
+		"Setup XPOLAR.bat",
+		"Setup XPOLAR.command",
 		"node runtime/bundle/index.mjs --setup",
 		"literature_search.py review",
 		"Never ask for a key in chat",
@@ -137,16 +137,16 @@ test("the setup skill follows the plan: INSTALL.md, setup_status, open_setup, la
 		"Needs you",
 		"Optional",
 	]) {
-		assert.ok(text.includes(word), `ai4s-setup does not mention ${word}`);
+		assert.ok(text.includes(word), `xpolar-setup does not mention ${word}`);
 	}
 	// The one-line terminal command comes only after the double-click file failed.
-	assert.ok(text.indexOf("Setup AI4S.bat") < text.indexOf("node runtime/bundle/index.mjs --setup"));
+	assert.ok(text.indexOf("Setup XPOLAR.bat") < text.indexOf("node runtime/bundle/index.mjs --setup"));
 	assert.match(text, /Only if the double-click file also failed/);
-	assert.ok(existsSync(new URL("../skills/ai4s-setup/agents/openai.yaml", import.meta.url)));
+	assert.ok(existsSync(new URL("../skills/xpolar-setup/agents/openai.yaml", import.meta.url)));
 });
 
 test("the search skills use the helper the workbench downloads, not one the user installs", () => {
-	for (const name of ["literature-research", "literature-manager", "ai4s-setup"]) {
+	for (const name of ["literature-research", "literature-manager", "xpolar-setup"]) {
 		const text = skill(name);
 		assert.ok(text.includes("install_search_helper"), `${name} does not offer install_search_helper`);
 		assert.ok(text.includes("search_helper.run"), `${name} does not say what replaces uv run`);
@@ -159,7 +159,7 @@ test("the search skills use the helper the workbench downloads, not one the user
 
 test("the setup skill is registered and ships in the plugin archive", () => {
 	const registry = JSON.parse(read("bundle-manifest.json"));
-	assert.ok(registry.bundles.some((b) => b.id === "ai4s-setup" && b.path === "skills/ai4s-setup"));
+	assert.ok(registry.bundles.some((b) => b.id === "xpolar-setup" && b.path === "skills/xpolar-setup"));
 	// package-release copies the whole skills folder, so a registered skill needs no extra line.
 	assert.match(read("scripts/package-release.mjs"), /copyTree\(join\(repoRoot, 'skills'\)/);
 });
@@ -168,7 +168,7 @@ test("Claude routes distinguish terminal, desktop Code and Chat's zip plus two e
 	const terminal = install.split("### Claude Code terminal\n")[1].split("### Claude desktop Code tab\n")[0];
 	const code = install.split("### Claude desktop Code tab\n")[1].split("### Codex\n")[0];
 	const chat = install.split("### Claude desktop Chat\n")[1].split("## Check at the end\n")[0];
-	assert.match(terminal, /claude plugin marketplace add Frankkk1912\/ai4s-literature-workbench/);
+	assert.match(terminal, /claude plugin marketplace add Frankkk1912\/xpolar/);
 	assert.match(terminal, /terminal Claude Code prompt/);
 	assert.match(code, /`\/plugin` opens Settings → Plugins/);
 	assert.match(code, /Add → Upload plugin/);
@@ -205,7 +205,7 @@ test("Claude routes distinguish terminal, desktop Code and Chat's zip plus two e
 });
 
 test("the setup skill recognizes Claude Chat before asking which app", () => {
-	const text = skill("ai4s-setup");
+	const text = skill("xpolar-setup");
 	const detect = text.split("## Step 2:")[1].split("## Step 3:")[0];
 	assert.match(detect, /skills are visible but neither `setup_status` nor any `zotero_\*` tools/);
 	assert.match(detect, /host looks like Claude desktop Chat or cannot run commands/);
@@ -221,7 +221,7 @@ test("the setup skill recognizes Claude Chat before asking which app", () => {
 
 test("key onboarding lists only missing keys and mentions how to change configured keys", () => {
 	const allSet = "All keys are set; ask for the key page any time to change one.";
-	for (const text of [install, skill("ai4s-setup"), manifest.first_run.finish]) {
+	for (const text of [install, skill("xpolar-setup"), manifest.first_run.finish]) {
 		assert.ok(text.includes(allSet), "all-set onboarding reminder missing");
 		for (const flag of ["zotero_key_present", "pubmed_key_present", "openalex_key_present", "easyscholar_key_present"]) {
 			assert.ok(text.includes(flag), `missing setup_status presence flag: ${flag}`);
@@ -240,7 +240,7 @@ test("install docs do not send people to the removed database browser or DeepSee
 });
 
 test("the docs and the setup skill name the current server and the retired duplicate extension", () => {
-	for (const text of [install, skill("ai4s-setup")]) {
+	for (const text of [install, skill("xpolar-setup")]) {
 		assert.ok(text.includes("ai4s-literature-zotero"), "current server name missing");
 		assert.ok(text.includes("literature-zotero-mcp"), "retired extension name missing");
 		assert.match(text, /Literature Zotero MCP/, "retired display name missing");
@@ -256,7 +256,7 @@ test("the docs and the setup skill name the current server and the retired dupli
 	assert.match(section, /initialize handshake now uses that same name/);
 	assert.match(section, /rename that entry to `ai4s-literature-zotero`/);
 	assert.match(section, /data directory `literature-zotero-mcp`/);
-	assert.match(skill("ai4s-setup"), /rename that entry to `ai4s-literature-zotero`/);
+	assert.match(skill("xpolar-setup"), /rename that entry to `ai4s-literature-zotero`/);
 	// The end-of-install check sends the agent to that section when it sees both sets.
 	const check = install.split("## Check at the end")[1];
 	assert.match(check, /Duplicate Zotero tool sets/);

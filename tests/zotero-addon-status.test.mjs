@@ -92,7 +92,7 @@ test("active add-on from another source is flagged, not trusted", () => {
 test("a file saved in Downloads counts when the add-on updates from this repository", () => {
   const downloaded = addon({
     sourceURI: "file:///Users/someone/Downloads/literature-metrics.xpi",
-    updateURL: "https://raw.githubusercontent.com/Frankkk1912/ai4s-literature-workbench/main/literature-metrics/update.json",
+    updateURL: "https://raw.githubusercontent.com/Frankkk1912/xpolar/main/literature-metrics/update.json",
   });
   const root = fakeZoteroRoot([{ name: "p", extensions: [downloaded] }]);
   try {

@@ -12,7 +12,7 @@ hide: [navigation, toc]
 
 [Install :material-download:](install.md){ .md-button .md-button--primary }
 [Getting started](getting-started.md){ .md-button }
-[GitHub :fontawesome-brands-github:](https://github.com/Frankkk1912/ai4s-literature-workbench){ .md-button }
+[GitHub :fontawesome-brands-github:](https://github.com/Frankkk1912/xpolar){ .md-button }
 
 ![IF, JCR and CAS columns with Priority stars in Zotero](assets/metrics-columns.gif){ .xs-shot width="720" }
 
