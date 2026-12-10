@@ -19,7 +19,7 @@ function errorResult(error: unknown) {
 
 export function createServer(broker: FulltextBroker): McpServer {
   const server = new McpServer(
-    { name: 'ai4s-literature-fulltext', version: '0.10.0' },
+    { name: 'ai4s-literature-fulltext', version: '0.11.0' },
     { capabilities: { tools: { listChanged: false } }, instructions: 'This MCP retrieves PDFs through legal OA routes and optional institution-configured HTTP, verifies exact DOI and title, and emits compact hashed handoffs. The visible system browser works independently of HTTP retrieval and shares no cookies. Submit an asynchronous job then poll its status.' },
   );
   server.registerTool('fulltext_capabilities', {
