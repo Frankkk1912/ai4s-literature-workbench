@@ -5,7 +5,7 @@
         {
           "version": "0.10.0",
           "update_link": "https://github.com/Frankkk1912/ai4s-literature-workbench/releases/download/v0.10.0/literature-metrics-0.10.0.xpi",
-          "update_hash": "sha256:78dcea568136c5ddf91b98a0ef003ef3c2c1a1b8a8d064a481e3141e458b083c",
+          "update_hash": "sha256:da2984c9f379006b4222b6cd0f0ecae58f131a0536f849a5895a6546a3d3fb5c",
           "applications": {
             "zotero": {
               "strict_min_version": "7.0",

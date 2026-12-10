@@ -50,13 +50,20 @@ function setTimeoutChannelTimer() {
     schedule(task, ms) {
       const handle = {};
       let stopped = false;
-      let pending = setTimeout(function fire() {
+      // unref so a leftover fallback timer cannot hold a Node test process open.
+      // Zotero's own event loop keeps the timer alive in the desktop app.
+      const arm = (fn) => {
+        const pending = setTimeout(fn, ms);
+        if (pending && typeof pending.unref === "function") pending.unref();
+        return pending;
+      };
+      let pending = arm(function fire() {
         if (stopped) return;
         try { task(); }
         finally {
-          if (!stopped) pending = setTimeout(fire, ms);
+          if (!stopped) pending = arm(fire);
         }
-      }, ms);
+      });
       handle.stop = () => { stopped = true; clearTimeout(pending); };
       live.set(handle, handle.stop);
       return handle;
